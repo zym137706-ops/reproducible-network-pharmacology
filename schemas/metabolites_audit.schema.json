@@ -1,0 +1,400 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/metabolites_audit.schema.json",
+  "title": "Metabolites import audit",
+  "description": "Stage audit of `rnp metabolites import`: inputs, rule versions, counts, every issue with a stable code, and the hashes of metabolites_registered.tsv and metabolite_identities.tsv. Totals must agree with the tables (checked by the library, not by this schema). Import is purely local: it never contacts PubChem and never converts mz to a neutral mass (the adduct conversion belongs to 'rnp structures resolve').",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_by",
+    "stage_status",
+    "config",
+    "inputs",
+    "rule_versions",
+    "summary",
+    "issues",
+    "notes",
+    "metabolites_registered_sha256",
+    "metabolite_identities_sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "generated_by": {
+      "const": "rnp metabolites import"
+    },
+    "stage_status": {
+      "enum": [
+        "complete",
+        "partial"
+      ]
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metabolites"
+      ],
+      "properties": {
+        "metabolites": {
+          "$ref": "#/$defs/file_ref"
+        }
+      }
+    },
+    "rule_versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metabolite_identity"
+      ],
+      "properties": {
+        "metabolite_identity": {
+          "type": "string",
+          "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+-metabolite-identity$"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "occurrences",
+        "occurrences_accepted",
+        "occurrences_quarantined",
+        "occurrences_with_mass",
+        "occurrences_with_explicit_identifier",
+        "msi4_identifier_supplied",
+        "msi4_not_attempted",
+        "identities",
+        "identities_needs_review",
+        "errors",
+        "warnings"
+      ],
+      "properties": {
+        "occurrences": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurrences_accepted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "occurrences_quarantined": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "occurrences_with_mass": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "occurrences_with_explicit_identifier": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "msi4_identifier_supplied": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "msi4_not_attempted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "identities": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "identities_needs_review": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "warnings": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/issue_error"
+          },
+          {
+            "$ref": "#/$defs/issue_warning"
+          }
+        ]
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "evidence": {
+      "description": "Verbatim evidence references given on the input rows (evidence_refs), one entry per occurrence that carries references. Present only when at least one occurrence has references.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "metabolite_id",
+          "feature_id",
+          "refs"
+        ],
+        "properties": {
+          "metabolite_id": {
+            "type": "string",
+            "pattern": "^MET[0-9]{4,}$"
+          },
+          "feature_id": {
+            "type": "string",
+            "pattern": "^[^\\s]+$"
+          },
+          "refs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "metabolites_registered_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "metabolite_identities_sha256": {
+      "$ref": "#/$defs/sha256"
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "file_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "rows"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "issue_error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "level",
+        "code",
+        "source",
+        "row",
+        "metabolite_id",
+        "message"
+      ],
+      "properties": {
+        "level": {
+          "const": "error"
+        },
+        "code": {
+          "enum": [
+            "identity_conflict"
+          ]
+        },
+        "source": {
+          "enum": [
+            "metabolites"
+          ]
+        },
+        "row": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "metabolite_id": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "issue_warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "level",
+        "code",
+        "source",
+        "row",
+        "metabolite_id",
+        "message"
+      ],
+      "properties": {
+        "level": {
+          "const": "warning"
+        },
+        "code": {
+          "enum": [
+            "msi4_identifier_supplied",
+            "msi4_not_attempted"
+          ]
+        },
+        "source": {
+          "enum": [
+            "metabolites"
+          ]
+        },
+        "row": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "metabolite_id": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "stage_status": {
+            "const": "complete"
+          }
+        },
+        "required": [
+          "stage_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "summary": {
+            "properties": {
+              "occurrences_quarantined": {
+                "const": 0
+              },
+              "identities_needs_review": {
+                "const": 0
+              },
+              "errors": {
+                "const": 0
+              }
+            }
+          },
+          "issues": {
+            "not": {
+              "contains": {
+                "properties": {
+                  "level": {
+                    "const": "error"
+                  }
+                },
+                "required": [
+                  "level"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "stage_status": {
+            "const": "partial"
+          }
+        },
+        "required": [
+          "stage_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "summary": {
+            "properties": {
+              "errors": {
+                "minimum": 1
+              },
+              "identities_needs_review": {
+                "minimum": 1
+              }
+            }
+          },
+          "issues": {
+            "contains": {
+              "properties": {
+                "level": {
+                  "const": "error"
+                }
+              },
+              "required": [
+                "level"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

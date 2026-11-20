@@ -74,6 +74,8 @@ def test_the_existing_inputs_are_unchanged():
         "submission_log",
         "structure_registry",
         "selection",
+        # entry B (docs/upstream.md, section 9) adds the metabolomics feature table
+        "metabolites",
     } == set(properties)
     assert load_schema("run")["properties"]["inputs"]["required"] == [
         "compounds",

@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/metabolite_identities_row.schema.json",
+  "title": "Metabolite identity row",
+  "description": "One row of metabolite_identities.tsv, written by `rnp metabolites import`: one metabolite identity (one compound concept), with the occurrence and sample-group counts that agree with metabolites_registered.tsv (checked by the library, not by this schema; all values are TSV strings and the counts keep their input notation). identity_status is needs_review exactly when issue_codes carries identity_conflict; the identity row then keeps the first occurrence's formula and neutral_mass for traceability.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "metabolite_id",
+    "name",
+    "formula",
+    "neutral_mass",
+    "identity_status",
+    "n_occurrences",
+    "n_groups",
+    "issue_codes"
+  ],
+  "properties": {
+    "metabolite_id": {
+      "type": "string",
+      "pattern": "^MET[0-9]{4,}$"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "formula": {
+      "type": "string",
+      "pattern": "^(?:(?:[A-Z][a-z]?[0-9]*)+[+-]?)?$"
+    },
+    "neutral_mass": {
+      "type": "string",
+      "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?)?$"
+    },
+    "identity_status": {
+      "enum": [
+        "active",
+        "needs_review"
+      ]
+    },
+    "n_occurrences": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "n_groups": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "issue_codes": {
+      "type": "string",
+      "pattern": "^(?:identity_conflict)?$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "identity_status": {
+            "const": "needs_review"
+          }
+        },
+        "required": [
+          "identity_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "issue_codes": {
+            "const": "identity_conflict"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "identity_status": {
+            "const": "active"
+          }
+        },
+        "required": [
+          "identity_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "issue_codes": {
+            "const": ""
+          }
+        }
+      }
+    }
+  ]
+}

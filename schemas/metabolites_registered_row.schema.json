@@ -1,0 +1,356 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/metabolites_registered_row.schema.json",
+  "title": "Metabolites registered occurrence row",
+  "description": "One row of metabolites_registered.tsv, written by `rnp metabolites import`: one occurrence (one detected feature) of one metabolite identity. `pubchem_cid` and `inchikey` echo the explicit identifiers given on the input row verbatim; they are never looked up during import. `issue_codes` is a sorted, unique, semicolon-joined list. The order of `properties` is the column order of the TSV. Numeric columns keep the input notation verbatim; nothing is recomputed at import (the 10 ppm mass reconciliation belongs to 'rnp structures resolve').",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "feature_id",
+    "metabolite_id",
+    "name",
+    "pubchem_cid",
+    "inchikey",
+    "formula",
+    "mz",
+    "adduct",
+    "charge",
+    "ion_mode",
+    "neutral_mass",
+    "rt_seconds",
+    "msi_level",
+    "intensity",
+    "sample_group",
+    "source_record_id",
+    "feature_status",
+    "issue_codes"
+  ],
+  "properties": {
+    "feature_id": {
+      "type": "string",
+      "pattern": "^[^\\s]+$"
+    },
+    "metabolite_id": {
+      "type": "string",
+      "pattern": "^MET[0-9]{4,}$"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "pubchem_cid": {
+      "description": "PubChem CID given on the input row; echoed verbatim, never resolved at import.",
+      "type": "string",
+      "pattern": "^(?:[0-9]+)?$"
+    },
+    "inchikey": {
+      "description": "Standard InChIKey given on the input row; echoed verbatim, never resolved at import.",
+      "type": "string",
+      "pattern": "^(?:[A-Z]{14}-[A-Z]{10}-[A-Z])?$"
+    },
+    "formula": {
+      "type": "string",
+      "pattern": "^(?:(?:[A-Z][a-z]?[0-9]*)+[+-]?)?$"
+    },
+    "mz": {
+      "type": "string",
+      "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?)?$"
+    },
+    "adduct": {
+      "type": "string",
+      "pattern": "^[^\\s\\t]*$",
+      "description": "Ion species as written on the input row (e.g. [M-H]-). Adducts outside rules/adducts.yaml are kept verbatim; such occurrences carry no neutral mass and the resolve stage never recalculates one."
+    },
+    "charge": {
+      "type": "string",
+      "pattern": "^(?:[1-9][0-9]*|-[1-9][0-9]*)?$"
+    },
+    "ion_mode": {
+      "enum": [
+        "",
+        "positive",
+        "negative"
+      ]
+    },
+    "neutral_mass": {
+      "type": "string",
+      "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?)?$"
+    },
+    "rt_seconds": {
+      "type": "string",
+      "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?)?$"
+    },
+    "msi_level": {
+      "enum": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "not_evaluated"
+      ]
+    },
+    "intensity": {
+      "type": "string",
+      "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?)?$"
+    },
+    "sample_group": {
+      "type": "string",
+      "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$"
+    },
+    "source_record_id": {
+      "type": "string",
+      "pattern": "^[^\\s]+$"
+    },
+    "feature_status": {
+      "enum": [
+        "accepted",
+        "quarantined"
+      ]
+    },
+    "issue_codes": {
+      "type": "string",
+      "pattern": "^(?:(?:msi4_identifier_supplied|msi4_not_attempted|identity_conflict)(?:;(?:msi4_identifier_supplied|msi4_not_attempted|identity_conflict))*)?$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "mz": {
+            "const": ""
+          }
+        },
+        "required": [
+          "mz"
+        ]
+      },
+      "then": {
+        "properties": {
+          "adduct": {
+            "const": ""
+          },
+          "charge": {
+            "const": ""
+          },
+          "ion_mode": {
+            "const": ""
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mz": {
+            "minLength": 1
+          }
+        },
+        "required": [
+          "mz"
+        ]
+      },
+      "then": {
+        "properties": {
+          "adduct": {
+            "minLength": 1
+          },
+          "charge": {
+            "minLength": 1
+          },
+          "ion_mode": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ion_mode": {
+            "minLength": 1
+          }
+        },
+        "required": [
+          "ion_mode"
+        ]
+      },
+      "then": {
+        "properties": {
+          "adduct": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "adduct": {
+            "const": "[M+H]+"
+          }
+        },
+        "required": [
+          "adduct"
+        ]
+      },
+      "then": {
+        "properties": {
+          "ion_mode": {
+            "const": "positive"
+          },
+          "charge": {
+            "const": "1"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "adduct": {
+            "const": "[M+Na]+"
+          }
+        },
+        "required": [
+          "adduct"
+        ]
+      },
+      "then": {
+        "properties": {
+          "ion_mode": {
+            "const": "positive"
+          },
+          "charge": {
+            "const": "1"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "adduct": {
+            "const": "[M+NH4]+"
+          }
+        },
+        "required": [
+          "adduct"
+        ]
+      },
+      "then": {
+        "properties": {
+          "ion_mode": {
+            "const": "positive"
+          },
+          "charge": {
+            "const": "1"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "adduct": {
+            "const": "[M+2H]2+"
+          }
+        },
+        "required": [
+          "adduct"
+        ]
+      },
+      "then": {
+        "properties": {
+          "ion_mode": {
+            "const": "positive"
+          },
+          "charge": {
+            "const": "2"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "adduct": {
+            "const": "[M-H]-"
+          }
+        },
+        "required": [
+          "adduct"
+        ]
+      },
+      "then": {
+        "properties": {
+          "ion_mode": {
+            "const": "negative"
+          },
+          "charge": {
+            "const": "-1"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "adduct": {
+            "const": "[M+FA-H]-"
+          }
+        },
+        "required": [
+          "adduct"
+        ]
+      },
+      "then": {
+        "properties": {
+          "ion_mode": {
+            "const": "negative"
+          },
+          "charge": {
+            "const": "-1"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "feature_status": {
+            "const": "quarantined"
+          }
+        },
+        "required": [
+          "feature_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "issue_codes": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "feature_status": {
+            "const": "accepted"
+          }
+        },
+        "required": [
+          "feature_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "issue_codes": {
+            "pattern": "^(?:(?:msi4_identifier_supplied|msi4_not_attempted)(?:;(?:msi4_identifier_supplied|msi4_not_attempted))*)?$"
+          }
+        }
+      }
+    }
+  ]
+}

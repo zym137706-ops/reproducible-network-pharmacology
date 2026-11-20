@@ -18,6 +18,11 @@
         "compounds": { "type": "string", "minLength": 1 },
         "stp_dir": { "type": "string", "minLength": 1 },
         "disease_genes": { "type": "string", "minLength": 1 },
+        "metabolites": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Feature table (TSV/CSV) that 'rnp metabolites import' reads (entry B): one row per detected feature with its name, optional explicit identifiers, optional mz/adduct/charge triple and neutral mass."
+        },
         "disease_source": { "type": "string" },
         "disease_retrieval_date": { "type": "string", "format": "date" },
         "hgnc_map": { "type": "string", "minLength": 1 },
