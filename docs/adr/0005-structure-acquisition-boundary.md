@@ -94,6 +94,13 @@ scoring.
 
 ## Amendments
 
+### 2026-11-20 — fourth host (via [ADR-0006](0006-pubchem-resolution-boundary.md))
+
+Decision 2's endpoint list gains `pubchem.ncbi.nlm.nih.gov` for the pending `rnp structures
+resolve` command. Decision 3 ("the only command whose Python code uses the network") is
+unchanged: the resolver reuses `rnp.acquire.transport` and the guard keeps allowing networking
+imports in `transport.py` only.
+
 ### 2026-11-17 (v0.2.0)
 
 1. **Scope of "the only command that uses the network".** Decision 3 is about this project's Python code: no

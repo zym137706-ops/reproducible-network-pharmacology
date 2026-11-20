@@ -91,6 +91,7 @@ def run(monkeypatch, outcome, **kwargs):
         "https://data.rcsb.org/graphql",
         "https://data.rcsb.org/rest/v1/core/entry/1M17?x=1",
         "https://rest.uniprot.org/uniprotkb/P00533.json",
+        "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/property/IsomericSMILES/JSON",
     ],
 )
 def test_the_allowed_endpoints_pass(url) -> None:
@@ -104,6 +105,7 @@ def test_the_allowed_endpoints_pass(url) -> None:
         "https://www.rcsb.org/structure/1M17",
         "https://search.rcsb.org/rcsbsearch/v2/query",
         "https://rest.uniprot.org.evil.example/x",
+        "https://pubchem.ncbi.nlm.nih.gov.evil.example/x",
         "https://evil.example/rest.uniprot.org",
         "https://user@files.rcsb.org/x",
         "https://files.rcsb.org:8443/x",
@@ -120,7 +122,12 @@ def test_anything_else_is_refused(url) -> None:
 
 
 def test_the_allowed_hosts_and_defaults_are_fixed() -> None:
-    assert transport.ALLOWED_HOSTS == ("files.rcsb.org", "data.rcsb.org", "rest.uniprot.org")
+    assert transport.ALLOWED_HOSTS == (
+        "files.rcsb.org",
+        "data.rcsb.org",
+        "rest.uniprot.org",
+        "pubchem.ncbi.nlm.nih.gov",
+    )
     assert transport.DEFAULT_TIMEOUT == 60.0
     assert transport.USER_AGENT == (
         f"rnp-acquire/{__version__} "

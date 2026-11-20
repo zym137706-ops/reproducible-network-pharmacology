@@ -17,7 +17,13 @@ from dataclasses import dataclass
 
 from .. import __version__
 
-ALLOWED_HOSTS = ("files.rcsb.org", "data.rcsb.org", "rest.uniprot.org")
+ALLOWED_HOSTS = (
+    "files.rcsb.org",
+    "data.rcsb.org",
+    "rest.uniprot.org",
+    # Fourth host per ADR-0006: used by structure resolution, not by 'rnp acquire'.
+    "pubchem.ncbi.nlm.nih.gov",
+)
 DEFAULT_TIMEOUT = 60.0
 USER_AGENT = f"rnp-acquire/{__version__} (+https://github.com/zym137706-ops/reproducible-network-pharmacology)"
 
