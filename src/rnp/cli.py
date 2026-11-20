@@ -30,6 +30,7 @@ from .analysis.report import run_report
 from .analysis.selection import run_selection
 from .config import RunConfig, load_config, validate_document
 from .errors import InputError, RnpError, exit_code_for
+from .metabolites.stage import run_metabolites_import
 from .provenance import sha256_file, utc_now_iso
 
 
@@ -112,6 +113,13 @@ def cmd_ingest_stp(args: argparse.Namespace) -> int:
 def cmd_ingest_compounds(args: argparse.Namespace) -> int:
     config = load_config(args.config)
     summary = run_compounds(config, run_id=args.run_id, force=args.force)
+    _emit(summary)
+    return 0 if summary["stage_status"] == "complete" else 3
+
+
+def cmd_metabolites_import(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    summary = run_metabolites_import(config, run_id=args.run_id, force=args.force)
     _emit(summary)
     return 0 if summary["stage_status"] == "complete" else 3
 
@@ -512,6 +520,21 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="DIR",
         help="check a frozen directory against its record; offline, writes nothing",
     )
+
+    metabolites = sub.add_parser(
+        "metabolites",
+        help="register metabolite identities and occurrences from a feature table (entry B)",
+    )
+    metabolites_sub = metabolites.add_subparsers(dest="metabolites_command", required=True)
+    metabolites_import = metabolites_sub.add_parser(
+        "import",
+        help="register metabolite identities and occurrences (entry B, offline)",
+    )
+    metabolites_import.add_argument("--config", required=True, help="path to run.yaml")
+    metabolites_import.add_argument("--run-id", default=None, help=argparse.SUPPRESS)
+    metabolites_import.add_argument(
+        "--force", action="store_true", help="replace an existing run directory"
+    )
     return parser
 
 
@@ -520,6 +543,7 @@ _DISPATCH = {
     ("ingest", "stp"): cmd_ingest_stp,
     ("ingest", "compounds"): cmd_ingest_compounds,
     ("compounds", "select"): cmd_compounds_select,
+    ("metabolites", "import"): cmd_metabolites_import,
     ("intersect", None): cmd_intersect,
     ("network", None): cmd_network,
     ("enrich", None): cmd_enrich,
@@ -534,7 +558,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     key = (
         args.command,
-        getattr(args, "ingest_command", None) or getattr(args, "compounds_command", None),
+        getattr(args, "ingest_command", None)
+        or getattr(args, "compounds_command", None)
+        or getattr(args, "metabolites_command", None),
     )
     handler = _DISPATCH.get(key)
     if handler is None:  # pragma: no cover - argparse prevents this

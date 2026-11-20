@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/adducts.schema.json",
+  "title": "Adduct rules",
+  "description": "rules/adducts.yaml: the adducts the toolkit knows, each with the mass delta between the ion and the neutral molecule, the ion charge and the ion mode. Conversion uses mz = (neutral_mass + mass_delta) / abs(charge); 'rnp structures resolve' uses it for the mass reconciliation and 'rnp metabolites import' never converts. Duplicate names and a sign inconsistent between the adduct name and ion_mode are rejected by the loader (code-level checks, not this schema).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "adducts"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "adducts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "mass_delta",
+          "charge",
+          "ion_mode"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[^\\s]+$"
+          },
+          "mass_delta": {
+            "type": "number"
+          },
+          "charge": {
+            "type": "integer",
+            "anyOf": [
+              {
+                "maximum": -1
+              },
+              {
+                "minimum": 1
+              }
+            ]
+          },
+          "ion_mode": {
+            "enum": [
+              "positive",
+              "negative"
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "ion_mode": {
+                  "const": "positive"
+                }
+              },
+              "required": [
+                "ion_mode"
+              ]
+            },
+            "then": {
+              "properties": {
+                "charge": {
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "ion_mode": {
+                  "const": "negative"
+                }
+              },
+              "required": [
+                "ion_mode"
+              ]
+            },
+            "then": {
+              "properties": {
+                "charge": {
+                  "maximum": -1
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
