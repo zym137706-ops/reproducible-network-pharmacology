@@ -62,11 +62,11 @@ Windows 注意：确认 `python` 指向 Python 3。装了分子模拟工具的�
 | `rnp report` | ✅ v0.1 | 由已校验的阶段审计与表格生成 Markdown 报告；哈希校验；不超出证据作结论 |
 | `scripts/case_run.py` | ✅ 本地案例入口 | 面向用户自备输入的可移植预检 + 全 CLI 链；记录源码/配置/容器溯源；给了 `--log` 时经 `rnp ingest compounds` 登记并核对结构（需要 RDKit，extra `chem`）；再给 `--selection`（需要 `--log`）时还套用决定表：每个化合物阶段之后运行 `rnp compounds select`，`ingest stp` 带 `--compounds --selection` |
 | `scripts/case_check.py` | ✅ 独立核查 | 从结果表重新推导 T_r/前景并重算超几何/BH；给了提交日志时还从原始输入重新推导每个化合物的提交状态和导出哈希，与化合物阶段对照；给了 `--selection` 时从决定表重新推导每个化合物的选择状态和决定 ID，与选择阶段、登记表、ingest 审计、`targets.tsv` 和交集审计对照 |
-| `rnp metabolites import` | 🚧 后续，不在 v0.2.0 | 已处理代谢组注释导入；同时支持已确认成分清单 |
-| `rnp structures resolve` | 🚧 后续，不在 v0.2.0 | 把名称/InChIKey 解析为结构（PubChem 缓存） |
+| `rnp metabolites import` | ✅ 已实现，未发布 | 从已处理的特征表登记代谢物身份与观测：同一规范化名称跨样本组归并为一个 identity（`MET0001` 起），由 `rules/adducts.yaml` 换算 canonical 中性质量，MSI level 只记录不提升；身份冲突整组隔离（退出码 3）（[docs/upstream.md](docs/upstream.md) 第 9 节） |
+| `rnp structures resolve` | ✅ 已实现，未发布（[ADR-0006](docs/adr/0006-pubchem-resolution-boundary.md)） | 把代谢物身份解析为结构候选：显式 `pubchem_cid`/`inchikey` 优先，名称只在 PubChem 查询；多候选全部保留记 `ambiguous_structure`，绝不自动取第一条；逐 occurrence 用 RDKit 单同位素质量对账（默认 10 ppm）；MSI 4 且仅有名称的身份不联网不动；响应冻结到本地缓存，`--verify DIR` 离线复核（第 9 节） |
 | `rnp compounds select` | ✅ v0.2.0 | 记录研究者对候选化合物的选择决定（`include` / `exclude` / `needs_review`，附理由码、规则版本和决定者）：读 `inputs.selection` 和 `rnp ingest compounds` 的阶段目录，把全候选表 `selection_decisions.tsv`、所选名单 `selected_compounds.tsv`、`selection_audit.json` 和清单写进 `<outputs.dir>/<run id>_selection/`；没有决定的候选是待审、不是纳入，有未决候选时阶段是 partial（退出码 3）；不写注册表；`rnp ingest stp --compounds DIR --selection DIR2` 只解析已选化合物的导出，其余记为 `not_selected`（审计 Schema 1.2，`compounds_registered.tsv` 多一列 `selection_status`），`rnp intersect`、`rnp network`、`rnp report` 随之只数已选化合物（[docs/upstream.md](docs/upstream.md) 8.11、8.12） |
 | `rnp compounds annotate` | 🚧 后续，不在 v0.2.0 | 性质标注（Ro5、结构警示、可选 ADMET），与选择决定分开 |
-| `rnp acquire` | ✅ v0.2.0（[ADR-0005](docs/adr/0005-structure-acquisition-boundary.md)） | 把所选 `PDB_ID:UNIPROT_ACCESSION`（PDB 编号只接受 4 位）的 RCSB/UniProt 记录冻结到新目录，并写出 `acquisition_record.json`（获取时间、HTTP 状态、大小、SHA-256、版本响应头）；`--verify DIR` 离线复核冻结目录；唯一在 Python 代码中联网的命令（`rnp enrich` 的可选 KEGG 富集由 R 联网，不在此列） |
+| `rnp acquire` | ✅ v0.2.0（[ADR-0005](docs/adr/0005-structure-acquisition-boundary.md)） | 把所选 `PDB_ID:UNIPROT_ACCESSION`（PDB 编号只接受 4 位）的 RCSB/UniProt 记录冻结到新目录，并写出 `acquisition_record.json`（获取时间、HTTP 状态、大小、SHA-256、版本响应头）；`--verify DIR` 离线复核冻结目录；与 `rnp structures resolve` 是仅有的两个在 Python 代码中联网的命令（`rnp enrich` 的可选 KEGG 富集由 R 联网，不在此列） |
 | `rnp dock prepare/run/qc` | 🚧 v0.3 设计 | 合适共晶体系、普通非共价小分子、对照与姿势质控 |
 
 ## 输入契约
@@ -128,8 +128,9 @@ GeneCards、OMIM、KEGG 等受限数据库**不再分发**，只提供下载说�
 | v0.0.1 | 骨架：包、schema、CLI、测试、CI、文档 | ✅ 完成 |
 | **v0.1.0** | `intersect` · `network` · `enrich`（R）· `report` · 运行溯源 · 公开案例 Release 资产 | **2026-11-02 已发布** |
 | **v0.2.0** | 上游第一个切片（入口 A）：已确认化合物清单 → 结构登记 → STP 提交记录绑定 → 显式选择 → 案例入口独立复核；受体侧 `rnp acquire` | [2026-11-18 已发布](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0) |
-| v0.2.x / 后续 | 已处理代谢组注释入口、名称→结构解析、性质标注 | 计划中 |
-| v0.3 | 最小对接：候选对、准备、控制、回对接与 pose QC | 计划中 |
+| **v0.3.0** | 入口 B 完整切片：代谢组注释导入 → 名称→结构解析（ADR-0006）→ 化合物注册表桥接 | 已实现，未发布 |
+| v0.2.x / 后续 | 性质标注 | 计划中 |
+| v0.3.0 之后 | 最小对接：候选对、准备、控制、回对接与 pose QC | 计划中 |
 | 后续 | PPI 拓扑/RRA、MCODE、预测结构和历史批量迁移 | 独立验收 |
 | v1.0 | 稳定契约、兼容性与复现案例 | 按实际证据验收 |
 

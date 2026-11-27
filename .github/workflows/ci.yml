@@ -151,6 +151,8 @@ jobs:
           names = zipfile.ZipFile(wheel).namelist()
           assert any(name.endswith("rnp/R/venny.R") for name in names), names
           assert any(name.endswith("rnp/schemas/run.schema.json") for name in names), names
+          assert any(name.endswith("rnp/rules/adducts.yaml") for name in names), names
+          assert any(name.endswith("rnp/schemas/metabolites_registered_row.schema.json") for name in names), names
           print("wheel resources ok:", wheel)
           PY
       - name: Install wheel in clean venv and locate resources

@@ -5,6 +5,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+The entry B slice (ADR-0006), implemented and tested, not yet released. Added: `rnp metabolites import`,
+which registers metabolite identities and occurrences from a processed feature table — one identity per
+canonical name across sample groups, canonical neutral masses from `rules/adducts.yaml`
+(`mz = (neutral_mass + mass_delta) / abs(charge)`), MSI level recorded but never promoted, a conflicting
+formula or neutral mass quarantining the identity (`identity_conflict`); `rnp structures resolve`, which
+resolves the stage against PubChem (the fourth network host and the only one resolution contacts,
+`pubchem.ncbi.nlm.nih.gov`): explicit identifiers outrank the name, multiple candidates are kept as
+`ambiguous_structure` and never auto-picked, RDKit monoisotopic masses are reconciled per occurrence at a
+configurable tolerance (default 10 ppm), MSI-4 name-only identities stay untouched, responses are frozen
+under `resolve.cache_dir` and `--verify` re-checks offline; and `rnp ingest compounds --metabolites DIR`,
+which bridges the filled compounds draft back to the identities (`metabolite_compound_map.tsv`; one-sided
+or ambiguous links are errors). New schemas with good/bad contract tests, the optional `resolve` config
+block, and public-identifier fixtures under `examples/metabolomics/` with provenance in
+`docs/metabolite-fixture-provenance.md` and PubChem attribution in `docs/data-licenses.md`. A resolved
+candidate is an identifier match whose mass agrees within tolerance; nothing here claims activity,
+mechanism or efficacy.
 ## [0.2.0] - 2026-11-18
 
 The first slice of the upstream side (entry A) and the receptor-side `rnp acquire`. Code is

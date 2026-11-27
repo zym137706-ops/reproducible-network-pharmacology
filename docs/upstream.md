@@ -352,3 +352,76 @@ run.yaml（`inputs.selection`）。不给 `--selection`，案例入口的行为�
   `targets.tsv`（不得有未被选中的化合物的行）和交集审计（每组的化合物数）逐项比对，并要求案例策略成立；两个阈值的选择阶段表必须相同。
   通过的复核记在 `independent-check.json` 的 `selection` 下（`rule: case-selection-recheck-v1`）；有问题则报错、不写文件，每个问题一行。
 - **不做：**不改已发布的案例包和 v0.1.0 的案例记录；案例入口不生成决定表。
+
+## 9. 入口 B：代谢组注释入口与名称→结构解析（2026-11-27 Schema 和契约测试；2026-11-27 `rnp metabolites import`；2026-11-27 `rnp structures resolve` 与桥接；实现完毕，未发布）
+
+入口 B 把第 2 节的身份注册延伸到代谢组特征表：`rnp metabolites import` 登记身份与观测，`rnp structures resolve` 按
+显式标识和名称把身份解析成结构候选（ADR-0006：PubChem 是第四个网络主机，也是结构解析唯一联系的服务，修订 ADR-0005 的
+主机白名单）。实现在 `src/rnp/metabolites/`；行契约由 `schemas/` 的 JSON Schema 约束（正反例契约测试在
+`tests/unit/test_metabolite_schemas.py`）；加合规则是数据文件 `rules/adducts.yaml`（Schema `adducts`，`schema_version` 1.0，
+打包为 `rnp/rules/`）。全部行 schema 与入口 A 相同：TSV 每行是字符串（去尾部空白，空单元是空字符串），列序即 `properties` 顺序。
+两份阶段审计都带 `schema_version`（1.0）与 `rule_versions`（`v0.3.0-metabolite-identity`、`adduct_rules` 1.0、
+`v0.3.0-structure-resolution`）。
+
+### 9.1 模式输入表
+
+| 产物 | 位置 | 内容 | Schema |
+|---|---|---|---|
+| 特征表（输入） | `inputs.metabolites` 指向的 TSV/CSV | 每行一个检出特征：`feature_id`/`name`/`source_record_id` 必填；`pubchem_cid`/`inchikey`/`formula` 可选；`mz`/`adduct`/`charge` 三件套整组给出或整组缺省 | —（自由列；约束见 9.2） |
+| 代谢物登记表 | `<outputs.dir>/<run_id>_metabolites/metabolites_registered.tsv` | 一行一 occurrence：换算后的 canonical 中性质量、`feature_status`、`issue_codes` | `metabolites_registered_row` |
+| 身份表 | 同目录 `metabolite_identities.tsv` | 一行一 identity（`MET0001` 起）：`n_occurrences`/`n_groups`/`identity_status` | `metabolite_identities_row` |
+| 阶段审计 | 同目录 `metabolites_audit.json` | 模式完整性、计数、隔离/待审问题、输入与产物哈希 | `metabolites_audit`（1.0） |
+| 解析候选表 | `<run_id>_structures/resolution_candidates.tsv` | 一行 occurrence×候选：排名、CID/InChIKey/SMILES/理论 m/z、ppm、`mass_status` | `resolution_candidates_row` |
+| STP 输入 | 同目录 `stp_input.tsv` | 仅 accepted 身份的 `metabolite_id`/`name`/`smiles` | `stp_input_row` |
+| 化合物草案 | 同目录 `compounds_draft.tsv` | accepted 身份的 name/pubchem_cid/smiles；`stp_file`/`submission_id` 留空待人工提交 | `compounds_draft_row` |
+| 解析审计 | 同目录 `resolution_audit.json` | 逐条检索（URL/HTTP 状态/SHA-256/缓存文件）、候选与质量对账证据、14 项计数 | `resolution_audit`（1.0） |
+| 桥接映射 | structures 目录 `metabolite_compound_map.tsv` | `rnp ingest compounds --metabolites` 写：`metabolite_id`↔`compound_id`↔`stp_file` | `metabolite_compound_map_row` |
+
+### 9.2 身份与观测的记账规则
+
+- identity 键是规范化名称（去首尾空白 + casefold），跨 sample group 不拆分：同一名称的多行是同一 identity 的多条 occurrence，
+  复用同一个 `metabolite_id`（`MET0001` 起，import 时分配）。
+- `mz`/`adduct`/`charge` 三件套要么同时有、要么同时无（只给一部分是输入错误，退出码 2）；`ion_mode` 必须与 adduct 规则一致；
+  换算式 `mz = (neutral_mass + mass_delta) / abs(charge)`。每条 occurrence 的 canonical 中性质量：显式 `neutral_mass` 优先，
+  否则由 m/z 换算；同一 identity 只比较换算后的中性质量（10 ppm 内视为一致），不直接比 m/z。
+- 同一 identity 的 `formula` 或中性质量矛盾：identity 记 `needs_review`，全部 occurrence 行 `quarantined`，审计记
+  `identity_conflict`（error）；不猜哪个对。
+- `msi_level` 取 1–4，缺省 `not_evaluated`；算法永不提升 MSI level。MSI 4 带显式标识时审计记 `msi4_identifier_supplied`
+  （warning），仅有名称时记 `msi4_not_attempted`；两者都不是失败。
+- 退出码沿用入口 A：0 完整；2 输入/schema 违规；3 出现 needs_review 或隔离行；1 其他错误。同一 run 目录非空时默认拒绝，
+  给 `--force` 才覆盖；产物在阶段成功后原子落位，失败不留半成品目录。
+
+### 9.3 结构解析 `rnp structures resolve`（2026-11-27；ADR-0006）
+
+- 输入是 metabolites 阶段目录：先校验四个产物齐全、行 schema 通过、两表 SHA-256 与其 audit 记录一致，不一致拒绝（退出码 2）；
+  RDKit（extra `chem`）缺失也是退出码 2。
+- 标识优先级 cid > inchikey > name。显式标识之间的冲突（多个 CID、多个 InChIKey、记录 InChIKey 与 PubChem 返回不符、
+  formula 与记录不符）→ `identifier_conflict` / `explicit_identifier_not_found`；按名称查询命中多个不同 InChIKey →
+  `ambiguous_structure`：候选全部保留（rank 按 CID 排序），绝不自动取第一条。
+- 质量对账：RDKit 中性单同位素质量为理论值，`ppm = |observed − theoretical| / theoretical × 1e6`，容差
+  `config.resolve.tolerance_ppm`（1–100，默认 10）。超容差 → `mass_mismatch`（error，identity `needs_review`）；occurrence
+  既无 m/z 也无中性质量 → `mass_not_evaluable`：显式标识路径接受并记 warning，仅名称路径不自动接受（`needs_review`）。
+- MSI 4 且仅有名称的身份不联网（`msi4_not_attempted`，不算失败）；MSI 4 带显式标识正常解析并记 `msi4_identifier_supplied`。
+- 网络边界：只联系 `pubchem.ncbi.nlm.nih.gov/rest/pug/compound`；每条响应冻结到 `resolve.cache_dir`（默认
+  `data/cache/pubchem/`，git 忽略）；审计逐条记录检索。`--verify DIR` 离线复核产物行 schema、表/审计哈希与冻结缓存。
+- 解析不写结构注册表：注册表仍由 `rnp ingest compounds` 写，resolve 只产出 `stp_input.tsv` 和 `compounds_draft.tsv` 两个交接表。
+- 退出码：0 每个 identity accepted（`msi4_not_attempted` 不计）；2 输入/schema/缺 RDKit；3 有 identity `needs_review`
+  （ambiguous/mass_mismatch/显式标识未找到或冲突/import 冲突）；1 PubChem 查询失败（不写产物）或 `--verify` 复核不符。
+
+### 9.4 桥接到化合物注册表（2026-11-27）
+
+人工链路：`import` → `resolve` → 研究者把 `compounds_draft.tsv` 的候选提交 SwissTargetPrediction，把 `stp_file`/
+`submission_id` 填回草案 → `rnp ingest compounds --metabolites <structures 阶段目录>`。该选项按（规范化名称, SMILES）把草案
+连接到 `stp_input.tsv` 得出 `metabolite_id`，按 `stp_file` 连接到化合物行；任一侧歧义或缺失都是输入错误（退出码 2）。映射写入
+structures 目录的 `metabolite_compound_map.tsv`，审计增 `metabolite_compound_map` 键，manifest 记 metabolites 阶段为父级。
+之后照常 `rnp compounds select` 与 `rnp ingest stp --compounds --selection`。桥接是库函数加 `ingest compounds` 的选项，
+不是第三条命令。
+
+### 9.5 公开标识 fixtures（2026-11-27）
+
+`examples/metabolomics/fixtures/`：`metabolites_identity.tsv` 冻结 12 个公开化合物的 CID/InChIKey/SMILES/单同位素质量
+（2026-11-27 单次抓取，每个名称单一首选 CID；来源、许可与派生方式见 `docs/metabolite-fixture-provenance.md` 和
+`docs/data-licenses.md`）；`features_public.tsv` 由 identity 表派生的 13 行特征表，覆盖同一 identity 的两种 adduct、跨
+sample group、±30 ppm 的 `mass_mismatch`、MSI 1–4、显式 CID/InChIKey 与纯名称行；`negative/` 9 个只含坏输入与期望退出码的
+案例。`tests/unit/test_metabolomics_fixtures.py` 用冻结缓存（fake transport，不联网）跑 import → resolve → 填草案 → 桥接全链路，
+并断言两次运行字节级一致。
