@@ -7,6 +7,7 @@ identity, and the submission log is checked against both the registry and the ex
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,9 @@ from typing import Any
 from ..config import RunConfig, validate_document
 from ..errors import InputError, SchemaViolation
 from ..io.tables import clean_text, read_table, write_table
+from ..metabolites.bridge import MAP_COLUMNS, MAP_NAME, build_compound_map
+from ..metabolites.resolve import COMPOUNDS_DRAFT_NAME, STP_INPUT_NAME
+from ..metabolites.stage import validate_rows
 from ..normalize.identities import (
     REGISTRY_COLUMNS,
     register_compounds,
@@ -233,6 +237,61 @@ def _write_compound_registry(path: Path, rows: list[dict[str, str]]) -> None:
     )
 
 
+def _bridge_metabolites(
+    directory: Path, compounds: list[CompoundRow]
+) -> dict[str, Any]:
+    """Join the structures stage hand-off with the registered compounds."""
+    draft_path = directory / COMPOUNDS_DRAFT_NAME
+    stp_path = directory / STP_INPUT_NAME
+    missing = [path.name for path in (draft_path, stp_path) if not path.is_file()]
+    if missing:
+        raise InputError(
+            f"not a structures stage directory: {directory}",
+            details=[f"missing {name}" for name in missing],
+        )
+    rows = build_compound_map(
+        read_table(draft_path),
+        read_table(stp_path),
+        [
+            {
+                "compound_id": compound.compound_id,
+                "name": compound.name,
+                "stp_file": compound.stp_file,
+            }
+            for compound in compounds
+        ],
+    )
+    problems = validate_rows(rows, "metabolite_compound_map_row", MAP_NAME)
+    if problems:
+        raise SchemaViolation(
+            "the metabolite compound map violates its schema", details=problems
+        )
+    target = directory / MAP_NAME
+    write_table_atomic(
+        target,
+        lambda temporary: write_table(temporary, rows, list(MAP_COLUMNS)),
+    )
+    return {"directory": str(directory), "rows": len(rows)}
+
+
+def bridge_parents(directory: Path | None) -> list[dict[str, Any]]:
+    """Manifest parents for an entry B bridge: the structures stage itself."""
+    if directory is None:
+        return []
+    with (directory / "resolution_audit.json").open(encoding="utf-8") as handle:
+        stage_status = json.load(handle)["stage_status"]
+    return [
+        {
+            "stage": "metabolites",
+            "dir": str(directory),
+            "audit": "resolution_audit.json",
+            "audit_sha256": sha256_file(directory / "resolution_audit.json"),
+            "stage_status": stage_status,
+            "status_override": False,
+        }
+    ]
+
+
 def run_compounds(
     config: RunConfig,
     *,
@@ -241,8 +300,14 @@ def run_compounds(
     now: Callable[[], str] = utc_now_iso,
     describe: Callable[[str], StructureInfo] | None = None,
     toolkit_version: Callable[[], str] = rdkit_version,
+    metabolites_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Run the compounds stage and return its summary."""
+    """Run the compounds stage and return its summary.
+
+    With ``metabolites_dir`` (entry B) the stage additionally joins the
+    structures stage hand-off into ``metabolite_compound_map.tsv`` and
+    records the bridge in its audit; see ``rnp.metabolites.bridge``.
+    """
     compounds_path = config.input_path("compounds")
     raw_rows = read_table(compounds_path)
     if not raw_rows:
@@ -366,21 +431,31 @@ def run_compounds(
             notes=notes,
             table_sha256=table_sha,
         )
+        metabolite_map = (
+            _bridge_metabolites(metabolites_dir, compounds)
+            if metabolites_dir is not None
+            else None
+        )
+        if metabolite_map is not None:
+            audit["metabolite_compound_map"] = metabolite_map
         validate_document(audit, "compounds_audit", "compounds audit")
         write_json(work / AUDIT_NAME, audit)
 
+        command_args = {
+            "config": str(config.path),
+            "identity_mode": "structure" if structure_mode else "name_only",
+            "species": config.data["species"],
+            "allow_filename_match": bool(
+                config.data["inputs"].get("allow_filename_match", False)
+            ),
+            "submission_log": str(submission_log) if submission_log is not None else None,
+        }
+        if metabolites_dir is not None:
+            command_args["metabolites"] = str(metabolites_dir)
         manifest = build_manifest(
             run_id=run,
             command="ingest compounds",
-            args={
-                "config": str(config.path),
-                "identity_mode": "structure" if structure_mode else "name_only",
-                "species": config.data["species"],
-                "allow_filename_match": bool(
-                    config.data["inputs"].get("allow_filename_match", False)
-                ),
-                "submission_log": str(submission_log) if submission_log is not None else None,
-            },
+            args=command_args,
             config=config,
             inputs=[
                 config.path,
@@ -388,7 +463,7 @@ def run_compounds(
                 *([submission_log] if submission_log is not None else []),
                 *hashed,
             ],
-            parents=[],
+            parents=bridge_parents(metabolites_dir),
             started_at=started_at,
             finished_at=now(),
             exit_code=0 if stage_status == "complete" else 3,
@@ -404,7 +479,7 @@ def run_compounds(
         # were reused); write it only after the staged output is in place.
         write_registry(registry_file, registration.registry)
 
-    return {
+    result = {
         "status": "ok" if stage_status == "complete" else "partial",
         "stage_status": stage_status,
         "identity_mode": "structure" if structure_mode else "name_only",
@@ -413,3 +488,6 @@ def run_compounds(
         "summary": summary,
         "quarantine": _quarantine(table),
     }
+    if metabolite_map is not None:
+        result["metabolite_compound_map"] = metabolite_map
+    return result

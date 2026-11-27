@@ -46,7 +46,7 @@ def _run_id(config: RunConfig, override: str | None, now: str) -> str:
     return f"{base}_metabolites"
 
 
-def _validate_rows(rows: list[dict[str, str]], schema_name: str, table: str) -> list[str]:
+def validate_rows(rows: list[dict[str, str]], schema_name: str, table: str) -> list[str]:
     """Validate every output row against its row schema; return problem strings."""
     schema = load_schema(schema_name)
     validator = jsonschema.Draft202012Validator(schema)
@@ -112,11 +112,11 @@ def _self_check(registration) -> list[str]:
     A returned problem list means an internal inconsistency (a bug), not a
     data problem: the caller raises :class:`rnp.errors.SchemaViolation`.
     """
-    problems = _validate_rows(
+    problems = validate_rows(
         registration.registered_rows, "metabolites_registered_row", TABLE_NAME
     )
     problems.extend(
-        _validate_rows(
+        validate_rows(
             registration.identity_rows, "metabolite_identities_row", IDENTITIES_NAME
         )
     )

@@ -21,6 +21,7 @@ from ..errors import InputError
 from ..io.tables import clean_text
 
 MAP_COLUMNS: tuple[str, ...] = ("metabolite_id", "compound_id", "name", "stp_file")
+MAP_NAME = "metabolite_compound_map.tsv"
 
 
 def build_compound_map(

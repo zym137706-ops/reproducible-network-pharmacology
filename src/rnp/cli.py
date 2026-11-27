@@ -114,7 +114,12 @@ def cmd_ingest_stp(args: argparse.Namespace) -> int:
 
 def cmd_ingest_compounds(args: argparse.Namespace) -> int:
     config = load_config(args.config)
-    summary = run_compounds(config, run_id=args.run_id, force=args.force)
+    summary = run_compounds(
+        config,
+        run_id=args.run_id,
+        force=args.force,
+        metabolites_dir=Path(args.metabolites) if args.metabolites else None,
+    )
     _emit(summary)
     return 0 if summary["stage_status"] == "complete" else 3
 
@@ -416,6 +421,13 @@ def build_parser() -> argparse.ArgumentParser:
     ingest_compounds.add_argument("--run-id", default=None, help=argparse.SUPPRESS)
     ingest_compounds.add_argument(
         "--force", action="store_true", help="replace an existing run directory"
+    )
+    ingest_compounds.add_argument(
+        "--metabolites",
+        default=None,
+        metavar="DIR",
+        help="also build metabolite_compound_map.tsv in the structures stage directory "
+        "(output of 'rnp structures resolve') from the filled compounds_draft.tsv",
     )
     ingest_stp = ingest_sub.add_parser("stp", help="parse SwissTargetPrediction exports")
     ingest_stp.add_argument("--config", required=True, help="path to run.yaml")

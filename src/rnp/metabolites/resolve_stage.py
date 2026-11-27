@@ -116,7 +116,7 @@ def _read_json(path: Path) -> dict[str, Any]:
     return document
 
 
-def _validate_rows(
+def validate_rows(
     rows: list[dict[str, str]], schema_name: str, table: str
 ) -> list[str]:
     """Validate every row against its row schema; return problem strings."""
@@ -142,10 +142,10 @@ def load_metabolites_stage(directory: Path) -> MetabolitesStage:
     validate_document(audit, "metabolites_audit", "metabolites audit")
     manifest = _read_json(directory / MANIFEST_NAME)
     validate_document(manifest, "run_manifest", "run manifest")
-    problems = _validate_rows(
+    problems = validate_rows(
         read_table(directory / TABLE_NAME), "metabolites_registered_row", TABLE_NAME
     )
-    problems += _validate_rows(
+    problems += validate_rows(
         read_table(directory / IDENTITIES_NAME), "metabolite_identities_row", IDENTITIES_NAME
     )
     stage = MetabolitesStage(
@@ -203,11 +203,11 @@ def run_structures_resolve(
         tolerance_ppm=options.tolerance_ppm,
     )
     problems = self_check(resolution)
-    problems += _validate_rows(
+    problems += validate_rows(
         resolution.candidate_rows, "resolution_candidates_row", CANDIDATES_NAME
     )
-    problems += _validate_rows(resolution.stp_input_rows, "stp_input_row", STP_INPUT_NAME)
-    problems += _validate_rows(
+    problems += validate_rows(resolution.stp_input_rows, "stp_input_row", STP_INPUT_NAME)
+    problems += validate_rows(
         resolution.compounds_draft_rows, "compounds_draft_row", COMPOUNDS_DRAFT_NAME
     )
     if problems:
@@ -387,7 +387,7 @@ def verify_resolution(directory: Path) -> list[str]:
             problems.append(f"{table}: sha256 is {digest}, the audit recorded {audit.get(key)}")
         try:
             rows = read_table(directory / table)
-            problems.extend(_validate_rows(rows, schema_name, table))
+            problems.extend(validate_rows(rows, schema_name, table))
         except RnpError as error:
             problems.append(error.render())
             rows = []

@@ -283,6 +283,27 @@
     },
     "compound_structures_sha256": {
       "$ref": "#/$defs/sha256"
+    },
+    "metabolite_compound_map": {
+      "type": "object",
+      "description": "Present only when 'rnp ingest compounds' ran with --metabolites: the metabolite to compound bridge of entry B.",
+      "additionalProperties": false,
+      "required": [
+        "directory",
+        "rows"
+      ],
+      "properties": {
+        "directory": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Structures stage directory (output of 'rnp structures resolve') that received metabolite_compound_map.tsv."
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of joined metabolite to compound rows."
+        }
+      }
     }
   },
   "$defs": {
