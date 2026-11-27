@@ -135,7 +135,7 @@ def test_the_command_is_registered_and_its_help_states_the_network_boundary(caps
         "files.rcsb.org",
         "data.rcsb.org",
         "rest.uniprot.org",
-        "the only rnp command whose Python code uses the network",
+        "The only other command that uses the network is 'rnp structures resolve'",
         "--verify contacts nothing",
         "PDB_ID:UNIPROT_ACCESSION",
         "--out",

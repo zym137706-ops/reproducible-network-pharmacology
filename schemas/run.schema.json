@@ -89,6 +89,24 @@
       "type": "object",
       "additionalProperties": { "type": "string" }
     },
+    "resolve": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Options of `rnp structures resolve` (entry B). Every key is optional.",
+      "properties": {
+        "tolerance_ppm": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Mass tolerance in ppm for the reconciliation of every occurrence with its candidate structure (default 10)."
+        },
+        "cache_dir": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Directory for the frozen PubChem response bodies, relative to this file (default data/cache/pubchem/). Keep it out of version control."
+        }
+      }
+    },
     "outputs": {
       "type": "object",
       "additionalProperties": false,

@@ -2,9 +2,11 @@
 
 The rules live in 'rules/adducts.yaml' and are shipped with the package next
 to the JSON Schemas. Conversion is exact decimal arithmetic:
-mz = (neutral_mass + mass_delta) / abs(charge). Only the later
-'rnp structures resolve' stage converts masses for the 10 ppm reconciliation;
-'rnp metabolites import' records the neutral mass column and never converts.
+mz = (neutral_mass + mass_delta) / abs(charge). 'rnp metabolites import' uses
+it to give every occurrence a canonical neutral mass (the explicit
+neutral_mass column, or the conversion of a complete mz/adduct/charge
+triple); 'rnp structures resolve' uses it to compute the theoretical m/z of a
+candidate structure for the ppm reconciliation.
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ class AdductRules:
 
     path: Path
     adducts: tuple[Adduct, ...]
+    schema_version: str = "1.0"
 
     def get(self, name: str) -> Adduct | None:
         """Return the adduct with this exact name, or None."""
@@ -100,7 +103,11 @@ def load_adducts(path: str | Path | None = None) -> AdductRules:
         if adduct.name in seen:
             raise InputError(f"adduct rules {resolved}: duplicate adduct name {adduct.name}")
         seen.add(adduct.name)
-    return AdductRules(path=resolved, adducts=tuple(adducts))
+    return AdductRules(
+        path=resolved,
+        adducts=tuple(adducts),
+        schema_version=str(document["schema_version"]),
+    )
 
 
 def parse_decimal(value: str, what: str) -> Decimal:

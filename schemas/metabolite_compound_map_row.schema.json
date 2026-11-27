@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/metabolite_compound_map_row.schema.json",
+  "title": "Metabolite to compound map row",
+  "description": "One row of metabolite_compound_map.tsv, the bridge between a metabolites stage and a compounds stage: `metabolite_id` comes from the accepted structure proposal, `compound_id` from the compound table row whose `stp_file` the researcher filled into compounds_draft.tsv. The join key is `stp_file`, never the name. The order of `properties` is the column order of the TSV.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "metabolite_id",
+    "compound_id",
+    "name",
+    "stp_file"
+  ],
+  "properties": {
+    "metabolite_id": {
+      "type": "string",
+      "pattern": "^MET[0-9]{4,}$"
+    },
+    "compound_id": {
+      "type": "string",
+      "pattern": "^[^\\s]+$"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "stp_file": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    }
+  }
+}

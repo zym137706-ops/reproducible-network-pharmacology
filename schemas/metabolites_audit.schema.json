@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/metabolites_audit.schema.json",
   "title": "Metabolites import audit",
-  "description": "Stage audit of `rnp metabolites import`: inputs, rule versions, counts, every issue with a stable code, and the hashes of metabolites_registered.tsv and metabolite_identities.tsv. Totals must agree with the tables (checked by the library, not by this schema). Import is purely local: it never contacts PubChem and never converts mz to a neutral mass (the adduct conversion belongs to 'rnp structures resolve').",
+  "description": "Stage audit of `rnp metabolites import`: inputs, rule versions, counts, every issue with a stable code, and the hashes of metabolites_registered.tsv and metabolite_identities.tsv. Totals must agree with the tables (checked by the library, not by this schema). Import is purely local: it never contacts PubChem. It turns a complete mz/adduct/charge triple into the canonical neutral mass of the occurrence; the ppm reconciliation against candidate structures belongs to 'rnp structures resolve'.",
   "type": "object",
   "additionalProperties": false,
   "required": [

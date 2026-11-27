@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/metabolites_registered_row.schema.json",
   "title": "Metabolites registered occurrence row",
-  "description": "One row of metabolites_registered.tsv, written by `rnp metabolites import`: one occurrence (one detected feature) of one metabolite identity. `pubchem_cid` and `inchikey` echo the explicit identifiers given on the input row verbatim; they are never looked up during import. `issue_codes` is a sorted, unique, semicolon-joined list. The order of `properties` is the column order of the TSV. Numeric columns keep the input notation verbatim; nothing is recomputed at import (the 10 ppm mass reconciliation belongs to 'rnp structures resolve').",
+  "description": "One row of metabolites_registered.tsv, written by `rnp metabolites import`: one occurrence (one detected feature) of one metabolite identity. `pubchem_cid` and `inchikey` echo the explicit identifiers given on the input row verbatim; they are never looked up during import. `issue_codes` is a sorted, unique, semicolon-joined list. The order of `properties` is the column order of the TSV. Numeric columns keep the input notation verbatim except `neutral_mass`, which holds the canonical neutral mass of the occurrence: the explicit `neutral_mass` input, or the exact conversion of a complete `mz`/`adduct`/`charge` triple. The ppm reconciliation against candidate structures belongs to 'rnp structures resolve'.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -59,7 +59,7 @@
     "adduct": {
       "type": "string",
       "pattern": "^[^\\s\\t]*$",
-      "description": "Ion species as written on the input row (e.g. [M-H]-). Adducts outside rules/adducts.yaml are kept verbatim; such occurrences carry no neutral mass and the resolve stage never recalculates one."
+      "description": "Ion species as written on the input row (e.g. [M-H]-). Adducts outside rules/adducts.yaml are kept verbatim; such occurrences carry no neutral mass unless the input row gives one, and 'rnp structures resolve' cannot evaluate their mass from an m/z."
     },
     "charge": {
       "type": "string",

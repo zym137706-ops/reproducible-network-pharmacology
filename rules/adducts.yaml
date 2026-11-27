@@ -1,8 +1,8 @@
 # Adduct rules for entry B (upstream design §9, ADR-0006).
 #
 # Conversion: mz = (neutral_mass + mass_delta) / abs(charge).
-# 'rnp structures resolve' uses this for the mass reconciliation;
-# 'rnp metabolites import' records the neutral mass column and never converts.
+# 'rnp metabolites import' uses it to give every occurrence a canonical
+# neutral mass; 'rnp structures resolve' uses it for the mass reconciliation.
 #
 # Computation basis (monoisotopic, IUPAC/CODATA neutral-atom masses):
 #   proton   = 1.007276466621   (hydrogen ion, the value used throughout)

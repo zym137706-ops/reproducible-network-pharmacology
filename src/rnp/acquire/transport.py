@@ -56,7 +56,7 @@ Fetcher = Callable[[FetchRequest], FetchResponse]
 
 
 def check_url(url: str) -> None:
-    """Refuse anything that is not an https URL on one of the three hosts."""
+    """Refuse anything that is not an https URL on one of the allowed hosts."""
     parts = urllib.parse.urlsplit(url)
     if (
         parts.scheme != "https"

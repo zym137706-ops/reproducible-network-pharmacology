@@ -4,8 +4,11 @@
 and occurrences, writes ``metabolites_registered.tsv``,
 ``metabolite_identities.tsv`` and ``metabolites_audit.json`` under a staged
 run directory, and closes with a ``run_manifest.json``. The stage is purely
-local: it never contacts PubChem and never writes a ``compound_id`` (that
-binding happens in ``rnp structures resolve`` and ``rnp ingest compounds``).
+local: it never contacts PubChem and never writes a ``compound_id``. That
+binding is made after ``rnp structures resolve`` and the manual
+SwissTargetPrediction step, when the filled ``compounds_draft.tsv`` has been
+ingested and is bridged to the accepted metabolites
+(``rnp.metabolites.bridge``).
 """
 
 from __future__ import annotations

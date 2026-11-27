@@ -7,13 +7,13 @@ one identity and one ``metabolite_id`` even when they belong to different
 sample groups. One identity therefore owns one or more *occurrences*.
 
 The stage is purely local: identifiers given on the input rows are echoed
-verbatim, nothing is looked up, and the output tables never carry a
-recomputed neutral mass. The neutral mass used for identity-internal
-agreement comes from the input rows themselves: an explicit
+verbatim and nothing is looked up. Every occurrence gets one canonical
+neutral mass, taken from the input rows themselves: an explicit
 ``neutral_mass`` column, or the exact-mass conversion of a complete
-``mz``/``adduct``/``charge`` triple against ``rules/adducts.yaml``. The
-mass reconciliation against resolved structures belongs to
-``rnp structures resolve``.
+``mz``/``adduct``/``charge`` triple against ``rules/adducts.yaml``. That
+mass is what the occurrences of one identity are compared with, and
+``rnp structures resolve`` carries it into the ppm reconciliation against
+candidate structures.
 
 All unusable rows are collected and reported together (row number, reason)
 before anything is written; the stage never drops or silently repairs a row.

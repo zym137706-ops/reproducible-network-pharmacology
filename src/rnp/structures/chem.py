@@ -1,4 +1,4 @@
-"""The only RDKit adapter of the structure library; imported lazily."""
+"""The only RDKit adapter of the package; imported lazily."""
 
 from __future__ import annotations
 
@@ -105,3 +105,20 @@ def describe_smiles(smiles: str) -> StructureInfo:
         stereo_elements_specified=specified,
         stereo_elements_total=total,
     )
+
+
+def monoisotopic_mass(smiles: str) -> float:
+    """Return the neutral monoisotopic mass RDKit computes for one SMILES string.
+
+    Entry B compares every measured mass with this value, never with a mass
+    copied from a table or a database record. The string goes through
+    :func:`describe_smiles` first, so an unreadable SMILES fails the same way.
+    """
+    describe_smiles(smiles)
+    import rdkit
+    from rdkit import Chem
+    from rdkit.Chem import Descriptors
+
+    with rdkit.rdBase.BlockLogs():
+        molecule = Chem.MolFromSmiles(smiles)
+        return float(Descriptors.ExactMolWt(molecule))

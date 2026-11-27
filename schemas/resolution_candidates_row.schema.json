@@ -1,0 +1,625 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/resolution_candidates_row.schema.json",
+  "title": "Resolution candidate row",
+  "description": "One row of resolution_candidates.tsv, written by `rnp structures resolve`: one candidate structure for one occurrence (feature) of one metabolite identity, or — when no candidate exists — the outcome of that occurrence. An identity with several candidates writes one row per occurrence and candidate, ranked from 1. `neutral_mass` is the neutral monoisotopic mass RDKit computes from the candidate's frozen SMILES (never a supplier field); `ppm` compares the observed value with the theoretical one derived from that mass: |observed - theoretical| / theoretical * 1e6. `msi_level`, `observed_mz`, `adduct` and `charge` echo the registered occurrence. `issue_codes` is a sorted, unique, semicolon-joined list. The order of `properties` is the column order of the TSV. A row is a proposal for review: `accepted` means the resolution rules accepted the structure, not that it was experimentally confirmed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "metabolite_id",
+    "feature_id",
+    "name",
+    "method",
+    "msi_level",
+    "candidate_rank",
+    "pubchem_cid",
+    "inchikey",
+    "smiles",
+    "formula",
+    "neutral_mass",
+    "observed_mz",
+    "adduct",
+    "charge",
+    "ppm",
+    "mass_status",
+    "candidate_status",
+    "issue_codes"
+  ],
+  "properties": {
+    "metabolite_id": {
+      "type": "string",
+      "pattern": "^MET[0-9]{4,}$"
+    },
+    "feature_id": {
+      "type": "string",
+      "pattern": "^[^\\s]+$"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "method": {
+      "enum": [
+        "",
+        "pubchem_cid",
+        "inchikey",
+        "name_search"
+      ],
+      "description": "How the candidate was looked up: an explicit PubChem CID, an explicit InChIKey, or a name search (lowest priority). Empty when nothing was looked up."
+    },
+    "msi_level": {
+      "enum": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "not_evaluated"
+      ]
+    },
+    "candidate_rank": {
+      "type": "string",
+      "pattern": "^(?:[1-9][0-9]*)?$",
+      "description": "1 for the only candidate; 1..n when a name search returned several distinct structures; empty when there is no candidate."
+    },
+    "pubchem_cid": {
+      "type": "string",
+      "pattern": "^(?:[1-9][0-9]*)?$",
+      "description": "PubChem CID of the candidate record."
+    },
+    "inchikey": {
+      "type": "string",
+      "pattern": "^(?:[A-Z]{14}-[A-Z]{10}-[A-Z])?$"
+    },
+    "smiles": {
+      "type": "string",
+      "pattern": "^(?:[^\\s]+)?$",
+      "description": "SMILES of the candidate as served by PubChem; empty unless a candidate exists."
+    },
+    "formula": {
+      "type": "string",
+      "pattern": "^(?:[A-Za-z0-9+.\\-]*)?$",
+      "description": "Molecular formula as served by PubChem."
+    },
+    "neutral_mass": {
+      "type": "string",
+      "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?)?$"
+    },
+    "observed_mz": {
+      "type": "string",
+      "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?)?$"
+    },
+    "adduct": {
+      "type": "string",
+      "pattern": "^[^\\s]*$"
+    },
+    "charge": {
+      "type": "string",
+      "pattern": "^(?:[1-9][0-9]*|-[1-9][0-9]*)?$"
+    },
+    "ppm": {
+      "type": "string",
+      "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?)?$",
+      "description": "Absolute error in ppm; empty when the mass was not evaluated."
+    },
+    "mass_status": {
+      "enum": [
+        "within_tolerance",
+        "mass_mismatch",
+        "mass_not_evaluable",
+        "not_evaluated"
+      ],
+      "description": "within_tolerance / mass_mismatch: a mass was compared. mass_not_evaluable: no mass, an unknown adduct, or no candidate to compare with. not_evaluated: the stage made no comparison (MSI level 4 name-only, or an identity already in conflict)."
+    },
+    "candidate_status": {
+      "enum": [
+        "accepted",
+        "needs_review",
+        "ambiguous_structure",
+        "explicit_identifier_not_found",
+        "name_not_found",
+        "identifier_conflict",
+        "msi4_not_attempted"
+      ]
+    },
+    "issue_codes": {
+      "type": "string",
+      "pattern": "^(?:(?:ambiguous_structure|explicit_identifier_not_found|identity_conflict|identifier_conflict|mass_mismatch|mass_not_evaluable|msi4_identifier_supplied|msi4_not_attempted|name_not_found)(?:;(?:ambiguous_structure|explicit_identifier_not_found|identity_conflict|identifier_conflict|mass_mismatch|mass_not_evaluable|msi4_identifier_supplied|msi4_not_attempted|name_not_found))*)?$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "observed_mz": {
+            "const": ""
+          }
+        },
+        "required": [
+          "observed_mz"
+        ]
+      },
+      "then": {
+        "properties": {
+          "adduct": {
+            "const": ""
+          },
+          "charge": {
+            "const": ""
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "observed_mz": {
+            "minLength": 1
+          }
+        },
+        "required": [
+          "observed_mz"
+        ]
+      },
+      "then": {
+        "properties": {
+          "adduct": {
+            "minLength": 1
+          },
+          "charge": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mass_status": {
+            "enum": [
+              "within_tolerance",
+              "mass_mismatch"
+            ]
+          }
+        },
+        "required": [
+          "mass_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "ppm": {
+            "minLength": 1
+          },
+          "candidate_status": {
+            "enum": [
+              "accepted",
+              "needs_review",
+              "ambiguous_structure"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mass_status": {
+            "enum": [
+              "mass_not_evaluable",
+              "not_evaluated"
+            ]
+          }
+        },
+        "required": [
+          "mass_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "ppm": {
+            "const": ""
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mass_status": {
+            "const": "mass_mismatch"
+          }
+        },
+        "required": [
+          "mass_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "issue_codes": {
+            "pattern": "(^|;)mass_mismatch(;|$)"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mass_status": {
+            "const": "mass_not_evaluable"
+          }
+        },
+        "required": [
+          "mass_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "issue_codes": {
+            "pattern": "(^|;)mass_not_evaluable(;|$)"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mass_status": {
+            "const": "not_evaluated"
+          }
+        },
+        "required": [
+          "mass_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "candidate_status": {
+            "enum": [
+              "msi4_not_attempted",
+              "needs_review",
+              "name_not_found",
+              "explicit_identifier_not_found",
+              "identifier_conflict"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "candidate_status": {
+            "const": "accepted"
+          }
+        },
+        "required": [
+          "candidate_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "mass_status": {
+            "enum": [
+              "within_tolerance",
+              "mass_not_evaluable"
+            ]
+          },
+          "method": {
+            "minLength": 1
+          },
+          "candidate_rank": {
+            "const": "1"
+          },
+          "smiles": {
+            "minLength": 1
+          },
+          "inchikey": {
+            "minLength": 1
+          },
+          "formula": {
+            "minLength": 1
+          },
+          "neutral_mass": {
+            "minLength": 1
+          },
+          "issue_codes": {
+            "pattern": "^(?:(?:mass_not_evaluable|msi4_identifier_supplied)(?:;(?:mass_not_evaluable|msi4_identifier_supplied))*)?$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "candidate_status": {
+            "const": "needs_review"
+          },
+          "mass_status": {
+            "const": "not_evaluated"
+          }
+        },
+        "required": [
+          "candidate_status",
+          "mass_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "method": {
+            "const": ""
+          },
+          "candidate_rank": {
+            "const": ""
+          },
+          "smiles": {
+            "const": ""
+          },
+          "issue_codes": {
+            "pattern": "(^|;)identity_conflict(;|$)"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "candidate_status": {
+            "const": "needs_review"
+          },
+          "mass_status": {
+            "enum": [
+              "within_tolerance",
+              "mass_mismatch",
+              "mass_not_evaluable"
+            ]
+          }
+        },
+        "required": [
+          "candidate_status",
+          "mass_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "method": {
+            "minLength": 1
+          },
+          "candidate_rank": {
+            "const": "1"
+          },
+          "smiles": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "candidate_status": {
+            "const": "ambiguous_structure"
+          }
+        },
+        "required": [
+          "candidate_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "method": {
+            "const": "name_search"
+          },
+          "candidate_rank": {
+            "minLength": 1
+          },
+          "smiles": {
+            "minLength": 1
+          },
+          "mass_status": {
+            "enum": [
+              "within_tolerance",
+              "mass_mismatch",
+              "mass_not_evaluable"
+            ]
+          },
+          "issue_codes": {
+            "pattern": "(^|;)ambiguous_structure(;|$)"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "candidate_status": {
+            "enum": [
+              "explicit_identifier_not_found",
+              "name_not_found",
+              "identifier_conflict"
+            ]
+          }
+        },
+        "required": [
+          "candidate_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "candidate_rank": {
+            "const": ""
+          },
+          "smiles": {
+            "const": ""
+          },
+          "neutral_mass": {
+            "const": ""
+          },
+          "mass_status": {
+            "const": "not_evaluated"
+          },
+          "issue_codes": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "candidate_status": {
+            "const": "explicit_identifier_not_found"
+          }
+        },
+        "required": [
+          "candidate_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "method": {
+            "enum": [
+              "pubchem_cid",
+              "inchikey"
+            ]
+          },
+          "issue_codes": {
+            "pattern": "(^|;)explicit_identifier_not_found(;|$)"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "candidate_status": {
+            "const": "name_not_found"
+          }
+        },
+        "required": [
+          "candidate_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "method": {
+            "const": "name_search"
+          },
+          "issue_codes": {
+            "pattern": "(^|;)name_not_found(;|$)"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "candidate_status": {
+            "const": "identifier_conflict"
+          }
+        },
+        "required": [
+          "candidate_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "issue_codes": {
+            "pattern": "(^|;)identifier_conflict(;|$)"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "candidate_status": {
+            "const": "msi4_not_attempted"
+          }
+        },
+        "required": [
+          "candidate_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "method": {
+            "const": ""
+          },
+          "mass_status": {
+            "const": "not_evaluated"
+          },
+          "smiles": {
+            "const": ""
+          },
+          "issue_codes": {
+            "const": "msi4_not_attempted"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "method": {
+            "const": "pubchem_cid"
+          }
+        },
+        "required": [
+          "method"
+        ]
+      },
+      "then": {
+        "properties": {
+          "pubchem_cid": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "method": {
+            "const": "inchikey"
+          }
+        },
+        "required": [
+          "method"
+        ]
+      },
+      "then": {
+        "properties": {
+          "inchikey": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mass_status": {
+            "enum": [
+              "within_tolerance",
+              "mass_mismatch"
+            ]
+          },
+          "observed_mz": {
+            "minLength": 1
+          }
+        },
+        "required": [
+          "mass_status",
+          "observed_mz"
+        ]
+      },
+      "then": {
+        "properties": {
+          "adduct": {
+            "minLength": 1
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,706 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/resolution_audit.schema.json",
+  "title": "Structure resolution audit",
+  "description": "Stage audit of `rnp structures resolve`: inputs (a metabolites stage directory), lookup settings, rule versions, the RDKit version, counts, every issue with a stable code, every PubChem request with the SHA-256 of the frozen response body and its cache file, the candidate evidence per identity, and the hashes of the three output tables. `retrieved_at` carries wall-clock times on purpose: the audit identifies one lookup, it is not byte-reproducible. Totals must agree with the tables (checked by the library, not by this schema).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_by",
+    "stage_status",
+    "config",
+    "inputs",
+    "lookup",
+    "rule_versions",
+    "toolkit",
+    "summary",
+    "issues",
+    "notes",
+    "retrievals",
+    "evidence",
+    "resolution_candidates_sha256",
+    "stp_input_sha256",
+    "compounds_draft_sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "generated_by": {
+      "const": "rnp structures resolve"
+    },
+    "stage_status": {
+      "enum": [
+        "complete",
+        "partial"
+      ]
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metabolites_registered",
+        "metabolite_identities",
+        "metabolites_audit",
+        "metabolites_manifest"
+      ],
+      "properties": {
+        "metabolites_registered": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "sha256",
+            "rows"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "rows": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "metabolite_identities": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "sha256",
+            "rows"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "rows": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "metabolites_audit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "metabolites_manifest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      }
+    },
+    "lookup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "service",
+        "root_url",
+        "tolerance_ppm",
+        "min_interval_seconds",
+        "user_agent",
+        "cache_dir"
+      ],
+      "properties": {
+        "service": {
+          "const": "PubChem PUG REST"
+        },
+        "root_url": {
+          "const": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound"
+        },
+        "tolerance_ppm": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "min_interval_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Minimum spacing between two consecutive requests (5 requests per second at most)."
+        },
+        "user_agent": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cache_dir": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Absolute path of resolve.cache_dir; never committed."
+        }
+      }
+    },
+    "rule_versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metabolite_identity",
+        "adduct_rules",
+        "structure_resolution"
+      ],
+      "properties": {
+        "metabolite_identity": {
+          "type": "string",
+          "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+-metabolite-identity$"
+        },
+        "adduct_rules": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+$",
+          "description": "schema_version of rules/adducts.yaml."
+        },
+        "structure_resolution": {
+          "type": "string",
+          "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+-structure-resolution$"
+        }
+      }
+    },
+    "toolkit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "const": "rdkit"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identities",
+        "occurrences",
+        "identities_accepted",
+        "identities_needs_review",
+        "identities_msi4_not_attempted",
+        "occurrences_accepted",
+        "occurrences_needs_review",
+        "occurrences_msi4_not_attempted",
+        "ambiguous_structures",
+        "mass_mismatches",
+        "mass_not_evaluable",
+        "requests",
+        "errors",
+        "warnings"
+      ],
+      "properties": {
+        "identities": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "occurrences": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "identities_accepted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "identities_needs_review": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "identities_msi4_not_attempted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "occurrences_accepted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "occurrences_needs_review": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "occurrences_msi4_not_attempted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ambiguous_structures": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mass_mismatches": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mass_not_evaluable": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "requests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "warnings": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "level",
+              "code",
+              "source",
+              "row",
+              "metabolite_id",
+              "message"
+            ],
+            "properties": {
+              "level": {
+                "const": "error"
+              },
+              "code": {
+                "enum": [
+                  "ambiguous_structure",
+                  "explicit_identifier_not_found",
+                  "identifier_conflict",
+                  "identity_conflict",
+                  "mass_mismatch",
+                  "mass_not_evaluable",
+                  "name_not_found"
+                ]
+              },
+              "source": {
+                "const": "structures"
+              },
+              "row": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Row of the occurrence in metabolites_registered.tsv (first occurrence for an identity-level issue)."
+              },
+              "metabolite_id": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "level",
+              "code",
+              "source",
+              "row",
+              "metabolite_id",
+              "message"
+            ],
+            "properties": {
+              "level": {
+                "const": "warning"
+              },
+              "code": {
+                "enum": [
+                  "mass_not_evaluable",
+                  "msi4_identifier_supplied",
+                  "msi4_not_attempted"
+                ]
+              },
+              "source": {
+                "const": "structures"
+              },
+              "row": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Row of the occurrence in metabolites_registered.tsv (first occurrence for an identity-level issue)."
+              },
+              "metabolite_id": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        ]
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "retrievals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "retrieval_id",
+          "kind",
+          "url",
+          "retrieved_at",
+          "http_status",
+          "outcome",
+          "sha256",
+          "size",
+          "cache_file"
+        ],
+        "properties": {
+          "retrieval_id": {
+            "type": "string",
+            "pattern": "^R[0-9]{4,}$"
+          },
+          "kind": {
+            "enum": [
+              "cid_property",
+              "name_cids",
+              "inchikey_cids"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https://pubchem\\.ncbi\\.nlm\\.nih\\.gov/rest/pug/compound/"
+          },
+          "retrieved_at": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+          },
+          "http_status": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 599
+          },
+          "outcome": {
+            "enum": [
+              "ok",
+              "not_found"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cache_file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Path of the frozen response body, relative to lookup.cache_dir."
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "metabolite_id",
+          "name",
+          "method",
+          "query",
+          "candidates",
+          "retrieval_ids",
+          "mass_checks"
+        ],
+        "properties": {
+          "metabolite_id": {
+            "type": "string",
+            "pattern": "^MET[0-9]{4,}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "method": {
+            "enum": [
+              "",
+              "pubchem_cid",
+              "inchikey",
+              "name_search"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "description": "The CID, InChIKey or name exactly as it was requested."
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "candidate_rank",
+                "pubchem_cid",
+                "inchikey",
+                "smiles",
+                "formula",
+                "title",
+                "neutral_mass",
+                "same_key_cids"
+              ],
+              "properties": {
+                "candidate_rank": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "pubchem_cid": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "inchikey": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{14}-[A-Z]{10}-[A-Z]$"
+                },
+                "smiles": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "formula": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": {
+                  "type": "string"
+                },
+                "neutral_mass": {
+                  "type": "string",
+                  "pattern": "^[0-9]+(\\.[0-9]+)?$"
+                },
+                "same_key_cids": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "description": "Every PubChem CID the lookup returned with this full InChIKey, ascending; pubchem_cid is the first."
+                }
+              }
+            }
+          },
+          "retrieval_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^R[0-9]{4,}$"
+            }
+          },
+          "mass_checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "feature_id",
+                "candidate_rank",
+                "observed_mz",
+                "adduct",
+                "charge",
+                "theoretical_mz",
+                "ppm",
+                "mass_status"
+              ],
+              "properties": {
+                "feature_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "candidate_rank": {
+                  "type": "string",
+                  "pattern": "^(?:[1-9][0-9]*)?$"
+                },
+                "observed_mz": {
+                  "type": "string"
+                },
+                "adduct": {
+                  "type": "string"
+                },
+                "charge": {
+                  "type": "string"
+                },
+                "theoretical_mz": {
+                  "type": "string",
+                  "description": "Theoretical m/z for the occurrence's adduct; empty when the occurrence carries no m/z."
+                },
+                "ppm": {
+                  "type": "string"
+                },
+                "mass_status": {
+                  "enum": [
+                    "within_tolerance",
+                    "mass_mismatch",
+                    "mass_not_evaluable",
+                    "not_evaluated"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "resolution_candidates_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "stp_input_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "compounds_draft_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "stage_status": {
+            "const": "complete"
+          }
+        },
+        "required": [
+          "stage_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "summary": {
+            "properties": {
+              "identities_needs_review": {
+                "const": 0
+              },
+              "errors": {
+                "const": 0
+              }
+            }
+          },
+          "issues": {
+            "items": {
+              "properties": {
+                "level": {
+                  "const": "warning"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "stage_status": {
+            "const": "partial"
+          }
+        },
+        "required": [
+          "stage_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "summary": {
+            "properties": {
+              "identities_needs_review": {
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -6,8 +6,8 @@ The CLI is the single source of truth for every analysis step. The agent skill i
 Exit codes: 0 success, 2 validation/input error (nothing written), 3 partial run
 (outputs written and marked partial), 1 unexpected internal error.
 
-``rnp acquire`` is the only command whose Python code uses the network (ADR-0005).
-"""
+``rnp acquire`` and ``rnp structures resolve`` are the only commands whose Python code
+uses the network (ADR-0005, ADR-0006)."""
 
 from __future__ import annotations
 
@@ -30,6 +30,8 @@ from .analysis.report import run_report
 from .analysis.selection import run_selection
 from .config import RunConfig, load_config, validate_document
 from .errors import InputError, RnpError, exit_code_for
+from .metabolites.pubchem import IntegrityError
+from .metabolites.resolve_stage import run_structures_resolve, verify_resolution
 from .metabolites.stage import run_metabolites_import
 from .provenance import sha256_file, utc_now_iso
 
@@ -305,6 +307,45 @@ def _acquire_verify(args: argparse.Namespace) -> int:
     return 3 if problems else 0
 
 
+def cmd_structures_resolve(args: argparse.Namespace) -> int:
+    if args.verify is not None:
+        if args.config is not None or args.metabolites is not None or args.force:
+            raise InputError(
+                "--verify cannot be combined with --config, --metabolites or --force"
+            )
+        directory = Path(args.verify).resolve()
+        problems = verify_resolution(directory)
+        _emit_ascii(
+            {
+                "status": "problems" if problems else "verified",
+                "directory": str(directory),
+                "problems": problems,
+            }
+        )
+        if problems:
+            raise IntegrityError(
+                "the structures stage no longer matches its audit", details=problems
+            )
+        return 0
+
+    missing: list[str] = []
+    if args.config is None:
+        missing.append("--config is required unless --verify is given")
+    if args.metabolites is None:
+        missing.append("--metabolites is required unless --verify is given")
+    if missing:
+        raise InputError("invalid arguments for 'rnp structures resolve'", details=missing)
+    config = load_config(args.config)
+    summary = run_structures_resolve(
+        config,
+        metabolites_dir=Path(args.metabolites).resolve(),
+        run_id=args.run_id,
+        force=args.force,
+    )
+    _emit(summary)
+    return 0 if summary["stage_status"] == "complete" else 3
+
+
 def cmd_acquire(args: argparse.Namespace) -> int:
     if args.verify is not None:
         return _acquire_verify(args)
@@ -488,9 +529,10 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Retrieve the RCSB PDB and UniProt records of each PDB_ID:UNIPROT_ACCESSION "
             "pair, freeze them in a new directory and write acquisition_record.json there. "
-            "This is the only rnp command whose Python code uses the network: it contacts "
-            "files.rcsb.org, data.rcsb.org and rest.uniprot.org and nothing else, and --verify "
-            "contacts nothing. Identifiers are case-insensitive and recorded in upper case."
+            "Its Python code contacts files.rcsb.org, data.rcsb.org and rest.uniprot.org "
+            "and nothing else, and --verify contacts nothing. The only other command that "
+            "uses the network is 'rnp structures resolve' (PubChem, entry B). Identifiers "
+            "are case-insensitive and recorded in upper case."
         ),
         epilog=(
             "Exit codes: 0 every item complete; 2 invalid arguments, nothing written; 3 at "
@@ -535,6 +577,50 @@ def build_parser() -> argparse.ArgumentParser:
     metabolites_import.add_argument(
         "--force", action="store_true", help="replace an existing run directory"
     )
+    structures = sub.add_parser(
+        "structures",
+        help="resolve registered metabolite identities to structures (entry B)",
+    )
+    structures_sub = structures.add_subparsers(dest="structures_command", required=True)
+    structures_resolve = structures_sub.add_parser(
+        "resolve",
+        help=(
+            "look up registered metabolite identities in PubChem and reconcile their "
+            "masses (entry B, uses the network)"
+        ),
+        description=(
+            "Look up every identity of a 'rnp metabolites import' stage in PubChem, "
+            "compare each occurrence with the neutral monoisotopic mass RDKit computes "
+            "from the candidate SMILES, and write resolution_candidates.tsv, "
+            "resolution_audit.json, stp_input.tsv and compounds_draft.tsv. Its Python "
+            "code contacts pubchem.ncbi.nlm.nih.gov and nothing else; --verify contacts "
+            "nothing."
+        ),
+        epilog=(
+            "Exit codes: 0 every identity was accepted or left untouched as MSI level 4 "
+            "without an explicit identifier; 2 invalid input, nothing written; 3 at least "
+            "one identity needs a researcher (the candidates and the audit are written); "
+            "1 the PubChem lookup failed (nothing written), or --verify found that the "
+            "stage no longer matches its audit."
+        ),
+    )
+    structures_resolve.add_argument("--config", default=None, help="path to run.yaml")
+    structures_resolve.add_argument(
+        "--metabolites",
+        default=None,
+        metavar="DIR",
+        help="the stage directory written by 'rnp metabolites import'",
+    )
+    structures_resolve.add_argument("--run-id", default=None, help=argparse.SUPPRESS)
+    structures_resolve.add_argument(
+        "--force", action="store_true", help="replace an existing run directory"
+    )
+    structures_resolve.add_argument(
+        "--verify",
+        default=None,
+        metavar="DIR",
+        help="check a stage directory against its audit; offline, writes nothing",
+    )
     return parser
 
 
@@ -544,6 +630,7 @@ _DISPATCH = {
     ("ingest", "compounds"): cmd_ingest_compounds,
     ("compounds", "select"): cmd_compounds_select,
     ("metabolites", "import"): cmd_metabolites_import,
+    ("structures", "resolve"): cmd_structures_resolve,
     ("intersect", None): cmd_intersect,
     ("network", None): cmd_network,
     ("enrich", None): cmd_enrich,
@@ -560,7 +647,8 @@ def main(argv: list[str] | None = None) -> int:
         args.command,
         getattr(args, "ingest_command", None)
         or getattr(args, "compounds_command", None)
-        or getattr(args, "metabolites_command", None),
+        or getattr(args, "metabolites_command", None)
+        or getattr(args, "structures_command", None),
     )
     handler = _DISPATCH.get(key)
     if handler is None:  # pragma: no cover - argparse prevents this

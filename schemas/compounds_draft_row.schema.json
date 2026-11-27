@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/compounds_draft_row.schema.json",
+  "title": "Compounds draft row",
+  "description": "One row of compounds_draft.tsv, written by `rnp structures resolve` only for accepted metabolite identities. The columns are the compound table that `rnp ingest compounds` reads, so a researcher can fill `stp_file` and `submission_id` after running SwissTargetPrediction and using the filled table as inputs.compounds. `rnp structures resolve` leaves `stp_file` and `submission_id` empty: the draft proposes compounds, it never asserts that a prediction exists. The order of `properties` is the column order of the TSV.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "pubchem_cid",
+    "smiles",
+    "stp_file",
+    "submission_id",
+    "source"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "pubchem_cid": {
+      "type": "string",
+      "pattern": "^(?:[1-9][0-9]*)?$"
+    },
+    "smiles": {
+      "type": "string",
+      "pattern": "^(?:[^\\s]+)?$"
+    },
+    "stp_file": {
+      "type": "string",
+      "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$",
+      "description": "File name of the SwissTargetPrediction export for this compound; empty until a researcher fills it in."
+    },
+    "submission_id": {
+      "type": "string",
+      "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$"
+    },
+    "source": {
+      "const": "PubChem"
+    }
+  }
+}
