@@ -27,6 +27,7 @@ tests/fixtures/run/_out/
 
 # Local data (never commit project data)
 data/local/*
+data/cache/
 !data/local/README.md
 *.xlsx.local
 

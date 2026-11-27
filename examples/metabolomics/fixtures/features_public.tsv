@@ -1,0 +1,14 @@
+feature_id	name	pubchem_cid	inchikey	formula	mz	adduct	charge	ion_mode	neutral_mass	rt_seconds	msi_level	intensity	sample_group	source_record_id	evidence_refs
+f001	gallic acid				169.014585	[M-H]-	-1	negative		60	2	101237	ctrl	demo-001	
+f002	gallic acid				215.019726	[M+FA-H]-	-1	negative		120	2	102474	treated	demo-002	
+f003	caffeic acid				179.035161	[M-H]-	-1	negative		180	1	103711	ctrl	demo-003	
+f004	ferulic acid				193.050246	[M-H]-	-1	negative		240	3	104948	treated	demo-004	
+f005	p-coumaric acid				163.044959	[M-H]-	-1	negative		300	2	106185	ctrl	demo-005	
+f006	vanillic acid				167.035316	[M-H]-	-1	negative		360	2	107422	treated	demo-006	
+f007	chlorogenic acid				353.087453	[M-H]-	-1	negative		420	2	108659	ctrl	demo-007	
+f008	quercetin				301.035978	[M-H]-	-1	negative		480	1	109896	treated	demo-008	
+f009	kaempferol				285.040747	[M-H]-	-1	negative		540	2	111133	ctrl	demo-009	
+f010	catechin		PFTAWBLQPZVEMU-DZGCQCFKSA-N	C15H14O6	289.072340	[M-H]-	-1	negative		600	2	112370	treated	demo-010	
+f011	lactic acid				89.024596	[M-H]-	-1	negative		660	4	113607	ctrl	demo-011	
+f012	acetic acid				59.012082	[M-H]-	-1	negative		720	2	114844	treated	demo-012	
+f013	succinic acid	1110		C4H6O4	117.019566	[M-H]-	-1	negative		780	4	116081	ctrl	demo-013	

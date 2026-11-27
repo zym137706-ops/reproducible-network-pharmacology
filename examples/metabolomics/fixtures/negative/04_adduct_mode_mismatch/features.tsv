@@ -1,0 +1,3 @@
+feature_id	name	pubchem_cid	inchikey	formula	mz	adduct	charge	ion_mode	neutral_mass	rt_seconds	msi_level	intensity	sample_group	source_record_id	evidence_refs
+f001	gallic acid				169.014585	[M-H]-	-1	negative		60	2	101237	ctrl	demo-001	
+f002	gallic acid				215.019726	[M+H]+	1	negative		120	2	102474	treated	demo-002	

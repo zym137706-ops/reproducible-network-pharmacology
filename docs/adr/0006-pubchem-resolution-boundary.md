@@ -1,7 +1,7 @@
 # ADR 0006 — PubChem structure resolution boundary
 
-- Status: accepted; the host whitelist change is implemented; the `rnp structures resolve` library
-  and command are pending (later slices)
+- Status: accepted; the host whitelist change and the `rnp structures resolve` library and
+  command are implemented (unreleased)
 - Date: 2026-11-20
 - Relates to: [ADR-0005](0005-structure-acquisition-boundary.md) (decision 2, endpoint list),
   [upstream design](../upstream.md) §9 (entry B), [data licenses](../data-licenses.md)
