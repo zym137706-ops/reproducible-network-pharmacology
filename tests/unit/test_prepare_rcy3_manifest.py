@@ -210,6 +210,52 @@ def test_ppi_degree_mismatch_is_rejected(tmp_path: Path) -> None:
     assert not out.exists()
 
 
+def test_ppi_score_column_is_omitted_when_absent(tmp_path: Path) -> None:
+    edges = tmp_path / "edges.tsv"
+    edges.write_text(
+        "source\ttarget\tinteraction\nPTGS2\tTNF\tfunctional\nPTGS2\tICAM1\tfunctional\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "out"
+    result = _run(
+        "--ppi-nodes",
+        FIXTURE / "ppi" / "nodes.tsv",
+        "--ppi-edges",
+        edges,
+        "--reference-cys",
+        FIXTURE / "reference" / "PLACEHOLDER.cys",
+        "--out",
+        out,
+    )
+    assert result.returncode == 0, result.stderr
+    header = (out / "tables" / "ppi_edges.tsv").read_text(encoding="utf-8").splitlines()[0]
+    assert "combined_score" not in header
+
+
+def test_ppi_partial_score_column_is_rejected(tmp_path: Path) -> None:
+    edges = tmp_path / "edges.tsv"
+    edges.write_text(
+        "source\ttarget\tinteraction\tcombined_score\n"
+        "PTGS2\tTNF\tfunctional\t0.82\n"
+        "PTGS2\tICAM1\tfunctional\t\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "out"
+    result = _run(
+        "--ppi-nodes",
+        FIXTURE / "ppi" / "nodes.tsv",
+        "--ppi-edges",
+        edges,
+        "--reference-cys",
+        FIXTURE / "reference" / "PLACEHOLDER.cys",
+        "--out",
+        out,
+    )
+    assert result.returncode == 2
+    assert "every edge or omitted" in result.stderr
+    assert not out.exists()
+
+
 def test_existing_output_is_not_overwritten(tmp_path: Path) -> None:
     out = tmp_path / "out"
     out.mkdir()

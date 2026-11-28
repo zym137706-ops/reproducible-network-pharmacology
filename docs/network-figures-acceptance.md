@@ -1,8 +1,8 @@
 # RCy3 网络图验收流程
 
-> 状态：验收流程已建立；**真实 Cytoscape 渲染尚未在本机执行**。2026-11-28 的本机检查中，
-> Cytoscape 是 3.10.4（不是验收目标 3.10.5），且当前会话有 2 个网络；`preflight.R` 因此按
-> 设计退出 4。未完成第 8 节记录前，不得宣称已产出投稿级图，也不得把“代码测试通过”写成
+> 状态：流程已建立。2026-11-28 已在 Cytoscape 3.10.5 空白会话中完成 CTD 的自动后检和人工
+> 抽看；PPI 主网络的技术验收也已完成自动后检与 PNG 抽看（67 节点/430 边），但第 7 节的
+> `.cys` 手工签字仍应逐项记录。技术验收不等于生物学验证，也不把“代码测试通过”写成
 > “Cytoscape 验收通过”。
 
 相关：`docs/network-figures.md`、`scripts/prepare_rcy3_manifest.py`、
@@ -108,6 +108,32 @@ renderer 会为每一行生成 `<key>_<kind>_draft.cys/.png/.svg`，以及
 `session_audit.tsv`、`input_sha256.tsv`、`resolved_manifest.tsv`、`R_sessionInfo.txt`。
 它会在写入前检查空白会话，绝不覆盖已有输出目录。
 
+### 5.3 PPI（只用主网络，不用 MCODE 模块）
+
+PPI 验收只接受**主网络视图**。同一参考 `.cys` 里若另有 MCODE 模块视图，它是下游模块结果，
+不能拿来当 PPI 主网络，也不能用它反推 PPI 的节点/边集合。
+
+```powershell
+uv run python scripts\prepare_rcy3_manifest.py `
+  --ppi-nodes D:\audited\ppi_nodes.tsv `
+  --ppi-edges D:\audited\ppi_edges.tsv `
+  --ppi-key <key> `
+  --reference-cys D:\templates\ppi_reference.cys `
+  --reference-view <main-view>.xgmml `
+  --out results\<run_id>\figures_manifest
+```
+
+注意：
+
+- 优先使用已审计的 PPI 输入表；如果只是把旧 `.cys` 的主网络导出成 TSV，必须在
+  `SOURCE.txt`/记录里写明“technical acceptance fixture”，不能写成新的科学 PPI 结果。
+- `ppi_edges.tsv` 的 `interaction` 默认是 STRING `functional`，不是物理 PPI；`Degree` 只对
+  当前显示的边计数。
+- `combined_score` 是可选列：要么每条边都有有限值，要么整列省略。适配器不会把空列写成
+  空字符串；部分有值、部分为空会直接拒绝。
+- 渲染后自动检查应报告节点/边数（本次主网络为 67/430），并确认 PNG/SVG 中基因标签可见、
+  节点大小随 Degree 变化、没有混入 MCODE 子网络。
+
 ## 6. 自动后检
 
 ```powershell
@@ -135,7 +161,8 @@ uv run python scripts\check_rcy3_acceptance.py results\<run_id>\figures_render
 - [ ] 恰好一个 Disease 节点；化合物显示 MOLID 或明确回退标签；靶点标签不截断。
 - [ ] 节点不重叠、不压边，疾病节点在画布内；缩放到 fit 后没有明显裁切。
 - [ ] 打开 `.png`/`.svg`，确认与 `.cys` 的节点/边集合一致，文字可读。
-- [ ] PPI（若有）标为“功能关联”，Degree 只描述当前显示边；没有写成物理 PPI。
+- [ ] PPI（若有）标为“功能关联”，Degree 只描述当前显示边；没有写成物理 PPI；
+      使用的是主网络视图，不是 MCODE 模块视图。
 - [ ] 关闭重开 `.cys`，移动一个节点后保存，审计仍能对应；不把手工调整后的图冒充自动结果。
 
 ## 8. 验收记录
@@ -156,6 +183,22 @@ date | operator | commit | manifest_sha256 | Cytoscape | R | RCy3 | preflight | 
 
 任何一项失败：记录实际版本/退出码/截图，保留失败输出，不把状态改成“通过”。
 
+### 本次技术验收（2026-11-28，记录样例，不是最终签字）
+
+| 项 | CTD | PPI（主网络） |
+|---|---|---|
+| manifest | `results/acceptance-20261128-a/figures_manifest/manifest.tsv` | `results/acceptance-20261128-d/manifest/manifest.tsv` |
+| manifest SHA-256 | `1f1d394e1c865154cce6c237a614a0454b210d5023324f9264d784870d89cf93` | `08bb793a0c57d9f2450caea959d976eba8bccb38150895108ece890ab8b13af8` |
+| 输出 | `results/acceptance-20261128-a/figures_render/` | `results/acceptance-20261128-d/render/` |
+| 节点/边 | 23 / 67 | 67 / 430 |
+| `.cys` SHA-256 | `6ac5722cd8eb25aaccde4fd37b917419ed2f515497fb7a5d672ec2e93a3a332c` | `712901dd6cd00d1b8b61335495ab7a900d92ae2f316bde5bfe2ad16e051418ef` |
+| preflight / checker | 0 / `acceptance ok` | 0 / `acceptance ok` |
+| 人工 | 已按清单确认 | PNG 抽看；`.cys` 逐项签字仍待办 |
+
+PPI 记录使用主视图 `128-2744-HQJS+KOA+PPI.xgmml`；MCODE 视图
+`4517-4765-1%3A+Cluster+1+%28Score%3A+17.524%29.xgmml` 不参与验收。PPI 输入是从旧主网络
+导出的技术 fixture，不是新的科学 PPI 结果；边为 STRING `functional`，不能写成物理 PPI。
+
 ## 9. 常见故障
 
 | 现象 | 处理 |
@@ -167,6 +210,8 @@ date | operator | commit | manifest_sha256 | Cytoscape | R | RCy3 | preflight | 
 | `0xC0000005` / Cytoscape 崩溃 | 记录版本和操作步骤；先试空白会话和更小网络，不宣称通过 |
 | 哈希/计数不一致 | 保留输出，检查是否有旧文件混入；不要手工改 audit |
 | PNG/SVG 为空或截断 | 检查 Cytoscape 窗口/导出错误；重跑仍失败则判失败 |
+| `all(is.finite(score) ...)` / `combined_score` | PPI 没有分数时整列省略；部分有值、部分空会拒绝；不要填 0 |
+| `Invalid name in node name list` | PPI 节点用基因符号做 `id`/`name`，不要用内部数字 ID |
 
 ## 10. 与 `renv.rcy3.lock` 的关系
 

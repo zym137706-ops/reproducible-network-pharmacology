@@ -278,6 +278,7 @@ def validate_ppi(
     pair_keys: set[tuple[str, str]] = set()
     degree: Counter[str] = Counter()
     normalized_edges: list[dict[str, str]] = []
+    scored_edges = 0
     for row in edges:
         source, target, interaction = row["source"], row["target"], row["interaction"]
         if not source or not target or not interaction:
@@ -296,6 +297,11 @@ def validate_ppi(
         pair_keys.add(pair)
         degree[source] += 1
         degree[target] += 1
+        normalized_edge = {
+            "source": source,
+            "target": target,
+            "interaction": interaction,
+        }
         score = row.get("combined_score", "")
         if score:
             try:
@@ -304,13 +310,13 @@ def validate_ppi(
                 raise ManifestError(f"{edges_path}: invalid combined_score: {score}") from exc
             if not 0.0 <= numeric <= 1.0:
                 raise ManifestError(f"{edges_path}: combined_score outside [0, 1]: {score}")
-        normalized_edges.append(
-            {
-                "source": source,
-                "target": target,
-                "interaction": interaction,
-                "combined_score": score,
-            }
+            normalized_edge["combined_score"] = score
+            scored_edges += 1
+        normalized_edges.append(normalized_edge)
+
+    if scored_edges and scored_edges != len(normalized_edges):
+        raise ManifestError(
+            f"{edges_path}: combined_score must be present on every edge or omitted"
         )
 
     normalized_nodes: list[dict[str, str]] = []
@@ -456,7 +462,10 @@ def build(args: argparse.Namespace) -> None:
             nodes_out = table_dir / f"{key}_nodes.tsv"
             edges_out = table_dir / f"{key}_edges.tsv"
             write_tsv(nodes_out, normalized_nodes, PPI_NODE_COLUMNS)
-            write_tsv(edges_out, normalized_edges, PPI_EDGE_COLUMNS)
+            ppi_edge_columns = list(PPI_EDGE_COLUMNS)
+            if not any("combined_score" in row for row in normalized_edges):
+                ppi_edge_columns.remove("combined_score")
+            write_tsv(edges_out, normalized_edges, ppi_edge_columns)
             rows.append(
                 {
                     "key": key,
