@@ -138,13 +138,14 @@ CI 只跑 adapter/契约测试；不要求 Cytoscape。
 
 ### B. renderer（人工验收）
 
-使用真实参考 `.cys` 和真实网络表：
+完整流程、命令、退出码和记录表见
+[`docs/network-figures-acceptance.md`](network-figures-acceptance.md)。简要：
 
-- 逐份生成 `.cys`、PNG、SVG；
-- 关闭重开 `.cys`，移动一个节点后保存哈希不变（现有 skill 的验收逻辑）；
-- `session_audit.tsv` 行数、节点/边数、样式和输入哈希一致；
-- PNG/SVG 非空，标签和画布边界抽看；
-- 记录 Cytoscape/RCy3/R 版本和任何 `0xC0000005` 兼容性问题。
+- 用 `skills/rcy3-network-drafts/scripts/preflight.R` 检查空白会话和版本；
+- 用 `scripts/check_rcy3_acceptance.py` 自动检查 `.cys`/PNG/SVG、audit 和输入哈希；
+- 在 Cytoscape 中人工抽看形状/标签/布局，并记录 Cytoscape/RCy3/R 版本；
+- 当前真实 Cytoscape 渲染尚未验收：本机 3.10.4 会话有 2 个网络，不能当作空白测试会话。
+- 任何 `0xC0000005` 兼容性问题都要记录；失败不影响 adapter/CI，但不能宣称 renderer 已通过。
 
 ### C. 范围验收
 
@@ -157,15 +158,17 @@ CI 只跑 adapter/契约测试；不要求 Cytoscape。
 当前切片：
 
 - `scripts/prepare_rcy3_manifest.py`（manifest 含显式 `type_map` 和 CyREST 地址）
+- `scripts/check_rcy3_acceptance.py`（renderer 输出的自动后检）
 - `examples/network-figures/`（合成 fixture）
 - `tests/unit/test_prepare_rcy3_manifest.py`
 - `skills/rcy3-network-drafts/SKILL.md`、`skills/rcy3-network-drafts/scripts/render_drafts.R`
+- `skills/rcy3-network-drafts/scripts/preflight.R`、`docs/network-figures-acceptance.md`
 
 renderer 已完成代码适配：按 manifest 的 `Type`/`type_map` 设置形状、颜色、尺寸和字号，从
 `cyrest_host`/`cyrest_port` 建立连接，不再从参考会话的 `VEE/HEXAGON` 反推角色。它仍需在
-真实 Cytoscape + 参考 `.cys` 上做人工验收（第 5.B 节）；未验收前不宣称已产出投稿级图。
+真实 Cytoscape + 参考 `.cys` 上按验收流程人工签字；未验收前不宣称已产出投稿级图。
 
-后续（未实现）：
+后续与状态：
 
-- 单独的 `renv.rcy3.lock` 或环境说明；
-- 在一个真实 CTD + PPI 案例上做人工验收后，再决定是否作为 v0.3.x 的独立图形交付 track 发布。
+- `renv.rcy3.lock` 已生成（可选 RCy3 闭包；尚未在干净库中 restore 验证）
+- 在一个真实 CTD + PPI 案例上完成验收后，再决定是否作为 v0.3.x 的独立图形交付 track 发布。

@@ -19,7 +19,13 @@ description: 用 R 的 RCy3 和 Cytoscape 把已经冻结的 rnp 网络表绘制
 
    CTD 组必须恰好有一个 `Disease` 节点；化合物缩写来自 `node_attributes.tsv` 的 `MOLID`。PPI 是可选输入，须另行提供已审计的 `--ppi-nodes` / `--ppi-edges`，并保留原始 STRING 参数和未解析基因。
 3. **检查 manifest。** 每行包含 `key,kind,nodes,edges,reference_cys,reference_view,type_map,cyrest_host,cyrest_port`。`type_map` 是显式的 `Type=shape,fill,width,height,font` 映射（`;` 分隔），renderer 不再从参考会话的旧形状反推 Type；`cyrest_host/port` 也由 manifest 提供。需要改样式或端口时，在生成 manifest 时用 `--type-map`、`--cyrest-host`、`--cyrest-port` 覆盖，不要改脚本常量。
-4. **渲染。** 先保存并关闭用户正在编辑的 Cytoscape 会话，保持一个空白会话，确认 Cytoscape 的 CyREST 与 R 依赖可用。指定一个新的输出目录：
+4. **预检并渲染。** 先用一个**专用空白 Cytoscape 会话**（不要直接关闭别人正在用的会话）；保存好现有工作后切换到空白会话，或换一台测试机。运行：
+
+   ```powershell
+   Rscript skills/rcy3-network-drafts/scripts/preflight.R 1234
+   ```
+
+   只有看到 `PREFLIGHT_OK` 才继续。指定一个新的输出目录：
 
    ```powershell
    Rscript skills/rcy3-network-drafts/scripts/render_drafts.R `
@@ -28,6 +34,12 @@ description: 用 R 的 RCy3 和 Cytoscape 把已经冻结的 rnp 网络表绘制
    ```
 
    成分图采用外围成分、中央靶点、右侧疾病节点，按 manifest 的 Type 映射着色和定尺寸；PPI 按当前显示的无向边计算 Degree 并布置同心环。如果参考模板缺少所需 visual property，脚本会失败，不会静默套用旧形状。
-5. **验收并交付。** 检查 `session_audit.tsv`、`input_sha256.tsv`、`resolved_manifest.tsv` 和 `R_sessionInfo.txt`；逐份确认节点/边数、样式、坐标和 PNG/SVG 非空。交付每张图的 `.cys`、PNG、SVG，并附输入哈希和软件版本。让用户在 Cytoscape 中打开 `.cys` 后另存手调版，不把参考 `.cys` 或本地路径提交进仓库。
+5. **验收并交付。** 先跑自动后检：
+
+   ```powershell
+   uv run python scripts/check_rcy3_acceptance.py results/<run_id>/figures/v1
+   ```
+
+   通过后再人工打开 `.cys` 抽看形状/标签/布局，确认节点/边数、样式、坐标和 PNG/SVG 非空；完整清单和记录表见 `docs/network-figures-acceptance.md`。交付每张图的 `.cys`、PNG、SVG，并附输入哈希和软件版本。让用户在 Cytoscape 中打开 `.cys` 后另存手调版，不把参考 `.cys` 或本地路径提交进仓库。
 
 科学措辞：CTD 图是预测的成分–靶点–疾病关联；PPI 图是 STRING `functional` 关联，不是物理相互作用。Degree 只描述当前显示的边。图中省略的节点、未映射基因和孤立节点必须保留在原始记录中；画图不是新的实验证据。
