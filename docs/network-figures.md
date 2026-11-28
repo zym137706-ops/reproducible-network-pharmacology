@@ -1,6 +1,6 @@
 # 网络图形初稿（RCy3 companion）
 
-> 状态：设计 + adapter 薄切片；不是 `rnp` 核心能力，也不改变 CLI、wheel 或默认环境。
+> 状态：设计 + adapter + 仓库内 companion skill；不是 `rnp` 核心能力，也不改变 CLI、wheel 或默认环境。
 > 日期：2026-11-28。
 > 相关：`rnp network` 的节点/边表、`skills/np-workflow/SKILL.md`、外部 `rcy3-network-drafts` skill。
 
@@ -84,7 +84,7 @@ adapter 会按实际显示的无向边重算 Degree；不会把 STRING 的 `func
 
 ```text
 <out>/
-├── manifest.tsv          # key, kind, nodes, edges, reference_cys, reference_view
+├── manifest.tsv          # 9 列，含 type_map、cyrest_host、cyrest_port
 ├── manifest_audit.json   # 输入/模板哈希、行数、生成参数
 └── tables/
     ├── <key>_nodes.tsv   # id, Type, Display_label, name, MOLID
@@ -93,6 +93,11 @@ adapter 会按实际显示的无向边重算 Degree；不会把 STRING 的 `func
 
 manifest 的路径使用相对 `<out>` 的 POSIX 形式；跨盘符时才使用绝对路径。该目录必须是新目录；
 adapter 不做覆盖。
+
+`type_map` 是显式的 `Type=shape,fill,width,height,font` 映射，多个 Type 用 `;` 分隔；renderer
+只按这个映射设置样式，不再从参考会话的 `VEE/HEXAGON` 形状反推节点角色。`cyrest_host` 和
+`cyrest_port` 由 manifest 提供，renderer 不再写死 `127.0.0.1:1234`。默认值见
+`scripts/prepare_rcy3_manifest.py`，可用 `--type-map`、`--cyrest-host`、`--cyrest-port` 覆盖。
 
 ### 3.5 稳定映射
 
@@ -123,8 +128,9 @@ adapter 不做覆盖。
 
 - 5 个 CTD 节点、4 条边；恰好 1 个 `Disease`；
 - 两个化合物分别得到 `MOL0001`、`MOL0002`；靶点和疾病回退到 `Label`；
-- 输出 manifest 恰好 6 列，路径相对输出目录；
+- 输出 manifest 恰好 9 列，路径相对输出目录，`type_map` 明确列出 Compound/Target/Disease；
 - 第二次运行到新目录得到相同 manifest 字节；
+- 自定义 `--type-map`、`--cyrest-host`、`--cyrest-port` 能写入 manifest 和 `manifest_audit.json`；
 - 缺端点、重复节点、缺疾病/多疾病、重复边、缺参考 `.cys` 时退出 2，且不留下输出目录；
 - 可选 PPI fixture：3 个节点、2 条边，Degree 重算为 `2/1/1`。
 
@@ -150,13 +156,16 @@ CI 只跑 adapter/契约测试；不要求 Cytoscape。
 
 当前切片：
 
-- `scripts/prepare_rcy3_manifest.py`
+- `scripts/prepare_rcy3_manifest.py`（manifest 含显式 `type_map` 和 CyREST 地址）
 - `examples/network-figures/`（合成 fixture）
 - `tests/unit/test_prepare_rcy3_manifest.py`
+- `skills/rcy3-network-drafts/SKILL.md`、`skills/rcy3-network-drafts/scripts/render_drafts.R`
+
+renderer 已完成代码适配：按 manifest 的 `Type`/`type_map` 设置形状、颜色、尺寸和字号，从
+`cyrest_host`/`cyrest_port` 建立连接，不再从参考会话的 `VEE/HEXAGON` 反推角色。它仍需在
+真实 Cytoscape + 参考 `.cys` 上做人工验收（第 5.B 节）；未验收前不宣称已产出投稿级图。
 
 后续（未实现）：
 
-- 将 `rcy3-network-drafts` 的 `SKILL.md`、`render_drafts.R` 复制/适配到 `skills/`；
-- renderer 去掉硬编码 `127.0.0.1:1234`、UC/KOA 路径和 `VEE/HEXAGON` 推断，改为显式 `Type`；
 - 单独的 `renv.rcy3.lock` 或环境说明；
 - 在一个真实 CTD + PPI 案例上做人工验收后，再决定是否作为 v0.3.x 的独立图形交付 track 发布。

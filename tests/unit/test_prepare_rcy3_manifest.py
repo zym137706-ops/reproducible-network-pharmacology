@@ -61,6 +61,13 @@ def test_fixture_manifest_is_stable(tmp_path: Path) -> None:
     assert [row["reference_view"] for row in manifest] == [
         row["reference_view"] for row in expected
     ]
+    assert [row["type_map"] for row in manifest] == [row["type_map"] for row in expected]
+    assert [row["cyrest_host"] for row in manifest] == [
+        row["cyrest_host"] for row in expected
+    ]
+    assert [row["cyrest_port"] for row in manifest] == [
+        row["cyrest_port"] for row in expected
+    ]
     assert [row["key"] for row in manifest] == ["all", "ppi"]
     assert list(manifest[0]) == [
         "key",
@@ -69,7 +76,13 @@ def test_fixture_manifest_is_stable(tmp_path: Path) -> None:
         "edges",
         "reference_cys",
         "reference_view",
+        "type_map",
+        "cyrest_host",
+        "cyrest_port",
     ]
+    assert all(row["cyrest_host"] == "127.0.0.1" for row in manifest)
+    assert all(row["cyrest_port"] == "1234" for row in manifest)
+    assert all("Disease=DIAMOND" in row["type_map"] for row in manifest)
     for row in manifest:
         assert row["reference_cys"].endswith("reference/PLACEHOLDER.cys")
         assert row["reference_view"] == ""
@@ -102,7 +115,12 @@ def test_fixture_manifest_is_stable(tmp_path: Path) -> None:
     assert [row["combined_score"] for row in ppi_edges] == ["0.82", "0.71"]
 
     audit = json.loads((out1 / "manifest_audit.json").read_text(encoding="utf-8"))
-    assert audit["schema_version"] == 1
+    assert audit["schema_version"] == 2
+    assert audit["render"] == {
+        "type_map": expected[0]["type_map"],
+        "cyrest_host": "127.0.0.1",
+        "cyrest_port": 1234,
+    }
     assert audit["reference"]["view"] == ""
     assert audit["tables"] == [
         {"key": "all", "kind": "CTD", "nodes": 5, "edges": 4},
@@ -117,6 +135,37 @@ def test_fixture_manifest_is_stable(tmp_path: Path) -> None:
     result = _run(*_args(out2))
     assert result.returncode == 0, result.stderr
     assert (out1 / "manifest.tsv").read_bytes() == (out2 / "manifest.tsv").read_bytes()
+
+
+def test_type_map_and_cyrest_are_explicit(tmp_path: Path) -> None:
+    custom = (
+        "Compound=ROUND_RECTANGLE,#FFFFFF,61,51,11;"
+        "Target=ELLIPSE,#000000,41,31,9;"
+        "Disease=OCTAGON,#123456,81,61,13"
+    )
+    out = tmp_path / "out"
+    result = _run(
+        *_args(out),
+        "--type-map",
+        custom,
+        "--cyrest-host",
+        "localhost",
+        "--cyrest-port",
+        4321,
+    )
+    assert result.returncode == 0, result.stderr
+    manifest = _read_tsv(out / "manifest.tsv")
+    assert manifest[0]["type_map"] == custom
+    assert manifest[0]["cyrest_host"] == "localhost"
+    assert manifest[0]["cyrest_port"] == "4321"
+
+
+def test_invalid_type_map_is_rejected(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    result = _run(*_args(out), "--type-map", "Compound=ELLIPSE,#FFFFFF,70,55")
+    assert result.returncode == 2
+    assert "type_map" in result.stderr
+    assert not out.exists()
 
 
 def test_bad_endpoint_is_rejected_without_output(tmp_path: Path) -> None:

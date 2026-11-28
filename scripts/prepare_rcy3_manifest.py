@@ -20,12 +20,33 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
-MANIFEST_COLUMNS = ["key", "kind", "nodes", "edges", "reference_cys", "reference_view"]
+MANIFEST_COLUMNS = [
+    "key",
+    "kind",
+    "nodes",
+    "edges",
+    "reference_cys",
+    "reference_view",
+    "type_map",
+    "cyrest_host",
+    "cyrest_port",
+]
 CTD_NODE_COLUMNS = ["id", "Type", "Display_label", "name", "MOLID"]
 CTD_EDGE_COLUMNS = ["source", "target", "interaction"]
 PPI_NODE_COLUMNS = ["id", "name", "Degree"]
 PPI_EDGE_COLUMNS = ["source", "target", "interaction", "combined_score"]
 KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+TYPE_NAMES = ("Compound", "Target", "Disease")
+DEFAULT_TYPE_MAP = (
+    "Compound=ELLIPSE,#E69F00,70,55,12;"
+    "Target=RECTANGLE,#56B4E9,50,40,10;"
+    "Disease=DIAMOND,#CC79A7,90,70,14"
+)
+DEFAULT_CYREST_HOST = "127.0.0.1"
+DEFAULT_CYREST_PORT = 1234
+COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+SHAPE_RE = re.compile(r"^[A-Z][A-Z_]*$")
+HOST_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]*$")
 
 
 class ManifestError(Exception):
@@ -98,6 +119,56 @@ def safe_key(value: str) -> str:
     if not key[0].isalnum():
         key = f"f_{key}"
     return key
+
+
+def parse_type_map(value: str) -> str:
+    """Validate and canonicalize a Type=shape,fill,width,height,font map."""
+    entries: dict[str, str] = {}
+    for raw_entry in value.split(";"):
+        entry = raw_entry.strip()
+        if not entry:
+            continue
+        if entry.count("=") != 1:
+            raise ManifestError(f"invalid type_map entry (expected Type=...): {entry}")
+        type_name, raw_spec = (part.strip() for part in entry.split("=", 1))
+        if type_name not in TYPE_NAMES:
+            raise ManifestError(f"unknown type_map Type: {type_name}")
+        fields = [field.strip() for field in raw_spec.split(",")]
+        if len(fields) != 5:
+            raise ManifestError(
+                f"type_map {type_name} needs shape,color,width,height,font: {raw_spec}"
+            )
+        shape, color, width, height, font = fields
+        if not SHAPE_RE.fullmatch(shape):
+            raise ManifestError(f"invalid type_map shape for {type_name}: {shape}")
+        if not COLOR_RE.fullmatch(color):
+            raise ManifestError(f"invalid type_map color for {type_name}: {color}")
+        for label, number in (("width", width), ("height", height), ("font", font)):
+            try:
+                numeric = float(number)
+            except ValueError as exc:
+                raise ManifestError(
+                    f"invalid type_map {label} for {type_name}: {number}"
+                ) from exc
+            if numeric <= 0:
+                raise ManifestError(f"type_map {label} for {type_name} must be positive")
+        entries[type_name] = ",".join(fields)
+    missing = [name for name in TYPE_NAMES if name not in entries]
+    if missing:
+        raise ManifestError(f"type_map is missing: {', '.join(missing)}")
+    return ";".join(f"{name}={entries[name]}" for name in TYPE_NAMES)
+
+
+def validate_cyrest_host(value: str) -> str:
+    if not HOST_RE.fullmatch(value):
+        raise ManifestError(f"invalid CyREST host: {value}")
+    return value
+
+
+def validate_cyrest_port(value: int) -> int:
+    if not 1 <= value <= 65535:
+        raise ManifestError(f"CyREST port out of range: {value}")
+    return value
 
 
 def one_disease(nodes: list[dict[str, str]], path: Path) -> None:
@@ -292,6 +363,10 @@ def build(args: argparse.Namespace) -> None:
         raise ManifestError(f"output directory already exists: {out}")
     out.parent.mkdir(parents=True, exist_ok=True)
 
+    type_map = parse_type_map(args.type_map)
+    cyrest_host = validate_cyrest_host(args.cyrest_host)
+    cyrest_port = validate_cyrest_port(args.cyrest_port)
+
     reference = Path(args.reference_cys).resolve()
     if not reference.is_file():
         raise ManifestError(f"reference .cys not found: {reference}")
@@ -344,6 +419,9 @@ def build(args: argparse.Namespace) -> None:
                     "edges": rel_posix(edges_out, temp),
                     "reference_cys": rel_posix(reference, temp),
                     "reference_view": args.reference_view,
+                    "type_map": type_map,
+                    "cyrest_host": cyrest_host,
+                    "cyrest_port": str(cyrest_port),
                 }
             )
             inputs.extend(
@@ -387,6 +465,9 @@ def build(args: argparse.Namespace) -> None:
                     "edges": rel_posix(edges_out, temp),
                     "reference_cys": rel_posix(reference, temp),
                     "reference_view": args.reference_view,
+                    "type_map": type_map,
+                    "cyrest_host": cyrest_host,
+                    "cyrest_port": str(cyrest_port),
                 }
             )
             inputs.extend(
@@ -409,9 +490,14 @@ def build(args: argparse.Namespace) -> None:
         write_tsv(manifest_path, rows, MANIFEST_COLUMNS)
         manifest_digest = sha256(manifest_path)
         audit = {
-            "schema_version": 1,
+            "schema_version": 2,
             "generated_by": "scripts/prepare_rcy3_manifest.py",
             "manifest_sha256": manifest_digest,
+            "render": {
+                "type_map": type_map,
+                "cyrest_host": cyrest_host,
+                "cyrest_port": cyrest_port,
+            },
             "reference": {
                 "path": rel_posix(reference, temp),
                 "sha256": sha256(reference),
@@ -449,6 +535,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--ppi-key", default="ppi", help="manifest key for the PPI row")
     parser.add_argument("--reference-cys", required=True, help="real reference Cytoscape .cys")
     parser.add_argument("--reference-view", default="", help="views/<name>.xgmml basename")
+    parser.add_argument(
+        "--type-map",
+        default=DEFAULT_TYPE_MAP,
+        help="Type=shape,fill,width,height,font entries separated by ';'",
+    )
+    parser.add_argument(
+        "--cyrest-host",
+        default=DEFAULT_CYREST_HOST,
+        help="CyREST host written to the manifest",
+    )
+    parser.add_argument(
+        "--cyrest-port",
+        type=int,
+        default=DEFAULT_CYREST_PORT,
+        help="CyREST port written to the manifest",
+    )
     parser.add_argument("--out", required=True, help="new output directory")
     return parser.parse_args(argv)
 

@@ -1,3 +1,3 @@
-key	kind	nodes	edges	reference_cys	reference_view
-all	CTD	tables/all_nodes.tsv	tables/all_edges.tsv	reference/PLACEHOLDER.cys	
-ppi	PPI	tables/ppi_nodes.tsv	tables/ppi_edges.tsv	reference/PLACEHOLDER.cys	
+key	kind	nodes	edges	reference_cys	reference_view	type_map	cyrest_host	cyrest_port
+all	CTD	tables/all_nodes.tsv	tables/all_edges.tsv	reference/PLACEHOLDER.cys		Compound=ELLIPSE,#E69F00,70,55,12;Target=RECTANGLE,#56B4E9,50,40,10;Disease=DIAMOND,#CC79A7,90,70,14	127.0.0.1	1234
+ppi	PPI	tables/ppi_nodes.tsv	tables/ppi_edges.tsv	reference/PLACEHOLDER.cys		Compound=ELLIPSE,#E69F00,70,55,12;Target=RECTANGLE,#56B4E9,50,40,10;Disease=DIAMOND,#CC79A7,90,70,14	127.0.0.1	1234

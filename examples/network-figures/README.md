@@ -29,6 +29,9 @@ uv run python scripts/prepare_rcy3_manifest.py \
 ```
 
 The output contains `manifest.tsv`, `manifest_audit.json`, and normalized tables.
+The manifest includes an explicit `type_map` and `cyrest_host`/`cyrest_port`; change
+them with the adapter flags rather than editing the renderer. The default CyREST
+address is local and is not needed for these adapter-only checks.
 
 ## What is intentionally synthetic
 
