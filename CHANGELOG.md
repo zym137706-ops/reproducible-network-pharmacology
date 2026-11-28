@@ -21,6 +21,18 @@ block, and public-identifier fixtures under `examples/metabolomics/` with proven
 `docs/metabolite-fixture-provenance.md` and PubChem attribution in `docs/data-licenses.md`. A resolved
 candidate is an identifier match whose mass agrees within tolerance; nothing here claims activity,
 mechanism or efficacy.
+
+### Optional network-figure acceptance workflow — 2026-11-28
+
+- Added `docs/network-figures-acceptance.md`, `skills/rcy3-network-drafts/scripts/preflight.R` and
+  `scripts/check_rcy3_acceptance.py` for the optional RCy3 companion layer. The workflow pins a blank
+  Cytoscape session and the R/RCy3/Cytoscape versions, checks every rendered `.cys`/PNG/SVG and audit
+  hash, and requires a manual visual sign-off. This is a presentation layer only; it is not part of the
+  default `rnp` install or CI, and no real Cytoscape acceptance run has been claimed yet.
+- Added the optional `renv.rcy3.lock` closure for RCy3 2.32.0 (44 package records,
+  Bioconductor 3.23). It is separate from the core `renv.lock` and has not been
+  restore-validated in a clean R library yet.
+
 ## [0.2.0] - 2026-11-18
 
 The first slice of the upstream side (entry A) and the receptor-side `rnp acquire`. Code is
