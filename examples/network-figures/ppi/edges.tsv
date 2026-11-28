@@ -1,0 +1,3 @@
+source	target	interaction	combined_score
+PTGS2	TNF	functional	0.82
+PTGS2	ICAM1	functional	0.71

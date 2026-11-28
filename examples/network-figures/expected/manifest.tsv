@@ -1,0 +1,3 @@
+key	kind	nodes	edges	reference_cys	reference_view
+all	CTD	tables/all_nodes.tsv	tables/all_edges.tsv	reference/PLACEHOLDER.cys	
+ppi	PPI	tables/ppi_nodes.tsv	tables/ppi_edges.tsv	reference/PLACEHOLDER.cys	

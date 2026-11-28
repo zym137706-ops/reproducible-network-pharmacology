@@ -1,0 +1,5 @@
+Source	Target	Interaction
+Quercetin	PTGS2	compound-target
+Kaempferol	PTGS2	compound-target
+PTGS2	Fixture disease	target-disease
+TNF	Fixture disease	target-disease
