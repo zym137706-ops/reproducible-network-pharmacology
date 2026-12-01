@@ -1,8 +1,8 @@
 # reproducible-network-pharmacology · 发布后规划 v4
 
-> 更新：2026-11-18（组内试用的表述按 2026-11-11 的收尾记录同步；v0.2.0 发布前的反馈复查见第 9.5 节）。已发布的最新版本是 v0.1.0；v0.2.0（上游最小切片：入口 A 与 `rnp acquire`）已实现并核验，是发布候选，尚未发布；2026-11-09 起不再等待组内反馈，开发重点转为按第 2 节条件推进 v0.2/v0.3（见第 9.5 节）；收到真实使用问题时仍优先修复。
+> 更新：2026-12-01（v0.2.0 已于 2026-11-18 发布；v0.3.0 为发布候选，包含入口 B 与可选 RCy3 网络图表达层；最小对接顺延至 v0.4）。已发布的最新版本是 v0.2.0；v0.3.0 已实现并通过 CI 核验，尚未打 tag 发布；收到真实使用问题时仍优先修复。
 > 本文件维护当前状态、后续范围和验收条件；新增设计不代表已经实现。
-> 配套设计：[上游与结构契约](upstream.md)、[候选对与对接设计](docking.md)、[ADR-0004](adr/0004-staged-upstream-and-docking.md)、[ADR-0005](adr/0005-structure-acquisition-boundary.md)。
+> 配套设计：[上游与结构契约](upstream.md)、[候选对与对接设计](docking.md)、[可选网络图表达层](network-figures.md)、[ADR-0004](adr/0004-staged-upstream-and-docking.md)、[ADR-0005](adr/0005-structure-acquisition-boundary.md)、[ADR-0006](adr/0006-pubchem-resolution-boundary.md)。
 > 历史实施快照保留在文末；实际发布证据优先于历史计划与工期估计。
 
 ## 1. 定位与当前状态
@@ -20,9 +20,11 @@
 | Windows 原生 R | 尚未作为稳定支持平台；历史 0xC0000005 问题单独追踪 | [环境记录](environment.md)；不以历史失败数量代表当前重新实测结果 |
 | CTD 发布通知 | 已于 2026-11-02 发送，尚未收到回复 | [通知记录](ctd-permission-2026-10-26.md#post-publication-notification) |
 | 非开发者试用 | 问卷与口语版指南已起草并发放到组内群；**据作者说明，截至 2026-11-11 试用收尾：5 人按 Windows 指南完成了教学假数据流程（不等于完整科研复现，不是计划中的任务测试），问卷只收到 1 份（单例定性反馈）**（试用记录和问卷汇总是组内材料，不随仓库发布），不再等待更多问卷；2026-11-18 的发布前复查无变化，作者决定反馈收尾（第 9.5 节） | [组内快速上手指南](group-quickstart-zh.md)、第 9 节；不得把工程测试当成真实用户试用 |
-| 上游（入口 A） | v0.2.0 候选：已实现，并用真实 RDKit 和 R 在公开 RA 案例上端到端跑通（本机记录），尚未发布；代谢组入口、名称→结构解析、性质标注不在 v0.2.0 | [upstream.md](upstream.md) 第 8 节、[运行记录](case-entry-selection-run-2026-11-17.md)、[发布说明](release-notes-v0.2.0.md) |
-| 受体获取 | `rnp acquire` 已实现（v0.2.0 候选）；只接受 4 位 PDB 编号 | [ADR-0005](adr/0005-structure-acquisition-boundary.md)、[限制](limitations.md) |
-| 对接 | v0.3 设计，未作为当前能力发布 | docking.md、ADR-0004 |
+| 上游（入口 A） | v0.2.0 已发布（2026-11-18），并用真实 RDKit 和 R 在公开 RA 案例上端到端跑通；性质标注不在 v0.2.0/v0.3.0 | [upstream.md](upstream.md) 第 8 节、[运行记录](case-entry-selection-run-2026-11-17.md)、[v0.2.0 Release](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0) |
+| 受体获取 | `rnp acquire` 已发布（v0.2.0，2026-11-18）；只接受 4 位 PDB 编号 | [ADR-0005](adr/0005-structure-acquisition-boundary.md)、[限制](limitations.md) |
+| 上游（入口 B） | v0.3.0 候选：已实现 `rnp metabolites import`、`rnp structures resolve`（ADR-0006）与 `rnp ingest compounds --metabolites` 桥接，离线契约与公开标识 fixture 测试已通过 CI，尚未发布 | [upstream.md](upstream.md) 第 9 节、[ADR-0006](adr/0006-pubchem-resolution-boundary.md)、[fixture 溯源](metabolite-fixture-provenance.md) |
+| 网络图表达层（RCy3 可选） | v0.3.0 候选：独立可选表达层（manifest 适配器、renderer、后检与独立 `renv.rcy3.lock`），不进默认链与 CI，不重写拓扑/hub/MCODE；渲染图不可字节复现 | [network-figures.md](network-figures.md)、[network-figures-acceptance.md](network-figures-acceptance.md) |
+| 对接 | **顺延至 v0.4**（设计稿），未作为当前能力发布 | [docking.md](docking.md)、[ADR-0004](adr/0004-staged-upstream-and-docking.md) |
 
 发布后的原则：先观察使用障碍并修正，再按证据选择下一项功能。例外（2026-11-09）：当时组内问卷约一周无回收，v0.2/v0.3 不再以反馈为前置条件；试用已于 2026-11-11 收尾，见第 9.5 节。
 不因发布完成而默认用户已能顺利安装，不因用户看懂报告而宣称其独立复算成功。
@@ -37,10 +39,10 @@
 |---|---|---|
 | v0.1.0 | 已发布的核心 CLI、薄 Skill、合成 quickstart 和公开 RA 案例 | 已有工程/案例验收；历史发布记录保持可追溯 |
 | v0.1.x / 发布后维护 | 修复使用问题、安装与下载说明、文档和反馈迭代 | 按具体缺陷验收；涉及代码时有必要回归；无新增版本时以文档/Issue/提交记录交付 |
-| v0.2.0（候选，未发布） | 上游最小切片（入口 A）：已确认清单、结构登记、STP 提交记录绑定、显式选择，案例入口与独立复核；受体侧 `rnp acquire` | 全候选与所选名单分开；结构歧义不猜测；可追溯至 STP 实际提交结构（证据见 [发布说明](release-notes-v0.2.0.md)） |
-| v0.2.x / 后续 | 已处理代谢组注释入口（入口 B）、名称→结构解析、性质标注 | 每项独立 schema/测试/验收 |
-| v0.3 | 最小对接：合适共晶参照、普通非共价小分子、Vina、回对接、pose QC | 公开小案例重跑；受体与配体准备留痕；top-1 与采样成功分开报告 |
-| 后续独立扩展 | PPI 拓扑/RRA、MCODE 模块分析、更多结构来源、批量任务迁移 | 每项独立验收，不阻塞最小对接版本；RRA 不替代 MCODE |
+| v0.2.0 | 已发布（2026-11-18）：上游最小切片（入口 A）与受体侧 `rnp acquire` | 全候选与所选名单分开；结构歧义不猜测；可追溯至 STP 实际提交结构（[v0.2.0 Release](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0)） |
+| v0.3.0（候选，未发布） | 上游入口 B 完整切片（`rnp metabolites import` → `rnp structures resolve` (ADR-0006) → `rnp ingest compounds --metabolites` 桥接）+ 可选 RCy3 网络图表达层（不进默认链与 CI，独立 `renv.rcy3.lock`） | 入口 B schema/契约/离线公开标识 fixture 全链路通过并双次字节一致；RCy3 层保持可选、缺 Cytoscape 干净拒绝、渲染图声明不可字节复现（见 [发布说明](release-notes-v0.3.0.md)） |
+| v0.4（最小对接，自 v0.3 顺延） | 最小对接：合适共晶参照、普通非共价小分子、Vina、回对接、pose QC | 公开小案例重跑；受体与配体准备留痕；top-1 与采样成功分开报告 |
+| 后续独立扩展 | 性质标注（`rnp compounds annotate`）、PPI 拓扑/RRA（`rnp hubs compute`）、MCODE 模块分析（`rnp mcode`）、更多结构来源、批量任务迁移 | 每项独立验收，不阻塞最小对接版本；RRA 不替代 MCODE |
 | v1.0 | 稳定契约、已声明平台兼容性、案例与使用文档 | 由稳定性和复现证据决定；视频/DOI 可更早发布，不独立定义成熟度 |
 
 v0.1 先预留稳定成分 ID 与文件对应关系的迁移路线；完整化学标准化晚于 v0.2.0（v0.2.0 的结构登记只记录歧义、不改写结构），不要求现有非化学合成 fixture 编造 SMILES。
@@ -217,9 +219,9 @@ AlphaFold/同源模型后续作为独立适配：pLDDT 不是对接准入的充�
 | P0 | 发布后的下载/校验、关键说明与来源一致性 | 公共命令可用；已完成项记录证据，不重复立项 |
 | P1（暂缓，见 9.5） | 第 9 节真实用户试用、输入/报告说明与反馈修复 | 形成实际场景、问题、修改/暂缓及复测记录 |
 | P1 | 技术展示材料 | 一页使用场景与方案说明、3–5 分钟 Demo、一个公开案例教程；与当前版本一致 |
-| P2 | v0.2 最小上游切片 | 先完成一个明确入口的 schema/正反例、身份/结构/选择记录和端到端公开案例，再扩大入口；入口 A 已完成（v0.2.0 候选），见 [发布说明](release-notes-v0.2.0.md) |
-| P3 | v0.3 最小对接 | 按既有契约完成候选对、准备、对照/回对接和 pose QC；不因面向展示而省略检查 |
-| 后续 | PPI/MCODE、更多来源、图形界面与批量迁移 | 按独立需求与资源决定，不阻塞当前维护和试用 |
+| P2 | v0.2 / v0.3 上游切片 | 入口 A 已随 v0.2.0 发布；入口 B（代谢组导入、PubChem 结构解析与化合物注册表桥接）及可选 RCy3 网络图表达层已完成为 v0.3.0 候选，见 [发布说明](release-notes-v0.3.0.md) |
+| P3 | v0.4 最小对接（自 v0.3 顺延） | 按既有契约完成候选对、构建体核对、准备、对照/回对接和 pose QC；不因面向展示而省略检查 |
+| 后续 | 性质标注、PPI/MCODE、更多来源、图形界面与批量迁移 | 按独立需求与资源决定，不阻塞当前维护和对接版本 |
 
 2026-11-09：第 9 节的试用因当时无回收暂缓，不再阻塞 v0.2/v0.3（试用已于 2026-11-11 收尾）；P1–P3 的定义不变，实际执行顺序见第 9.5 节。
 

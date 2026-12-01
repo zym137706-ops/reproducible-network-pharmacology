@@ -1,15 +1,15 @@
 # reproducible-network-pharmacology（可复现网络药理学工具包）
 
-**[v0.2.0](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0)** 已于 2026-11-18 发布。
+**v0.3.0 发布候选，尚未发布**（包版本 0.3.0）。已发布的最新版本：**[v0.2.0](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0)**（2026-11-18）。
 
-用 `rnp` 命令行工具把成分清单、SwissTargetPrediction 导出和疾病基因集变成成分–靶点网络、富集表和报告，
+用 `rnp` 命令行工具把成分清单或已处理代谢组特征表、SwissTargetPrediction 导出和疾病基因集变成成分–靶点网络、富集表和报告，
 运行清单记录输入哈希和参数。可选 Agent 技能调用同一套 CLI，并引导人工审核。
 
 - **快速试跑**可用[合成数据示例](#快速开始)。需要 Python 3.10+，富集请使用 Linux 和 R 4.5.x。
   [环境说明](docs/environment.md)
 - **复现 RA 案例**可用[公开数据包与复现指南](examples/demo/DATA-ACCESS.md)。
-- **查看 v0.2.0 功能**，包括登记已提交的结构、记录化合物选择决定和获取受体记录。
-  [命令表](#已实现--计划中) · [变更记录](CHANGELOG.md)
+- **查看 v0.3.0 功能**，包括入口 B（代谢组导入、PubChem 结构解析与化合物注册表桥接）及可选 RCy3 网络图表达层。
+  [命令表](#已实现--计划中) · [变更记录](CHANGELOG.md) · [发布说明](docs/release-notes-v0.3.0.md)
 
 ## 为什么做这个
 
@@ -53,7 +53,7 @@ Windows 注意：确认 `python` 指向 Python 3。装了分子模拟工具的�
 |---|---|---|
 | `rnp validate` | ✅ | 校验运行配置与所有声明的输入路径 |
 | `rnp ingest stp` | ✅ | 解析 STP 的 xlsx/csv 导出（合并标题行、多符号靶点、复合体），产出 `targets.tsv` + 审计文件 |
-| `rnp ingest compounds` | ✅ v0.2.0 | 登记化合物身份；化合物表有 `smiles` 列时同时登记结构（RDKit，可选 extra `chem`）和 STP 提交记录，把 `compound_structures.tsv`、`compounds_audit.json` 和清单写进 `<outputs.dir>/<run id>_compounds/`；没有登记到结构或提交记录被拒的行被隔离（退出码 3）；没有 `smiles` 列时为仅名称模式，不需要 RDKit；`rnp ingest stp --compounds DIR` 套用它的决定（被隔离化合物的导出同样被隔离，`compounds_registered.tsv` 多 `structure_id`、`structure_status` 两列）（[docs/upstream.md](docs/upstream.md) 第 8 节） |
+| `rnp ingest compounds` | ✅ v0.2.0 / v0.3.0 | 登记化合物身份；化合物表有 `smiles` 列时同时登记结构（RDKit，可选 extra `chem`）和 STP 提交记录，把 `compound_structures.tsv`、`compounds_audit.json` 和清单写进 `<outputs.dir>/<run id>_compounds/`；没有登记到结构或提交记录被拒的行被隔离（退出码 3）；没有 `smiles` 列时为仅名称模式，不需要 RDKit；`rnp ingest stp --compounds DIR` 套用它的决定；`--metabolites DIR`（v0.3.0）将入口 B 解析阶段桥接回化合物注册表（`metabolite_compound_map.tsv`）（[docs/upstream.md](docs/upstream.md) 第 8–9 节） |
 | `rnp manifest` | ✅ | 校验已有 `run_manifest.json` 并检测输入哈希漂移 |
 | `rnp intersect` | ✅ v0.1 | HGNC 归一化后的疾病交集；排除项与冲突写入审计表 |
 | `rnp network` | ✅ v0.1 | Cytoscape 节点/边/MOLlist 表 + Venny 数据；`--venn-plot` 可选出图 |
@@ -62,12 +62,14 @@ Windows 注意：确认 `python` 指向 Python 3。装了分子模拟工具的�
 | `rnp report` | ✅ v0.1 | 由已校验的阶段审计与表格生成 Markdown 报告；哈希校验；不超出证据作结论 |
 | `scripts/case_run.py` | ✅ 本地案例入口 | 面向用户自备输入的可移植预检 + 全 CLI 链；记录源码/配置/容器溯源；给了 `--log` 时经 `rnp ingest compounds` 登记并核对结构（需要 RDKit，extra `chem`）；再给 `--selection`（需要 `--log`）时还套用决定表：每个化合物阶段之后运行 `rnp compounds select`，`ingest stp` 带 `--compounds --selection` |
 | `scripts/case_check.py` | ✅ 独立核查 | 从结果表重新推导 T_r/前景并重算超几何/BH；给了提交日志时还从原始输入重新推导每个化合物的提交状态和导出哈希，与化合物阶段对照；给了 `--selection` 时从决定表重新推导每个化合物的选择状态和决定 ID，与选择阶段、登记表、ingest 审计、`targets.tsv` 和交集审计对照 |
-| `rnp metabolites import` | ✅ 已实现，未发布 | 从已处理的特征表登记代谢物身份与观测：同一规范化名称跨样本组归并为一个 identity（`MET0001` 起），由 `rules/adducts.yaml` 换算 canonical 中性质量，MSI level 只记录不提升；身份冲突整组隔离（退出码 3）（[docs/upstream.md](docs/upstream.md) 第 9 节） |
-| `rnp structures resolve` | ✅ 已实现，未发布（[ADR-0006](docs/adr/0006-pubchem-resolution-boundary.md)） | 把代谢物身份解析为结构候选：显式 `pubchem_cid`/`inchikey` 优先，名称只在 PubChem 查询；多候选全部保留记 `ambiguous_structure`，绝不自动取第一条；逐 occurrence 用 RDKit 单同位素质量对账（默认 10 ppm）；MSI 4 且仅有名称的身份不联网不动；响应冻结到本地缓存，`--verify DIR` 离线复核（第 9 节） |
+| `rnp metabolites import` | ✅ v0.3.0 | 从已处理的特征表登记代谢物身份与观测：同一规范化名称跨样本组归并为一个 identity（`MET0001` 起），由 `rules/adducts.yaml` 换算 canonical 中性质量，MSI level 只记录不提升；身份冲突整组隔离（退出码 3）（[docs/upstream.md](docs/upstream.md) 第 9 节） |
+| `rnp structures resolve` | ✅ v0.3.0（[ADR-0006](docs/adr/0006-pubchem-resolution-boundary.md)） | 把代谢物身份解析为结构候选：显式 `pubchem_cid`/`inchikey` 优先，名称只在 PubChem 查询；多候选全部保留记 `ambiguous_structure`，绝不自动取第一条；逐 occurrence 用 RDKit 单同位素质量对账（默认 10 ppm）；MSI 4 且仅有名称的身份不联网不动；响应冻结到本地缓存，`--verify DIR` 离线复核（第 9 节） |
 | `rnp compounds select` | ✅ v0.2.0 | 记录研究者对候选化合物的选择决定（`include` / `exclude` / `needs_review`，附理由码、规则版本和决定者）：读 `inputs.selection` 和 `rnp ingest compounds` 的阶段目录，把全候选表 `selection_decisions.tsv`、所选名单 `selected_compounds.tsv`、`selection_audit.json` 和清单写进 `<outputs.dir>/<run id>_selection/`；没有决定的候选是待审、不是纳入，有未决候选时阶段是 partial（退出码 3）；不写注册表；`rnp ingest stp --compounds DIR --selection DIR2` 只解析已选化合物的导出，其余记为 `not_selected`（审计 Schema 1.2，`compounds_registered.tsv` 多一列 `selection_status`），`rnp intersect`、`rnp network`、`rnp report` 随之只数已选化合物（[docs/upstream.md](docs/upstream.md) 8.11、8.12） |
-| `rnp compounds annotate` | 🚧 后续，不在 v0.2.0 | 性质标注（Ro5、结构警示、可选 ADMET），与选择决定分开 |
+| `rnp compounds annotate` | 🚧 后续，不在 v0.3.0 | 性质标注（Ro5、结构警示、可选 ADMET），与选择决定分开 |
+| `rnp hubs compute` | 🚧 后续独立扩展 | 中心性/秩聚合排序；不替代 MCODE |
 | `rnp acquire` | ✅ v0.2.0（[ADR-0005](docs/adr/0005-structure-acquisition-boundary.md)） | 把所选 `PDB_ID:UNIPROT_ACCESSION`（PDB 编号只接受 4 位）的 RCSB/UniProt 记录冻结到新目录，并写出 `acquisition_record.json`（获取时间、HTTP 状态、大小、SHA-256、版本响应头）；`--verify DIR` 离线复核冻结目录；与 `rnp structures resolve` 是仅有的两个在 Python 代码中联网的命令（`rnp enrich` 的可选 KEGG 富集由 R 联网，不在此列） |
-| `rnp dock prepare/run/qc` | 🚧 v0.3 设计 | 合适共晶体系、普通非共价小分子、对照与姿势质控 |
+| `rnp dock prepare/run/qc` | 🚧 v0.4 设计（自 v0.3 顺延） | 合适共晶体系、普通非共价小分子、对照与姿势质控 |
+| `scripts/prepare_rcy3_manifest.py` + `skills/rcy3-network-drafts/` | ✅ 可选扩展层（v0.3.0） | 独立于默认 CLI/wheel/CI 的可选 RCy3/Cytoscape 表达层（`renv.rcy3.lock` 独立于主 `renv.lock`）：适配器生成的 `manifest.tsv` 是唯一事实来源，渲染图（`.cys`/PNG/SVG）**不可字节复现**，缺 Cytoscape 时干净拒绝，只消费 `rnp network` 输出表不重写拓扑算法（[docs/network-figures.md](docs/network-figures.md)） |
 
 ## 输入契约
 
@@ -117,7 +119,7 @@ v0.2.0 的上游切片另外做到：结构歧义只记录、不改写；STP 导
 
 ## 边界
 
-核心处理**预测的**成分—靶点关联与富集，不宣称机制或疗效。v0.3 设计的对接首版限定合适共晶体系和普通非共价小分子；分别报告回对接恢复、姿势合理性和筛选能力，不以分数换算实验亲和力。
+核心处理**预测的**成分—靶点关联与富集，不宣称机制或疗效。最小对接（自 v0.3 顺延至 v0.4 设计）限定合适共晶体系和普通非共价小分子；分别报告回对接恢复、姿势合理性和筛选能力，不以分数换算实验亲和力。
 
 GeneCards、OMIM、KEGG 等受限数据库**不再分发**，只提供下载说明与适配器，用户按自身许可获取。详见 [docs/data-licenses.md](docs/data-licenses.md)。
 
@@ -128,16 +130,15 @@ GeneCards、OMIM、KEGG 等受限数据库**不再分发**，只提供下载说�
 | v0.0.1 | 骨架：包、schema、CLI、测试、CI、文档 | ✅ 完成 |
 | **v0.1.0** | `intersect` · `network` · `enrich`（R）· `report` · 运行溯源 · 公开案例 Release 资产 | **2026-11-02 已发布** |
 | **v0.2.0** | 上游第一个切片（入口 A）：已确认化合物清单 → 结构登记 → STP 提交记录绑定 → 显式选择 → 案例入口独立复核；受体侧 `rnp acquire` | [2026-11-18 已发布](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0) |
-| **v0.3.0** | 入口 B 完整切片：代谢组注释导入 → 名称→结构解析（ADR-0006）→ 化合物注册表桥接 | 已实现，未发布 |
-| v0.2.x / 后续 | 性质标注 | 计划中 |
-| v0.3.0 之后 | 最小对接：候选对、准备、控制、回对接与 pose QC | 计划中 |
-| 后续 | PPI 拓扑/RRA、MCODE、预测结构和历史批量迁移 | 独立验收 |
+| **v0.3.0** | 入口 B 完整切片：代谢组注释导入 → 名称→结构解析（ADR-0006）→ 化合物注册表桥接；可选 RCy3 网络图表达层（`renv.rcy3.lock` 独立，不进默认 CLI/CI） | 发布候选，未发布 |
+| **v0.4** | 最小对接（自 v0.3 顺延）：候选对、准备、控制、回对接与 pose QC | 计划中 |
+| 后续 | 性质标注（`rnp compounds annotate`）、PPI 拓扑/RRA（`rnp hubs compute`）、MCODE（`rnp mcode`）、预测结构和历史批量迁移 | 独立验收 |
 | v1.0 | 稳定契约、兼容性与复现案例 | 按实际证据验收 |
 
 先交付可验证核心，再扩展模块。契约变化需要显式版本迁移；路线图、视频或 DOI 不代替运行证据。
 维护与试用记录见[项目规划](docs/project-plan.zh-CN.md)和[组内快速上手指南](docs/group-quickstart-zh.md)。
 
-专项设计：[上游](docs/upstream.md)、[对接](docs/docking.md)、[ADR-0004](docs/adr/0004-staged-upstream-and-docking.md)、[ADR-0005](docs/adr/0005-structure-acquisition-boundary.md)。
+专项设计：[上游](docs/upstream.md)、[对接](docs/docking.md)、[可选网络图](docs/network-figures.md)、[ADR-0004](docs/adr/0004-staged-upstream-and-docking.md)、[ADR-0005](docs/adr/0005-structure-acquisition-boundary.md)、[ADR-0006](docs/adr/0006-pubchem-resolution-boundary.md)。
 
 ## 许可
 

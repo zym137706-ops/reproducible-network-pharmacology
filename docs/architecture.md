@@ -16,8 +16,12 @@ record enough metadata to reconstruct what happened.
 
 - No online prediction, no scraping of third-party services, no hidden-form replaying. The `rnp acquire` step ([ADR-0005](adr/0005-structure-acquisition-boundary.md)) only retrieves records from documented public endpoints and freezes them; it is none of these.
 - v0.1 core remains post-prediction. v0.2.0 adds the first slice of the upstream side (confirmed-list
-  identity, structure registration, submission bindings and explicit selection); processed-metabolomics
-  identity and annotation come later; v0.3 adds limited, controlled noncovalent docking.
+  identity, structure registration, submission bindings and explicit selection) and `rnp acquire`.
+  v0.3.0 adds the processed-metabolomics entry (entry B: `rnp metabolites import`,
+  `rnp structures resolve` per [ADR-0006](adr/0006-pubchem-resolution-boundary.md), and the
+  `rnp ingest compounds --metabolites` bridge) plus an optional RCy3 network-figure presentation
+  companion layer outside the default CLI/wheel/CI; minimal controlled noncovalent docking is
+  deferred to v0.4.
 - No raw LC-MS processing, ADMET model training, QSAR or broad receptor/chemistry support in these releases.
 - No claims of biological validation; the output is *predicted association* and *annotation overlap*.
 
@@ -68,8 +72,9 @@ The skill may not re-implement it in prose or in a snippet.
 | `rnp.analysis.parents` | parent-stage status/hash checks and refusal semantics |
 | `rnp.output` | staged, atomic output directories; no silent overwrite |
 | `rnp.resources` | packaged resource lookup (schemas/R scripts) in source tree and wheel |
-| `rnp.acquire` | structure/sequence acquisition (ADR-0005): injectable HTTP transport (the only module that imports a networking library), one classified record per retrieval, frozen files plus `acquisition_record.json`, offline verification; exposed as the `rnp acquire` command in `rnp.cli` |
-| `rnp.structures` | entry-A structure registration (docs/upstream.md, section 8): RDKit adapter (imported lazily; optional extra `chem`), persistent structure registry, submission-log binding, `compound_structures.tsv` rows and audit counts, cross-table checks; library only, no command yet |
+| `rnp.acquire` | structure/sequence acquisition (ADR-0005, extended by ADR-0006): injectable HTTP transport (the only module that imports a networking library), one classified record per retrieval, frozen files plus `acquisition_record.json`, offline verification; exposed as the `rnp acquire` command in `rnp.cli` |
+| `rnp.structures` | entry-A structure registration (docs/upstream.md, section 8): RDKit adapter (imported lazily; optional extra `chem`), persistent structure registry, submission-log binding, `compound_structures.tsv` rows and audit counts, cross-table checks |
+| `rnp.metabolites` | entry-B processed-metabolomics registration, adduct mass conversion (`rules/adducts.yaml`), PubChem structure resolution (ADR-0006, reusing `rnp.acquire.transport`), RDKit monoisotopic mass reconciliation, offline `--verify` and compound-registry bridge (`rnp metabolites import`, `rnp structures resolve`, `rnp ingest compounds --metabolites`) |
 | `rnp.analysis.*` | report CLI (pending); MCODE/topology later, independently validated |
 | `R/ora.R` | over-representation analysis via `clusterProfiler`; writes its own version metadata |
 | `R/venny.R` | two-set Venn figure from `intersect/venn.json` (optional) |
@@ -188,12 +193,11 @@ Python 2.7. Use `py -3.12`, `uv run`, or the virtual environment interpreter exp
 
 ## 13. Accepted extension contracts (partly implemented)
 
-- v0.2: confirmed lists and processed annotations converge on stable compound/structure identity,
-  separate feature/group occurrences, transformation history and explicit selection. See upstream.md.
-  v0.2.0 implements the confirmed-list slice of it (upstream.md section 8); the processed-metabolomics
-  side stays a contract.
+- v0.2 / v0.3: confirmed lists (entry A, v0.2.0) and processed metabolomics annotations (entry B,
+  v0.3.0) converge on stable compound/structure identity, separate feature/group occurrences,
+  auditable structure resolution and explicit selection. See [upstream.md](upstream.md) sections 8 and 9.
 - A reviewed candidate-pair table binds target identity, evidence, suitable receptor/site and controls.
-- v0.3: suitable co-crystal systems and ordinary noncovalent small molecules only; preparation,
+- v0.4 (deferred from v0.3): suitable co-crystal systems and ordinary noncovalent small molecules only; preparation,
   actual seeded executions, redocking and pose plausibility are recorded separately.
 - No native reference means redocking is not applicable; predicted structures need separately
   validated protocols. pLDDT is not sufficient docking eligibility evidence.

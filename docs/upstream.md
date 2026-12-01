@@ -353,7 +353,7 @@ run.yaml（`inputs.selection`）。不给 `--selection`，案例入口的行为�
   通过的复核记在 `independent-check.json` 的 `selection` 下（`rule: case-selection-recheck-v1`）；有问题则报错、不写文件，每个问题一行。
 - **不做：**不改已发布的案例包和 v0.1.0 的案例记录；案例入口不生成决定表。
 
-## 9. 入口 B：代谢组注释入口与名称→结构解析（2026-11-27 Schema 和契约测试；2026-11-27 `rnp metabolites import`；2026-11-27 `rnp structures resolve` 与桥接；实现完毕，未发布）
+## 9. 入口 B：代谢组注释入口与名称→结构解析（2026-11-27 Schema 和契约测试；2026-11-27 `rnp metabolites import`；2026-11-27 `rnp structures resolve` 与桥接；v0.3.0）
 
 入口 B 把第 2 节的身份注册延伸到代谢组特征表：`rnp metabolites import` 登记身份与观测，`rnp structures resolve` 按
 显式标识和名称把身份解析成结构候选（ADR-0006：PubChem 是第四个网络主机，也是结构解析唯一联系的服务，修订 ADR-0005 的

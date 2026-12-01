@@ -2,17 +2,16 @@
 
 [![ci](https://github.com/zym137706-ops/reproducible-network-pharmacology/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/zym137706-ops/reproducible-network-pharmacology/actions/workflows/ci.yml)
 
-**[v0.2.0](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0)** published 2026-11-18.
+**v0.3.0 release candidate, unreleased** (package version 0.3.0). Latest published release: **[v0.2.0](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0)** (2026-11-18).
 
-Use the `rnp` CLI to turn a compound list, SwissTargetPrediction exports, and a disease gene list
+Use the `rnp` CLI to turn a compound list or processed metabolomics feature table, SwissTargetPrediction exports, and a disease gene list
 into compound–target networks, enrichment tables, and a report backed by a run manifest. An optional
 agent skill guides review and runs the same CLI.
 
 - **Try it** with the [synthetic quickstart](#quickstart). Use Python 3.10+ and Linux with R 4.5.x
   for enrichment. [Environment details](docs/environment.md)
 - **Reproduce the RA case** using the [public dataset and guide](examples/demo/DATA-ACCESS.md).
-- **Explore v0.2.0** for submitted-structure registration, explicit compound selection, and receptor
-  record acquisition. [Commands](#commands) · [Changelog](CHANGELOG.md)
+- **Explore v0.3.0** for entry B (metabolomics import, audited PubChem structure resolution, compound-registry bridge) and the optional RCy3 network-figure presentation companion. [Commands](#commands) · [Changelog](CHANGELOG.md) · [Release notes](docs/release-notes-v0.3.0.md)
 
 [中文说明](README.zh-CN.md)
 
@@ -135,7 +134,7 @@ or `uv run` explicitly. See [docs/limitations.md](docs/limitations.md).
 |---|---|---|
 | `rnp validate` | ✅ | Validate a run config and every declared input path |
 | `rnp ingest stp` | ✅ | Bind compounds to exports, parse xlsx/csv (merged title rows, multi-symbol targets, complexes) into `targets.tsv`; quarantine unbound exports; classify file status; stage status |
-| `rnp ingest compounds` | ✅ v0.2.0 | Register compound identities and, when the compound table has a `smiles` column, structures (RDKit, optional extra `chem`) and the STP submission log; writes `compound_structures.tsv`, `compounds_audit.json` and a manifest into `<outputs.dir>/<run id>_compounds/`; rows without a registered structure or with a refused submission are quarantined (exit code 3); without a `smiles` column it runs in name-only mode and needs no RDKit; `rnp ingest stp --compounds DIR` applies its decisions (the export of a quarantined compound is quarantined too; `compounds_registered.tsv` gets `structure_id` and `structure_status`) ([docs/upstream.md](docs/upstream.md), section 8) |
+| `rnp ingest compounds` | ✅ v0.2.0 / v0.3.0 | Register compound identities and, when the compound table has a `smiles` column, structures (RDKit, optional extra `chem`) and the STP submission log; writes `compound_structures.tsv`, `compounds_audit.json` and a manifest into `<outputs.dir>/<run id>_compounds/`; rows without a registered structure or with a refused submission are quarantined (exit code 3); without a `smiles` column it runs in name-only mode and needs no RDKit; `rnp ingest stp --compounds DIR` applies its decisions; `--metabolites DIR` (v0.3.0) bridges an entry-B `structures resolve` stage via `metabolite_compound_map.tsv` ([docs/upstream.md](docs/upstream.md), sections 8–9) |
 | `rnp manifest` | ✅ | Validate a run manifest and detect drift in recorded input hashes |
 | `rnp intersect` | ✅ | HGNC-normalized intersection; refuses partial upstream by default; exclusions and conflicts in audit tables |
 | `rnp network` | ✅ | Cytoscape node/edge/MOLlist tables + Venny data; optional R Venn plot (`--venn-plot`); valid empty network for zero hits |
@@ -144,13 +143,14 @@ or `uv run` explicitly. See [docs/limitations.md](docs/limitations.md).
 | `rnp report` | ✅ | Markdown report from verified stage audits + tables; hash-checked; no claims beyond the evidence |
 | `scripts/case_run.py` | ✅ local case entry | Portable preflight + full CLI chain for user-supplied inputs; records source/config/container provenance; with `--log` it registers and checks the structures through `rnp ingest compounds` (needs RDKit, extra `chem`); with `--selection` (needs `--log`) it also applies a decision table: `rnp compounds select` after every compounds stage and `ingest stp --compounds --selection` |
 | `scripts/case_check.py` | ✅ independent check | Re-derives T_r/foreground and recomputes hypergeometric/BH from result tables; with a submission log it also re-derives every compound's submission status and export hash from the raw inputs and compares them with the compounds stage; with `--selection` it re-derives every compound's selection status and decision id from the decision table and compares them with the selection stage, the registered table, the ingest audit, `targets.tsv` and the intersection audit |
-| `rnp metabolites import` | ✅ implemented, unreleased | Register metabolite identities and occurrences from a processed feature table: one identity per canonical name across sample groups, canonical neutral masses from `rules/adducts.yaml`, MSI level recorded but never promoted; a conflicting identity is quarantined with all its rows (exit code 3) ([docs/upstream.md](docs/upstream.md), section 9) |
-| `rnp structures resolve` | ✅ implemented, unreleased ([ADR-0006](docs/adr/0006-pubchem-resolution-boundary.md)) | Resolve metabolite identities to structure candidates: explicit `pubchem_cid`/`inchikey` outrank the name; names are looked up on PubChem only; multiple candidates are kept as `ambiguous_structure`, never auto-picked; RDKit monoisotopic masses are reconciled per occurrence (default 10 ppm); MSI-4 name-only identities stay untouched; responses are frozen locally and `--verify DIR` re-checks offline ([docs/upstream.md](docs/upstream.md), section 9) |
+| `rnp metabolites import` | ✅ v0.3.0 | Register metabolite identities and occurrences from a processed feature table: one identity per canonical name across sample groups, canonical neutral masses from `rules/adducts.yaml`, MSI level recorded but never promoted; a conflicting identity is quarantined with all its rows (exit code 3) ([docs/upstream.md](docs/upstream.md), section 9) |
+| `rnp structures resolve` | ✅ v0.3.0 ([ADR-0006](docs/adr/0006-pubchem-resolution-boundary.md)) | Resolve metabolite identities to structure candidates: explicit `pubchem_cid`/`inchikey` outrank the name; names are looked up on PubChem only; multiple candidates are kept as `ambiguous_structure`, never auto-picked; RDKit monoisotopic masses are reconciled per occurrence (default 10 ppm); MSI-4 name-only identities stay untouched; responses are frozen locally and `--verify DIR` re-checks offline ([docs/upstream.md](docs/upstream.md), section 9) |
 | `rnp compounds select` | ✅ v0.2.0 | Record the researcher's selection decisions (`include` / `exclude` / `needs_review`, with reason codes, a rules version and the reviewer) on the candidate compounds of a compounds stage: reads `inputs.selection` and the stage directory of `rnp ingest compounds` and writes `selection_decisions.tsv` (every candidate), `selected_compounds.tsv`, `selection_audit.json` and a manifest into `<outputs.dir>/<run id>_selection/`; a candidate without a decision is held for review, not selected, and the stage is partial (exit code 3) while any candidate is unresolved; writes no registry; `rnp ingest stp --compounds DIR --selection DIR2` parses only the exports of the selected compounds and records the others as `not_selected` (audit schema 1.2, a `selection_status` column in `compounds_registered.tsv`), and `rnp intersect`, `rnp network` and `rnp report` then count only the selected compounds ([docs/upstream.md](docs/upstream.md), sections 8.11 and 8.12) |
-| `rnp compounds annotate` | 🚧 later, not in v0.2.0 | Properties (Ro5, structural alerts, optional ADMET) kept apart from the decisions |
+| `rnp compounds annotate` | 🚧 later, not in v0.3.0 | Properties (Ro5, structural alerts, optional ADMET) kept apart from the decisions |
 | `rnp hubs compute` | 🚧 later extension | Centrality/rank aggregation; not a replacement for MCODE |
 | `rnp acquire` | ✅ v0.2.0 ([ADR-0005](docs/adr/0005-structure-acquisition-boundary.md)) | Freeze the RCSB/UniProt records of chosen receptor IDs (`PDB_ID:UNIPROT_ACCESSION`; four-character PDB IDs only) into a new directory together with an `acquisition_record.json` (retrieval times, HTTP status, sizes, SHA-256 hashes, version headers); `--verify DIR` re-checks a frozen directory offline; one of the two commands whose Python code uses the network (the other is `rnp structures resolve`) |
-| `rnp dock prepare/run/qc` | 🚧 v0.3 design | Suitable co-crystal systems and ordinary noncovalent small molecules, controls and pose QC |
+| `rnp dock prepare/run/qc` | 🚧 v0.4 design (deferred from v0.3) | Suitable co-crystal systems and ordinary noncovalent small molecules, controls and pose QC |
+| `scripts/prepare_rcy3_manifest.py` + `skills/rcy3-network-drafts/` | ✅ optional companion (v0.3.0) | Optional RCy3/Cytoscape presentation layer outside the default CLI/wheel/CI (`renv.rcy3.lock` separate from `renv.lock`): adapter-generated `manifest.tsv` is the single source of truth; rendered `.cys`/PNG/SVG drafts are **not byte-reproducible**; refuses cleanly without Cytoscape; consumes `rnp network` tables only without re-implementing topology/hubs/MCODE ([docs/network-figures.md](docs/network-figures.md)) |
 
 In `rnp`'s own Python code exactly two commands use the network (ADR-0005, ADR-0006): `rnp acquire`
 contacts `files.rcsb.org`, `data.rcsb.org` and `rest.uniprot.org`, and `rnp structures resolve` contacts
@@ -242,7 +242,7 @@ See [architecture](docs/architecture.md) for current gaps and target contracts a
 
 This project analyzes **predicted** compound–target associations and **computes** enrichment. It
 does not predict binding or claim mechanism or efficacy. Docking is an optional later module
-(v0.3 design); initial support is limited to suitable co-crystal systems and ordinary noncovalent
+(v0.4 design, deferred from v0.3); initial support is limited to suitable co-crystal systems and ordinary noncovalent
 small molecules. Redocking recovery, pose plausibility and screening discrimination are separate assessments.
 A network edge means “this compound was predicted to hit this target, and this target is annotated
 to this disease” — nothing more. See [docs/limitations.md](docs/limitations.md).
@@ -258,15 +258,14 @@ instructions and an adapter; users obtain the data under their own license. See
 | v0.0.1 | Scaffold: package, schemas, CLI, tests, CI, docs | ✅ done |
 | **v0.1.0** | Core hardening; `enrich`; `report`; Skill; public case as release asset | **published 2026-11-02** |
 | **v0.2.0** | Upstream, first slice (entry A): confirmed compound list → structure registry → STP submission bindings → explicit selection → case-entry recheck; receptor-side `rnp acquire` | [published 2026-11-18](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0) |
-| **v0.3.0** | Entry B complete slice: processed-metabolomics import → structure resolution (ADR-0006) → compound-registry bridge | implemented, unreleased |
-| v0.2.x / later | Property annotation | planned |
-| after v0.3.0 | Minimal docking: reviewed pairs, preparation, controls, redocking and pose QC | planned |
-| Later | PPI topology/RRA, MCODE, predicted receptors and historical batch migration | independently scoped |
+| **v0.3.0** | Entry B complete slice: processed-metabolomics import → structure resolution (ADR-0006) → compound-registry bridge; optional RCy3 network-figure presentation companion (`renv.rcy3.lock` separate, outside default CLI/CI) | release candidate, unreleased |
+| **v0.4** | Minimal docking (deferred from v0.3): reviewed pairs, preparation, controls, redocking and pose QC | planned |
+| Later | Property annotation (`rnp compounds annotate`), PPI topology/RRA (`rnp hubs compute`), MCODE (`rnp mcode`), predicted receptors and historical batch migration | independently scoped |
 | v1.0 | Stable contracts, declared compatibility and reproducible cases | evidence-gated |
 
 Ship the verifiable core before extensions. Schema changes require explicit versioned migration;
 a roadmap, video or DOI is not evidence that a capability works. Detailed designs:
-[upstream](docs/upstream.md), [docking](docs/docking.md), [ADR-0004](docs/adr/0004-staged-upstream-and-docking.md), [ADR-0005](docs/adr/0005-structure-acquisition-boundary.md).
+[upstream](docs/upstream.md), [docking](docs/docking.md), [network figures](docs/network-figures.md), [ADR-0004](docs/adr/0004-staged-upstream-and-docking.md), [ADR-0005](docs/adr/0005-structure-acquisition-boundary.md), [ADR-0006](docs/adr/0006-pubchem-resolution-boundary.md).
 
 ## 中文摘要
 

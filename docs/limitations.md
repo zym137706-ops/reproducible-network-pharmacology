@@ -1,6 +1,6 @@
 # Limitations
 
-Updated 2026-11-17. Implemented behavior and planned safeguards are distinguished below.
+Updated 2026-12-01. Implemented behavior and planned safeguards are distinguished below.
 The accepted extension scope is documented in [ADR-0004](adr/0004-staged-upstream-and-docking.md).
 
 This project is deliberately narrow. The most important limitations are listed here and in the
@@ -59,8 +59,8 @@ report template, so that a result cannot be read as more than it is.
 ## What this repository does not do
 
 - no online prediction or website automation;
-- no docking in v0.1 or v0.2; v0.3 design initially supports suitable co-crystal systems and ordinary
-  noncovalent small molecules, with controls and pose QC;
+- no docking in v0.1–v0.3; minimal docking (suitable co-crystal systems and ordinary
+  noncovalent small molecules, with controls and pose QC) is deferred to v0.4 design;
 - no ADMET modelling, QSAR, or generative design;
 - no clinical or experimental claims;
 - no redistribution of restricted reference databases.
@@ -91,7 +91,30 @@ report template, so that a result cannot be read as more than it is.
   (`rnp compounds annotate`), candidate-pair tables, the construct check and docking. The Skill was not extended
   or re-accepted for the new commands ([skill acceptance](skill-acceptance.md)).
 
-## Upstream and docking interpretation (partly implemented in v0.2.0, the rest planned)
+## v0.3.0: metabolomics entry (entry B) and optional RCy3 network-figure layer
+
+- **Structure resolution needs RDKit and contacts PubChem only ([ADR-0006](adr/0006-pubchem-resolution-boundary.md)).**
+  `rnp structures resolve` requires the optional extra `chem` (`rdkit>=2026.3.1,<2027`) and queries
+  `pubchem.ncbi.nlm.nih.gov` only (reusing `rnp.acquire.transport`); responses are frozen locally and
+  `--verify` re-checks offline.
+- **Mass agreement never confirms an isomer or promotes MSI level.** `rnp metabolites import` and
+  `rnp structures resolve` record MSI levels as supplied; MSI-4 name-only rows are recorded as
+  `msi4_not_attempted` and never resolved; multiple PubChem candidates are retained as
+  `ambiguous_structure` and never auto-picked. A resolved candidate is an identifier match whose
+  RDKit monoisotopic mass agrees within tolerance, not biological or experimental validation.
+- **Optional RCy3 network-figure layer is presentation-only and rendered figures are not byte-reproducible.**
+  `scripts/prepare_rcy3_manifest.py`, `skills/rcy3-network-drafts/`, `scripts/check_rcy3_acceptance.py` and
+  `renv.rcy3.lock` are optional, stay outside the default `rnp` install, wheel, `renv.lock` and CI, and do
+  not re-implement topology/hub (`rnp hubs compute`) or module (`rnp mcode`) algorithms. Only the
+  adapter-generated `manifest.tsv` and normalized tables are deterministic/byte-reproducible; rendered
+  `.cys`, `.png` and `.svg` outputs are **not byte-reproducible** across runs or environments. Missing
+  Cytoscape/CyREST or optional R packages cause `preflight.R` and `render_drafts.R` to refuse cleanly
+  without creating an output directory.
+- **Not in v0.3.0:** property annotation (`rnp compounds annotate`), candidate-pair tables, the construct
+  check, minimal docking (deferred to v0.4), and `rnp hubs compute` / `rnp mcode` (independent later
+  extensions).
+
+## Upstream and docking interpretation (entry A in v0.2.0, entry B in v0.3.0, docking deferred to v0.4)
 
 - Processed metabolomics annotations and confirmed compound lists have different identity evidence.
   Accurate mass/formula agreement does not resolve isomers; MSI levels require actual evidence.
