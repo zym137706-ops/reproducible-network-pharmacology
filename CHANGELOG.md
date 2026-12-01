@@ -5,33 +5,51 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
-The entry B slice (ADR-0006), implemented and tested, not yet released. Added: `rnp metabolites import`,
-which registers metabolite identities and occurrences from a processed feature table — one identity per
-canonical name across sample groups, canonical neutral masses from `rules/adducts.yaml`
-(`mz = (neutral_mass + mass_delta) / abs(charge)`), MSI level recorded but never promoted, a conflicting
-formula or neutral mass quarantining the identity (`identity_conflict`); `rnp structures resolve`, which
-resolves the stage against PubChem (the fourth network host and the only one resolution contacts,
-`pubchem.ncbi.nlm.nih.gov`): explicit identifiers outrank the name, multiple candidates are kept as
-`ambiguous_structure` and never auto-picked, RDKit monoisotopic masses are reconciled per occurrence at a
-configurable tolerance (default 10 ppm), MSI-4 name-only identities stay untouched, responses are frozen
-under `resolve.cache_dir` and `--verify` re-checks offline; and `rnp ingest compounds --metabolites DIR`,
-which bridges the filled compounds draft back to the identities (`metabolite_compound_map.tsv`; one-sided
-or ambiguous links are errors). New schemas with good/bad contract tests, the optional `resolve` config
-block, and public-identifier fixtures under `examples/metabolomics/` with provenance in
-`docs/metabolite-fixture-provenance.md` and PubChem attribution in `docs/data-licenses.md`. A resolved
-candidate is an identifier match whose mass agrees within tolerance; nothing here claims activity,
-mechanism or efficacy.
+## [0.3.0] - 2026-12-01
 
-### Optional network-figure acceptance workflow — 2026-11-28
+The complete entry B slice (processed metabolomics import, audited PubChem structure resolution per
+ADR-0006, and the compound-registry bridge) plus an optional RCy3 network-figure presentation companion
+layer. Code is MIT. The v0.1/v0.2 core pipeline, the R enrichment bridge and core `renv.lock` are
+unchanged, and the published v0.1.0 RA case package stays on the v0.1.0 Release and is not re-published.
+Minimal controlled docking is deferred to v0.4; property annotation (`rnp compounds annotate`),
+centrality/RRA (`rnp hubs compute`) and module enrichment (`rnp mcode`) remain later extensions. A
+resolved candidate is an identifier match whose RDKit monoisotopic mass agrees within tolerance; nothing
+here claims activity, mechanism or efficacy. See `docs/release-notes-v0.3.0.md`.
 
-- Added `docs/network-figures-acceptance.md`, `skills/rcy3-network-drafts/scripts/preflight.R` and
-  `scripts/check_rcy3_acceptance.py` for the optional RCy3 companion layer. The workflow pins a blank
-  Cytoscape session and the R/RCy3/Cytoscape versions, checks every rendered `.cys`/PNG/SVG and audit
-  hash, and requires a manual visual sign-off. This is a presentation layer only; it is not part of the
-  default `rnp` install or CI, and no real Cytoscape acceptance run has been claimed yet.
-- Added the optional `renv.rcy3.lock` closure for RCy3 2.32.0 (44 package records,
-  Bioconductor 3.23). It is separate from the core `renv.lock` and has not been
-  restore-validated in a clean R library yet.
+### Entry B: metabolomics import, PubChem structure resolution and compound bridge — 2026-11-27
+
+- Added `rnp metabolites import`, which registers metabolite identities (`MET0001`…) and occurrences
+  from a processed feature table — one identity per canonical name across sample groups, canonical
+  neutral masses from `rules/adducts.yaml` (`mz = (neutral_mass + mass_delta) / abs(charge)`, packaged
+  under `rnp/rules/`), MSI level recorded but never promoted, and a conflicting formula or neutral mass
+  quarantining the identity (`identity_conflict`, exit code 3).
+- Added `rnp structures resolve` ([ADR-0006](docs/adr/0006-pubchem-resolution-boundary.md)), which
+  resolves the metabolites stage against PubChem (`pubchem.ncbi.nlm.nih.gov`, the fourth allowed
+  network host in `rnp.acquire.transport` and the only host resolution contacts): explicit
+  `pubchem_cid`/`inchikey` outrank the name, multiple candidates are kept as `ambiguous_structure` and
+  never auto-picked, RDKit monoisotopic masses are reconciled per occurrence at a configurable tolerance
+  (default 10 ppm), MSI-4 name-only identities stay untouched (`msi4_not_attempted`), responses are
+  frozen under `resolve.cache_dir` and `--verify` re-checks offline.
+- Added `rnp ingest compounds --metabolites DIR`, which bridges the filled `compounds_draft.tsv` back
+  to the metabolite identities (`metabolite_compound_map.tsv`; one-sided or ambiguous links exit 2).
+- Added entry B JSON Schemas with good/bad contract tests, the optional `resolve` config block, and
+  public-identifier fixtures under `examples/metabolomics/` with provenance in
+  `docs/metabolite-fixture-provenance.md` and PubChem attribution in `docs/data-licenses.md`.
+
+### Optional RCy3 network-figure presentation companion — 2026-11-28 / 2026-12-01
+
+- Added the optional RCy3/Cytoscape companion layer (`scripts/prepare_rcy3_manifest.py`,
+  `skills/rcy3-network-drafts/`, `scripts/check_rcy3_acceptance.py`, `examples/network-figures/`,
+  `docs/network-figures.md`, `docs/network-figures-acceptance.md`) and the separate optional
+  `renv.rcy3.lock` closure (RCy3 2.32.0, 44 package records, Bioconductor 3.23; separate from core
+  `renv.lock` and not yet restore-validated in a clean R library).
+- Keeps RCy3 strictly optional and outside the default `rnp` install, wheel and CI; consumes frozen
+  `rnp network` tables (plus optional user-supplied externally audited PPI tables) without
+  re-implementing topology/hub (`rnp hubs compute`) or module (`rnp mcode`) algorithms.
+- The adapter-generated `manifest.tsv` (and normalized tables) is the single source of truth for
+  rendering; rendered `.cys`, `.png` and `.svg` outputs are explicitly declared **not byte-reproducible**
+  across runs or environments. Both `preflight.R` and `render_drafts.R` refuse cleanly without creating
+  an output directory when Cytoscape/CyREST (exit 2) or optional R packages (exit 5) are unavailable.
 
 ## [0.2.0] - 2026-11-18
 

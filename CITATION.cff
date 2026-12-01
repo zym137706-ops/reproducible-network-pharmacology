@@ -3,17 +3,20 @@ message: "If you use this software, please cite it using the metadata below."
 title: "reproducible-network-pharmacology"
 abstract: >-
   A command-line toolkit and agent skill for reproducible network-pharmacology
-  analysis: audited parsing and explicit binding of SwissTargetPrediction exports,
-  HGNC gene-symbol normalization, compound–target–disease intersection, Cytoscape
-  network tables, GO over-representation enrichment via R clusterProfiler with an
-  explicit background, deterministic Markdown reports, and per-run provenance.
+  analysis: confirmed-compound and processed-metabolomics identity registration,
+  audited PubChem structure resolution, explicit selection decisions, audited
+  parsing and explicit binding of SwissTargetPrediction exports, HGNC gene-symbol
+  normalization, compound–target–disease intersection, Cytoscape network tables,
+  GO over-representation enrichment via R clusterProfiler with an explicit
+  background, deterministic Markdown reports, receptor record acquisition, and
+  per-run provenance.
 type: software
 authors:
   - family-names: "Zhu"
     given-names: "Yiming"
 license: MIT
-version: "0.2.0"
-date-released: "2026-11-18"
+version: "0.3.0"
+date-released: "2026-12-01"
 repository-code: "https://github.com/zym137706-ops/reproducible-network-pharmacology"
 keywords:
   - network pharmacology
