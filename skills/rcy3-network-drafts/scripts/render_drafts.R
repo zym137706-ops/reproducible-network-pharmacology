@@ -2,6 +2,19 @@ if (.Platform$OS.type == "windows" && !isTRUE(l10n_info()[["UTF-8"]])) {
   suppressWarnings(Sys.setlocale("LC_CTYPE", "Chinese_China.utf8"))
 }
 
+for (package in c("RCy3", "xml2", "digest")) {
+  if (!requireNamespace(package, quietly = TRUE)) {
+    cat(
+      "RENDER_REFUSED: missing optional R package '", package,
+      "'. Restore the separate optional renv.rcy3.lock library before rendering; ",
+      "no output directory was created.\n",
+      sep = "",
+      file = stderr()
+    )
+    quit(save = "no", status = 5L)
+  }
+}
+
 suppressPackageStartupMessages({
   library(RCy3)
   library(xml2)
@@ -213,8 +226,38 @@ prepare <- function(row) {
        api = row_api(row))
 }
 
+require_cytoscape <- function(api) {
+  tryCatch(
+    cyrestGET("version", base.url = api),
+    error = function(error) {
+      cat(
+        "RENDER_REFUSED: Cytoscape/CyREST is not reachable at ", api,
+        ". Start Cytoscape with CyREST enabled and run preflight.R first; ",
+        "no output directory was created.\n",
+        "Details: ", conditionMessage(error), "\n",
+        sep = "",
+        file = stderr()
+      )
+      quit(save = "no", status = 2L)
+    }
+  )
+}
+
 blank_session <- function(api) {
-  if (length(getNetworkList(getSUIDs = TRUE, base.url = api))) {
+  networks <- tryCatch(
+    getNetworkList(getSUIDs = TRUE, base.url = api),
+    error = function(error) {
+      cat(
+        "RENDER_REFUSED: cannot query Cytoscape/CyREST networks at ", api,
+        ". Ensure Cytoscape is running with CyREST enabled.\n",
+        "Details: ", conditionMessage(error), "\n",
+        sep = "",
+        file = stderr()
+      )
+      quit(save = "no", status = 2L)
+    }
+  )
+  if (length(networks)) {
     stop("Save your work and open a blank Cytoscape session before running this script.")
   }
 }
@@ -286,8 +329,13 @@ verify <- function(item) {
 if (file.exists(out)) stop("Choose a new output directory.")
 out <- file.path(normalizePath(dirname(out), winslash = "/", mustWork = TRUE), basename(out))
 items <- lapply(seq_len(nrow(manifest)), function(i) prepare(manifest[i, ]))
-version <- cyrestGET("version", base.url = items[[1]]$api)
-blank_session(items[[1]]$api)
+apis <- unique(vapply(items, function(item) item$api, character(1)))
+versions <- lapply(apis, function(api) {
+  ver <- require_cytoscape(api)
+  blank_session(api)
+  ver
+})
+version <- versions[[1]]
 stopifnot(dir.create(out))
 invisible(lapply(items, draw))
 audit <- do.call(rbind, lapply(items, verify))

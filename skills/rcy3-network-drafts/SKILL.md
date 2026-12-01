@@ -5,7 +5,7 @@ description: 用 R 的 RCy3 和 Cytoscape 把已经冻结的 rnp 网络表绘制
 
 # RCy3 网络图初稿
 
-本 skill 是 `rnp network` 之后的**表达层**，不是网络分析本身。它只接受已经冻结、已审计的节点/边表，输出每张图可继续手调的 `.cys`、PNG、SVG 和审计表。
+本 skill 是 `rnp network` 之后的**表达层**，不是网络分析本身，也不重写拓扑/hub/MCODE 算法。它只接受已经冻结、已审计的节点/边表，输出每张图可继续手调的 `.cys`、PNG、SVG 和审计表。适配器生成的 `manifest.tsv` 及规范化表是唯一事实来源（确定性、同输入字节一致）；经 Cytoscape/RCy3 渲染产出的 `.cys`、PNG、SVG **不可字节复现**（`session_audit.tsv` 的 SHA-256 仅记录当次产物完整性）。缺 Cytoscape/CyREST 时 `preflight.R` 与 `render_drafts.R` 均会在创建输出目录前干净拒绝并明确报错（退出码 2）。
 
 1. **核对输入。** 确定疾病、组别和当前验证版网络；节点/边必须来自 `rnp network` 或用户提供的、同物种同交集的审计 PPI。需要构造交集网络时，先用 `network-pharmacology-build-network` 或项目的 `rnp` 流程；不要在画图阶段改网络。
 2. **准备 manifest。** 在仓库根目录运行 adapter，把一个或多个 `rnp network` 组目录转成规范化表和 manifest：

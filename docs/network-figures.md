@@ -15,6 +15,13 @@
 它不计算交集、不构造网络、不下载 STRING、不解释机制，也不把图上的 Degree 或边当作新的
 实验证据。图是**表达层**；预测网络和功能关联仍按预测/关联描述。
 
+**唯一事实来源与不可字节复现声明：**由适配器 CLI（`scripts/prepare_rcy3_manifest.py`）生成的
+`manifest.tsv` 及规范化节点/边表是渲染层的**唯一事实来源**（确定性、同输入字节一致）。
+经 Cytoscape/RCy3 渲染产出的图形文件（`.cys`、`.png`、`.svg`）**不可字节复现**：`.cys`
+内含会话 SUID 与 ZIP 元数据，PNG/SVG 受 Cytoscape 版本、JVM 与系统字体栅格化/序列化影响。
+`session_audit.tsv` 记录的 `.cys` SHA-256 仅证明当次渲染产物未被篡改，不代表跨次运行或跨环境
+的字节一致。
+
 刻意不把 RCy3 放进 `rnp` 核心，原因：
 
 - RCy3 需要 R、Cytoscape 桌面会话和 CyREST，不是无 GUI 的确定性计算依赖；
@@ -33,10 +40,11 @@
 
 ### 本切片不负责
 
-- `rnp network` 之外的网络计算、交集、STRING 下载、拓扑或 MCODE；
+- `rnp network` 之外的网络计算、交集、STRING 下载或拓扑算法重写（中心性/hub 排序 `rnp hubs compute`
+  与模块分析 `rnp mcode` 维持后续独立扩展，不在此渲染层实现）；
 - 在 Cytoscape 里调整样式、手工排版或生成投稿级图；
 - 把 `.cys`、RCy3 或 Cytoscape 加入 `renv.lock`/默认 wheel；
-- 把 UC/KOA 的本地路径、旧项目数据或参考 `.cys` 提交进仓库；
+- 把私有/旧项目的本地路径、未发表数据或参考 `.cys` 提交进仓库；
 - 宣称 PPI 是物理相互作用，或宣称图证明机制/疗效。
 
 ## 3. 输入与输出
@@ -76,9 +84,9 @@ adapter 会按实际显示的无向边重算 Degree；不会把 STRING 的 `func
 
 ### 3.3 参考模板
 
-`--reference-cys` 是用户提供的参考 Cytoscape 会话（例如旧 UC 样式）。它必须是真实 `.cys`；
+`--reference-cys` 是用户提供的参考 Cytoscape 会话（例如用户自备的历史样式）。它必须是真实 `.cys`；
 `--reference-view` 仅在参考会话有多个视图时填写 `views/` 下主网络 `.xgmml` 的文件名。
-模板通常包含旧项目样式，**不随仓库或 wheel 分发**。
+模板通常包含历史样式，**不随仓库或 wheel 分发**。
 
 ### 3.4 输出
 
@@ -141,10 +149,14 @@ CI 只跑 adapter/契约测试；不要求 Cytoscape。
 完整流程、命令、退出码和记录表见
 [`docs/network-figures-acceptance.md`](network-figures-acceptance.md)。简要：
 
-- 用 `skills/rcy3-network-drafts/scripts/preflight.R` 检查空白会话和版本；
+- 用 `skills/rcy3-network-drafts/scripts/preflight.R` 检查空白会话和版本；缺 Cytoscape/CyREST 时
+  `preflight.R` 与 `render_drafts.R` 都会在创建输出目录前干净拒绝并明确报错（退出码 2），缺可选
+  R 包时退出 5；
 - 用 `scripts/check_rcy3_acceptance.py` 自动检查 `.cys`/PNG/SVG、audit 和输入哈希；
 - 在 Cytoscape 中人工抽看形状/标签/布局，并记录 Cytoscape/RCy3/R 版本；
-- 当前真实 Cytoscape 渲染尚未验收：本机 3.10.4 会话有 2 个网络，不能当作空白测试会话。
+- 2026-11-28 已在 Cytoscape 3.10.5 空白会话中完成 CTD 的自动后检与人工抽看及 PPI 主网络的自动后检
+  与 PNG 抽看，详见 `docs/network-figures-acceptance.md`（PPI `.cys` 逐项签字仍待办；技术验收不等于
+  生物学验证，也不代表渲染图可字节复现）。
 - 任何 `0xC0000005` 兼容性问题都要记录；失败不影响 adapter/CI，但不能宣称 renderer 已通过。
 
 ### C. 范围验收

@@ -22,7 +22,11 @@ suppressPackageStartupMessages(library(RCy3))
 version <- tryCatch(
   cyrestGET("version", base.url = api),
   error = function(error) {
-    cat("PREFLIGHT_BLOCKED: cannot reach CyREST at", api, "\n")
+    cat(
+      "PREFLIGHT_BLOCKED: Cytoscape is not running or CyREST is unreachable at",
+      api,
+      "(start Cytoscape with CyREST enabled)\n"
+    )
     cat(conditionMessage(error), "\n")
     quit(save = "no", status = 2L)
   }

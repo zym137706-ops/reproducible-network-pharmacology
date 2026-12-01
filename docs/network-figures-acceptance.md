@@ -16,8 +16,12 @@
 冻结网络表 → adapter manifest → RCy3 渲染 → .cys / PNG / SVG + audit → 自动检查 + 人工抽看
 ```
 
-它不重新计算网络、不下载 STRING、不验证机制，也不把 Degree 或边当作实验证据。验收对象是
-“文件齐、哈希对、样式/布局可复现、图能打开和手调”，不是“图在生物学上正确”。
+它不重新计算网络、不下载 STRING、不重写拓扑/hub/MCODE 算法、不验证机制，也不把 Degree 或边当作
+实验证据。适配器 CLI 生成的 `manifest.tsv` 与规范化表是渲染层的**唯一事实来源**（同输入字节一致）。
+渲染产出的 `.cys`、PNG 和 SVG **不可字节复现**（`.cys` 包含会话 SUID 与 ZIP 元数据，PNG/SVG 依赖
+Cytoscape、JVM 与系统字体渲染）；`session_audit.tsv` 中的 SHA-256 仅用于校验当次产物的完整性。
+验收对象是“文件齐、当次哈希对、样式规则由 manifest 明确驱动、布局按确定性坐标写入、图能打开和手调”，
+不是“渲染图跨次字节一致”或“图在生物学上正确”。
 
 ## 2. 固定环境
 
@@ -50,7 +54,7 @@
 ## 4. 自动前置检查
 
 ```powershell
-Set-Location C:\DSH\reproducible-network-pharmacology
+Set-Location <repo>
 Rscript skills\rcy3-network-drafts\scripts\preflight.R 1234
 ```
 
@@ -74,7 +78,7 @@ Rscript skills\rcy3-network-drafts\scripts\preflight.R 1234
 uv run python scripts\prepare_rcy3_manifest.py `
   --network-dir results\<run_id>\network `
   --group <group> `
-  --reference-cys D:\templates\reference.cys `
+  --reference-cys <templates>\reference.cys `
   --reference-view network.xgmml `
   --out results\<run_id>\figures_manifest
 ```
@@ -86,9 +90,9 @@ uv run python scripts\prepare_rcy3_manifest.py `
 uv run python scripts\prepare_rcy3_manifest.py `
   --network-dir results\<run_id>\network `
   --group <group> `
-  --ppi-nodes D:\audited\ppi_nodes.tsv `
-  --ppi-edges D:\audited\ppi_edges.tsv `
-  --reference-cys D:\templates\reference.cys `
+  --ppi-nodes <audited>\ppi_nodes.tsv `
+  --ppi-edges <audited>\ppi_edges.tsv `
+  --reference-cys <templates>\reference.cys `
   --reference-view network.xgmml `
   --out results\<run_id>\figures_manifest
 ```
@@ -115,10 +119,10 @@ PPI 验收只接受**主网络视图**。同一参考 `.cys` 里若另有 MCODE 
 
 ```powershell
 uv run python scripts\prepare_rcy3_manifest.py `
-  --ppi-nodes D:\audited\ppi_nodes.tsv `
-  --ppi-edges D:\audited\ppi_edges.tsv `
+  --ppi-nodes <audited>\ppi_nodes.tsv `
+  --ppi-edges <audited>\ppi_edges.tsv `
   --ppi-key <key> `
-  --reference-cys D:\templates\ppi_reference.cys `
+  --reference-cys <templates>\ppi_reference.cys `
   --reference-view <main-view>.xgmml `
   --out results\<run_id>\figures_manifest
 ```
@@ -195,9 +199,9 @@ date | operator | commit | manifest_sha256 | Cytoscape | R | RCy3 | preflight | 
 | preflight / checker | 0 / `acceptance ok` | 0 / `acceptance ok` |
 | 人工 | 已按清单确认 | PNG 抽看；`.cys` 逐项签字仍待办 |
 
-PPI 记录使用主视图 `128-2744-HQJS+KOA+PPI.xgmml`；MCODE 视图
-`4517-4765-1%3A+Cluster+1+%28Score%3A+17.524%29.xgmml` 不参与验收。PPI 输入是从旧主网络
-导出的技术 fixture，不是新的科学 PPI 结果；边为 STRING `functional`，不能写成物理 PPI。
+PPI 记录使用主网络视图（`<main-network-view>.xgmml`）；同一参考会话中的 MCODE 聚类视图
+（`<mcode-cluster-view>.xgmml`）不参与验收。PPI 输入是从历史主网络导出的技术 fixture（未随仓库分发），
+不是新的科学 PPI 结果；边为 STRING `functional`，不能写成物理 PPI。
 
 ## 9. 常见故障
 
@@ -205,7 +209,8 @@ PPI 记录使用主视图 `128-2744-HQJS+KOA+PPI.xgmml`；MCODE 视图
 |---|---|
 | `PREFLIGHT_BLOCKED` + 3 个网络 | 保存工作，换空白会话；不要删别人的网络 |
 | `PREFLIGHT_BLOCKED` + 版本不符 | 用 3.10.5 + RCy3 2.32.0 + R 4.5.2 重跑；3.10.4 只记兼容性 |
-| `cannot reach CyREST` | 检查 Cytoscape 是否启动、Apps → CyREST 是否启用、端口是否被占用 |
+| `PREFLIGHT_BLOCKED` / `RENDER_REFUSED` 无法连接 CyREST | 检查 Cytoscape 是否启动、Apps → CyREST 是否启用、端口是否被占用；两者均在建输出目录前干净退出（码 2） |
+| `PREFLIGHT_BLOCKED` / `RENDER_REFUSED` 缺可选 R 包 | 按 `renv.rcy3.lock` 恢复独立可选库后再运行（退出码 5） |
 | `Choose a new output directory` | 换新目录；不要覆盖上一次失败现场 |
 | `0xC0000005` / Cytoscape 崩溃 | 记录版本和操作步骤；先试空白会话和更小网络，不宣称通过 |
 | 哈希/计数不一致 | 保留输出，检查是否有旧文件混入；不要手工改 audit |
@@ -234,7 +239,7 @@ PPI 记录使用主视图 `128-2744-HQJS+KOA+PPI.xgmml`；MCODE 视图
 推荐在单独的 R 库中恢复，避免污染项目/系统库（PowerShell）：
 
 ```powershell
-$env:R_LIBS = "C:\DSH\rnp-rcy3-lib"
+$env:R_LIBS = "<rcy3-lib>"
 New-Item -ItemType Directory -Force $env:R_LIBS | Out-Null
 Rscript -e "renv::restore(lockfile = 'renv.rcy3.lock', library = Sys.getenv('R_LIBS'), prompt = FALSE)"
 Rscript -e "library(RCy3); packageVersion('RCy3')"
