@@ -1,23 +1,23 @@
 # v0.3.0 release notes
 
-Status: **release candidate, not yet published.** This file describes the candidate; the tag, the build
-commit and the asset sizes and hashes are finalized at publication. Repository:
+Status: **published 2026-12-02** (GitHub Release, tag `v0.3.0`). Repository:
 <https://github.com/zym137706-ops/reproducible-network-pharmacology>
 
 ## Software
 
 - Version: **0.3.0**
-- Build commit / tag target: recorded after publication
-- Tag: `v0.3.0`, created only on the researcher's explicit decision
+- Build commit / tag target: `4714da37552a27283637bda9a79c7a7555eed440` (CI run 51 passed on this
+  commit: Python 3.10–3.12 matrix and the R bridge)
+- Tag: `v0.3.0`, annotated, published 2026-12-02
 - Code license: **MIT**
 
 ### Assets
 
 | Asset | Bytes | SHA-256 |
 |---|---:|---|
-| `reproducible_network_pharmacology-0.3.0-py3-none-any.whl` | recorded after the build | recorded after the build |
-| `reproducible_network_pharmacology-0.3.0.tar.gz` | recorded after the build | recorded after the build |
-| `SHA256SUMS.txt` | recorded after the build | recorded after the build |
+| `reproducible_network_pharmacology-0.3.0-py3-none-any.whl` | 176,737 | `52adeca9860b16aa6b0e76a63063256ad079e59af7065f9fe28f1ba9fd47b100` |
+| `reproducible_network_pharmacology-0.3.0.tar.gz` | 1,540,588 | `cda1e235992d54b66961b6670ec7e7d833d5d0a5b21c7302fd5a2547f50ab3eb` |
+| `SHA256SUMS.txt` | 236 | `753d5bfcee0be0b12be7ed88efcac661886b25f5bea196948c94551d375bfa25` |
 
 No case package is attached to v0.3.0: the RA case package stays the v0.1.0 asset
 `rnp-case-v0.1.0-2026-10-21.zip`. `SHA256SUMS.txt` covers the wheel and the sdist (UTF-8 without BOM, LF only).
