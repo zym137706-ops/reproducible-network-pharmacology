@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-01
+## [0.3.0] - 2026-12-05
 
 The complete entry B slice (processed metabolomics import, audited PubChem structure resolution per
 ADR-0006, and the compound-registry bridge) plus an optional RCy3 network-figure presentation companion

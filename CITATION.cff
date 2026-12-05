@@ -16,7 +16,7 @@ authors:
     given-names: "Yiming"
 license: MIT
 version: "0.3.0"
-date-released: "2026-12-01"
+date-released: "2026-12-05"
 repository-code: "https://github.com/zym137706-ops/reproducible-network-pharmacology"
 keywords:
   - network pharmacology
