@@ -1,6 +1,6 @@
 # reproducible-network-pharmacology（可复现网络药理学工具包）
 
-**v0.3.0 发布候选，尚未发布**（包版本 0.3.0）。已发布的最新版本：**[v0.2.0](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0)**（2026-11-18）。
+已发布的最新版本：**[v0.3.0](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.3.0)**（2026-12-02）。
 
 用 `rnp` 命令行工具把成分清单或已处理代谢组特征表、SwissTargetPrediction 导出和疾病基因集变成成分–靶点网络、富集表和报告，
 运行清单记录输入哈希和参数。可选 Agent 技能调用同一套 CLI，并引导人工审核。
@@ -130,7 +130,7 @@ GeneCards、OMIM、KEGG 等受限数据库**不再分发**，只提供下载说�
 | v0.0.1 | 骨架：包、schema、CLI、测试、CI、文档 | ✅ 完成 |
 | **v0.1.0** | `intersect` · `network` · `enrich`（R）· `report` · 运行溯源 · 公开案例 Release 资产 | **2026-11-02 已发布** |
 | **v0.2.0** | 上游第一个切片（入口 A）：已确认化合物清单 → 结构登记 → STP 提交记录绑定 → 显式选择 → 案例入口独立复核；受体侧 `rnp acquire` | [2026-11-18 已发布](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0) |
-| **v0.3.0** | 入口 B 完整切片：代谢组注释导入 → 名称→结构解析（ADR-0006）→ 化合物注册表桥接；可选 RCy3 网络图表达层（`renv.rcy3.lock` 独立，不进默认 CLI/CI） | 发布候选，未发布 |
+| **v0.3.0** | 入口 B 完整切片：代谢组注释导入 → 名称→结构解析（ADR-0006）→ 化合物注册表桥接；可选 RCy3 网络图表达层（`renv.rcy3.lock` 独立，不进默认 CLI/CI） | [2026-12-02 已发布](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.3.0) |
 | **v0.4** | 最小对接（自 v0.3 顺延）：候选对、准备、控制、回对接与 pose QC | 计划中 |
 | 后续 | 性质标注（`rnp compounds annotate`）、PPI 拓扑/RRA（`rnp hubs compute`）、MCODE（`rnp mcode`）、预测结构和历史批量迁移 | 独立验收 |
 | v1.0 | 稳定契约、兼容性与复现案例 | 按实际证据验收 |

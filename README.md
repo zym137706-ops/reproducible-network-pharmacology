@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/zym137706-ops/reproducible-network-pharmacology/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/zym137706-ops/reproducible-network-pharmacology/actions/workflows/ci.yml)
 
-**v0.3.0 release candidate, unreleased** (package version 0.3.0). Latest published release: **[v0.2.0](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0)** (2026-11-18).
+Latest published release: **[v0.3.0](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.3.0)** (2026-12-02).
 
 Use the `rnp` CLI to turn a compound list or processed metabolomics feature table, SwissTargetPrediction exports, and a disease gene list
 into compound–target networks, enrichment tables, and a report backed by a run manifest. An optional
@@ -258,7 +258,7 @@ instructions and an adapter; users obtain the data under their own license. See
 | v0.0.1 | Scaffold: package, schemas, CLI, tests, CI, docs | ✅ done |
 | **v0.1.0** | Core hardening; `enrich`; `report`; Skill; public case as release asset | **published 2026-11-02** |
 | **v0.2.0** | Upstream, first slice (entry A): confirmed compound list → structure registry → STP submission bindings → explicit selection → case-entry recheck; receptor-side `rnp acquire` | [published 2026-11-18](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0) |
-| **v0.3.0** | Entry B complete slice: processed-metabolomics import → structure resolution (ADR-0006) → compound-registry bridge; optional RCy3 network-figure presentation companion (`renv.rcy3.lock` separate, outside default CLI/CI) | release candidate, unreleased |
+| **v0.3.0** | Entry B complete slice: processed-metabolomics import → structure resolution (ADR-0006) → compound-registry bridge; optional RCy3 network-figure presentation companion (`renv.rcy3.lock` separate, outside default CLI/CI) | [published 2026-12-02](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.3.0) |
 | **v0.4** | Minimal docking (deferred from v0.3): reviewed pairs, preparation, controls, redocking and pose QC | planned |
 | Later | Property annotation (`rnp compounds annotate`), PPI topology/RRA (`rnp hubs compute`), MCODE (`rnp mcode`), predicted receptors and historical batch migration | independently scoped |
 | v1.0 | Stable contracts, declared compatibility and reproducible cases | evidence-gated |

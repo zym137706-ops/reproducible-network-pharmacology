@@ -1,23 +1,22 @@
 # v0.2.0 release notes
 
-Status: **release candidate, not yet published.** This file describes the candidate; the tag, the build
-commit and the asset sizes and hashes are added after publication. Repository:
+Status: **published 2026-11-18.** Repository:
 <https://github.com/zym137706-ops/reproducible-network-pharmacology>
 
 ## Software
 
 - Version: **0.2.0**
-- Build commit / tag target: recorded after publication
-- Tag: `v0.2.0`, created only on the researcher's explicit decision
+- Build commit / tag target: `f924b53e7e4dc00960821c640e63abd3ce93bc8d`
+- Tag: `v0.2.0`
 - Code license: **MIT**
 
 ### Assets
 
 | Asset | Bytes | SHA-256 |
 |---|---:|---|
-| `reproducible_network_pharmacology-0.2.0-py3-none-any.whl` | recorded after the build | recorded after the build |
-| `reproducible_network_pharmacology-0.2.0.tar.gz` | recorded after the build | recorded after the build |
-| `SHA256SUMS.txt` | recorded after the build | recorded after the build |
+| `reproducible_network_pharmacology-0.2.0-py3-none-any.whl` | 129,032 | `81d48dd965d18ed1bf3a61a86f423b918251a3f30bf384b4d087230e22a4a6fa` |
+| `reproducible_network_pharmacology-0.2.0.tar.gz` | 1,414,067 | `ff093c319331b3063d05ccec54118b360f0e59466a4cd40d365d59144de2b3fb` |
+| `SHA256SUMS.txt` | 236 | `2ca1f2f1f1ee3122d9e2c39f3e197951a534fc58e4d683af0b6d20eae90c1bd5` |
 
 No case package is attached to v0.2.0: the RA case package stays the v0.1.0 asset
 `rnp-case-v0.1.0-2026-10-21.zip`. `SHA256SUMS.txt` covers the wheel and the sdist (UTF-8 without BOM, LF only).
@@ -87,8 +86,8 @@ stay valid). Details and exit codes are in the [changelog](../CHANGELOG.md) and 
   expected counts when every compound is included; the decision tables used there are verification inputs, not
   scientific selections.
 - The compounds stage with the case entry: [case-entry-compounds-stage-run-2026-11-13](case-entry-compounds-stage-run-2026-11-13.md).
-- CI: <https://github.com/zym137706-ops/reproducible-network-pharmacology/actions/workflows/ci.yml>. The final
-  verification of the build commit is added here after publication.
+- CI: all jobs passed on the build commit.
+  [Actions run #44229319095](https://github.com/zym137706-ops/reproducible-network-pharmacology/actions/runs/44229319095)
 
 ## Data licenses and attribution
 
