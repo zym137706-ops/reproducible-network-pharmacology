@@ -1,0 +1,876 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/receptor_record.schema.json",
+  "title": "rnp receptor record",
+  "description": "What one frozen PDB chain is, assessed offline for one candidate pair (M2). Every receptor fact comes from files frozen by 'rnp acquire' (ADR-0005); the record names the acquisition record and the four frozen files by SHA-256. Facts derived from the frozen sequences ('alignment', 'observation') are kept apart from what the services declare ('declarations') and compared in 'checks'. The record reports; it does not admit: without a recorded G10 decision the status is 'needs_review' or 'not_applicable'. Range bounds (beg <= end), the order of 'issue_codes' and that every residue of the chain has one residue-map row are checked by code, not by this schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "receptor_id",
+    "pair_id",
+    "target_uniprot",
+    "species",
+    "acquisition",
+    "entry",
+    "chain",
+    "assemblies",
+    "ligands",
+    "reference",
+    "declarations",
+    "construct_review",
+    "alignment",
+    "observation",
+    "site",
+    "checks",
+    "eligibility_status",
+    "issue_codes",
+    "notes",
+    "decision_source",
+    "decision_ref",
+    "rules_version",
+    "reviewer",
+    "reason_codes"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "receptor_id": {
+      "description": "Content-derived: 'REC-' plus the first 12 hex digits of SHA-256 over pdb_id, entity_id, label_asym_id and target_uniprot joined by U+001F.",
+      "type": "string",
+      "pattern": "^REC-[0-9a-f]{12}$"
+    },
+    "pair_id": { "type": "string", "pattern": "^PAIR-[0-9a-f]{12}$" },
+    "target_uniprot": {
+      "description": "The pair's UniProt accession, ASCII upper case; an isoform keeps its suffix (P35354-2).",
+      "type": "string",
+      "pattern": "^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})(?:-[0-9]+)?$"
+    },
+    "species": { "enum": ["Homo_sapiens", "Mus_musculus"] },
+    "acquisition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["acquisition_id", "record_sha256", "files"],
+      "properties": {
+        "acquisition_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+        "record_sha256": { "$ref": "#/$defs/sha256" },
+        "files": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["structure", "uniprot", "rcsb_entry", "rcsb_graphql"],
+          "properties": {
+            "structure": { "$ref": "#/$defs/frozen_file" },
+            "uniprot": { "$ref": "#/$defs/frozen_file" },
+            "rcsb_entry": { "$ref": "#/$defs/frozen_file" },
+            "rcsb_graphql": { "$ref": "#/$defs/frozen_file" }
+          }
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pdb_id",
+        "title",
+        "methods",
+        "resolution_angstrom",
+        "initial_release_date",
+        "revision_date"
+      ],
+      "properties": {
+        "pdb_id": { "type": "string", "pattern": "^[0-9][A-Z0-9]{3}$" },
+        "title": { "type": "string" },
+        "methods": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "resolution_angstrom": {
+          "description": "From the mmCIF refinement or reflection resolution; null when the entry states none (NMR, models).",
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0
+        },
+        "initial_release_date": { "$ref": "#/$defs/date" },
+        "revision_date": { "$ref": "#/$defs/date" }
+      }
+    },
+    "chain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity_id",
+        "label_asym_id",
+        "auth_asym_id",
+        "description",
+        "sequence_length",
+        "sequence_sha256",
+        "copies"
+      ],
+      "properties": {
+        "entity_id": { "type": "string", "pattern": "^[0-9]+$" },
+        "label_asym_id": { "type": "string", "pattern": "^[A-Za-z0-9]+$" },
+        "auth_asym_id": { "type": "string", "pattern": "^[A-Za-z0-9]+$" },
+        "description": { "type": "string" },
+        "sequence_length": { "type": "integer", "minimum": 1 },
+        "sequence_sha256": {
+          "description": "SHA-256 of the entity's canonical one-letter sequence (ASCII, no whitespace).",
+          "$ref": "#/$defs/sha256"
+        },
+        "copies": {
+          "description": "Label asym ids of every instance of this entity in the entry, sorted; the assessed chain is one of them.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9]+$" }
+        }
+      }
+    },
+    "assemblies": {
+      "description": "Every assembly the entry declares, with whether it contains the assessed chain.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "oligomeric_details", "oligomeric_count", "includes_chain"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[0-9A-Za-z]+$" },
+          "oligomeric_details": { "type": "string" },
+          "oligomeric_count": { "type": ["integer", "null"], "minimum": 1 },
+          "includes_chain": { "type": "boolean" }
+        }
+      }
+    },
+    "ligands": {
+      "description": "Non-polymer entities of the entry other than water, as RCSB lists them. Recording a ligand says nothing about its suitability as a control.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["comp_id", "name", "auth_asym_ids"],
+        "properties": {
+          "comp_id": { "type": "string", "pattern": "^[A-Za-z0-9]+$" },
+          "name": { "type": "string" },
+          "auth_asym_ids": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[A-Za-z0-9]+$" }
+          }
+        }
+      }
+    },
+    "reference": {
+      "description": "The UniProt sequence the chain is compared with.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uniprot_accession",
+        "sequence_id",
+        "reviewed",
+        "organism",
+        "ncbi_taxonomy_id",
+        "sequence_length",
+        "sequence_sha256"
+      ],
+      "properties": {
+        "uniprot_accession": {
+          "description": "Primary accession of the frozen UniProt record, without isoform suffix.",
+          "$ref": "#/$defs/accession"
+        },
+        "sequence_id": {
+          "description": "Which UniProt sequence was used: the accession for the canonical sequence, or accession-N for isoform N.",
+          "$ref": "#/$defs/protein_accession"
+        },
+        "reviewed": { "type": "boolean" },
+        "organism": { "type": "string", "minLength": 1 },
+        "ncbi_taxonomy_id": { "type": ["integer", "null"], "minimum": 1 },
+        "sequence_length": { "type": "integer", "minimum": 1 },
+        "sequence_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "declarations": {
+      "description": "What the frozen files declare for this entity about its UniProt reference, one entry per source that declares anything about it. null inside an entry means that source states nothing for that item.",
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "accessions",
+          "isoform",
+          "source_organism",
+          "regions",
+          "mutation_count"
+        ],
+        "properties": {
+          "source": { "enum": ["mmcif", "rcsb"] },
+          "accessions": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/accession" }
+          },
+          "isoform": {
+            "description": "'' when the source declares the canonical sequence, 'N' for isoform N, null when it states none.",
+            "type": ["string", "null"],
+            "pattern": "^[0-9]*$"
+          },
+          "source_organism": { "type": ["string", "null"], "minLength": 1 },
+          "regions": {
+            "description": "Aligned regions as declared, in entity sequence numbering.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/region" }
+          },
+          "mutation_count": { "type": ["integer", "null"], "minimum": 0 }
+        }
+      }
+    },
+    "construct_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alignment_status", "baseline_segments", "differences", "conflict_count", "functional_substitutions", "unresolved"],
+      "properties": {
+        "alignment_status": {"enum": ["baseline", "recovered", "ambiguous"]},
+        "baseline_segments": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/region"}},
+        "differences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "details", "entity_seq_id", "uniprot_position", "mon_id", "db_mon_id"],
+            "properties": {
+              "kind": {"enum": ["engineered_mutation", "sequence_conflict", "variant", "cloning_artifact", "insertion", "deletion", "unclassified"]},
+              "details": {"type": "string"},
+              "entity_seq_id": {"type": ["integer", "null"], "minimum": 1},
+              "uniprot_position": {"type": ["integer", "null"], "minimum": 1},
+              "mon_id": {"type": "string"},
+              "db_mon_id": {"type": "string"}
+            }
+          }
+        },
+        "conflict_count": {"type": "integer", "minimum": 0},
+        "functional_substitutions": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 1}},
+        "unresolved": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+      }
+    },
+    "alignment": {
+      "description": "Derived by aligning the entity sequence to the reference sequence; see docking.md section 3.1 for the scoring and its limits.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "segments",
+        "substitutions",
+        "substitution_count",
+        "entity_insertions",
+        "uniprot_absent",
+        "aligned_entity_residues",
+        "covered_reference_positions"
+      ],
+      "properties": {
+        "segments": {
+          "description": "Maximal runs of consecutive paired positions, matches and substitutions alike.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/region" }
+        },
+        "substitutions": { "type": "array", "items": { "$ref": "#/$defs/substitution" } },
+        "substitution_count": { "type": "integer", "minimum": 0 },
+        "entity_insertions": {
+          "description": "Runs of entity residues paired with no reference position (expression tags, linkers).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/entity_run" }
+        },
+        "uniprot_absent": {
+          "description": "Runs of reference positions the construct does not contain.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/reference_run" }
+        },
+        "aligned_entity_residues": { "type": "integer", "minimum": 1 },
+        "covered_reference_positions": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "observation": {
+      "description": "Which entity residues have coordinates in the frozen mmCIF.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observed_residues", "unobserved", "alternate_location_residues"],
+      "properties": {
+        "observed_residues": { "type": "integer", "minimum": 0 },
+        "unobserved": { "type": "array", "items": { "$ref": "#/$defs/seq_range" } },
+        "alternate_location_residues": {
+          "description": "Residues with more than one alternate location indicator.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "site": {
+      "description": "The residues a researcher declared for the site, each looked up in the chain. null when none was declared; that is not a pass.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "residues"],
+          "properties": {
+            "status": { "enum": ["observed", "attention"] },
+            "residues": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "auth_seq_num",
+                  "ins_code",
+                  "declared_residue",
+                  "status",
+                  "seq_id",
+                  "uniprot_position",
+                  "residue",
+                  "name_matches"
+                ],
+                "properties": {
+                  "auth_seq_num": { "type": "integer" },
+                  "ins_code": { "type": "string", "pattern": "^[A-Za-z]?$" },
+                  "declared_residue": {
+                    "description": "Three-letter name the researcher expects, '' when not stated.",
+                    "type": "string",
+                    "pattern": "^(?:[A-Z]{3})?$"
+                  },
+                  "status": { "enum": ["observed", "unobserved", "not_in_chain"] },
+                  "seq_id": { "type": ["integer", "null"], "minimum": 1 },
+                  "uniprot_position": { "type": ["integer", "null"], "minimum": 1 },
+                  "residue": { "type": "string", "pattern": "^(?:[A-Z0-9]{2,8})?$" },
+                  "name_matches": { "type": ["boolean", "null"] }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": { "status": { "const": "not_in_chain" } },
+                      "required": ["status"]
+                    },
+                    "then": {
+                      "properties": {
+                        "seq_id": { "type": "null" },
+                        "uniprot_position": { "type": "null" },
+                        "residue": { "const": "" },
+                        "name_matches": { "type": "null" }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "seq_id": { "type": "integer" },
+                        "residue": { "pattern": "^[A-Z0-9]{2,8}$" },
+                        "name_matches": { "type": "boolean" }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "checks": {
+      "description": "Outcome of each offline check. 'undeclared' and 'not_declared' say there was nothing to compare; they are not passes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "species",
+        "target",
+        "isoform",
+        "source_organism",
+        "sequence",
+        "alignment",
+        "mutation_count",
+        "numbering",
+        "observation",
+        "site"
+      ],
+      "properties": {
+        "species": { "$ref": "#/$defs/two_way" },
+        "target": { "enum": ["declared", "undeclared", "mismatch", "conflict"] },
+        "isoform": { "$ref": "#/$defs/three_way" },
+        "source_organism": { "$ref": "#/$defs/three_way" },
+        "sequence": { "$ref": "#/$defs/three_way" },
+        "alignment": { "$ref": "#/$defs/three_way" },
+        "mutation_count": { "$ref": "#/$defs/three_way" },
+        "numbering": { "$ref": "#/$defs/three_way" },
+        "observation": { "$ref": "#/$defs/three_way" },
+        "site": { "enum": ["observed", "attention", "not_declared"] }
+      }
+    },
+    "eligibility_status": {
+      "enum": ["included", "excluded", "needs_review", "not_applicable"]
+    },
+    "issue_codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/issue_code" }
+    },
+    "notes": {
+      "description": "One line of detail per finding, in a fixed order; the codes above say what kind, these say where.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "decision_source": { "enum": ["recorded", "not_recorded"] },
+    "decision_ref": { "type": "string", "pattern": "^(?:RDEC-[0-9a-f]{12})?$" },
+    "rules_version": { "type": "string" },
+    "reviewer": { "type": "string" },
+    "reason_codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "eligibility_status": { "enum": ["included", "excluded"] } },
+        "required": ["eligibility_status"]
+      },
+      "then": { "properties": { "decision_source": { "const": "recorded" } } }
+    },
+    {
+      "if": {
+        "properties": { "decision_source": { "const": "not_recorded" } },
+        "required": ["decision_source"]
+      },
+      "then": {
+        "properties": {
+          "decision_ref": { "const": "" },
+          "rules_version": { "const": "" },
+          "reviewer": { "const": "" },
+          "reason_codes": { "maxItems": 0 },
+          "eligibility_status": { "enum": ["needs_review", "not_applicable"] },
+          "issue_codes": { "contains": { "const": "no_decision_recorded" } }
+        }
+      },
+      "else": {
+        "properties": {
+          "decision_ref": { "pattern": "^RDEC-[0-9a-f]{12}$" },
+          "rules_version": { "minLength": 1 },
+          "reviewer": { "minLength": 1 },
+          "issue_codes": { "not": { "contains": { "const": "no_decision_recorded" } } }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "eligibility_status": { "enum": ["excluded", "needs_review"] },
+          "decision_source": { "const": "recorded" }
+        },
+        "required": ["eligibility_status", "decision_source"]
+      },
+      "then": { "properties": { "reason_codes": { "minItems": 1 } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "issue_codes": {
+            "anyOf": [
+              { "contains": { "const": "species_mismatch" } },
+              { "contains": { "const": "target_mismatch" } }
+            ]
+          }
+        },
+        "required": ["issue_codes"]
+      },
+      "then": {
+        "properties": {
+          "eligibility_status": { "const": "not_applicable" },
+          "decision_source": { "const": "not_recorded" }
+        }
+      },
+      "else": {
+        "properties": {
+          "eligibility_status": { "enum": ["included", "excluded", "needs_review"] }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "checks": { "properties": { "species": { "const": "mismatch" } }, "required": ["species"] } },
+        "required": ["checks"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "species_mismatch" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "species_mismatch" } } } } }
+    },
+    {
+      "if": {
+        "properties": { "checks": { "properties": { "target": { "const": "undeclared" } }, "required": ["target"] } },
+        "required": ["checks"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "target_undeclared" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "target_undeclared" } } } } }
+    },
+    {
+      "if": {
+        "properties": { "checks": { "properties": { "target": { "const": "mismatch" } }, "required": ["target"] } },
+        "required": ["checks"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "target_mismatch" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "target_mismatch" } } } } }
+    },
+    {
+      "if": {
+        "properties": { "checks": { "properties": { "target": { "const": "conflict" } }, "required": ["target"] } },
+        "required": ["checks"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "declared_accessions_conflict" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "declared_accessions_conflict" } } } } }
+    },
+    {
+      "if": {
+        "properties": { "checks": { "properties": { "isoform": { "const": "differs" } }, "required": ["isoform"] } },
+        "required": ["checks"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "isoform_mismatch" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "isoform_mismatch" } } } } }
+    },
+    {
+      "if": {
+        "properties": { "checks": { "properties": { "isoform": { "const": "undeclared" } }, "required": ["isoform"] } },
+        "required": ["checks"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "isoform_undeclared" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "isoform_undeclared" } } } } }
+    },
+    {
+      "if": {
+        "properties": { "checks": { "properties": { "source_organism": { "const": "differs" } }, "required": ["source_organism"] } },
+        "required": ["checks"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "source_organism_disagrees" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "source_organism_disagrees" } } } } }
+    },
+    {
+      "if": {
+        "properties": { "checks": { "properties": { "sequence": { "const": "differs" } }, "required": ["sequence"] } },
+        "required": ["checks"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "declared_sequence_disagrees" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "declared_sequence_disagrees" } } } } }
+    },
+    {
+      "if": {
+        "properties": { "checks": { "properties": { "alignment": { "const": "differs" } }, "required": ["alignment"] } },
+        "required": ["checks"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "declared_alignment_disagrees" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "declared_alignment_disagrees" } } } } }
+    },
+    {
+      "if": {
+        "properties": { "checks": { "properties": { "mutation_count": { "const": "differs" } }, "required": ["mutation_count"] } },
+        "required": ["checks"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "declared_mutation_count_disagrees" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "declared_mutation_count_disagrees" } } } } }
+    },
+    {
+      "if": {
+        "properties": { "checks": { "properties": { "numbering": { "const": "differs" } }, "required": ["numbering"] } },
+        "required": ["checks"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "numbering_disagrees" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "numbering_disagrees" } } } } }
+    },
+    {
+      "if": {
+        "properties": { "checks": { "properties": { "observation": { "const": "differs" } }, "required": ["observation"] } },
+        "required": ["checks"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "unobserved_declaration_disagrees" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "unobserved_declaration_disagrees" } } } } }
+    },
+    {
+      "if": {
+        "properties": { "alignment": { "properties": { "substitution_count": { "minimum": 1 } }, "required": ["substitution_count"] } },
+        "required": ["alignment"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "substitutions_present" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "substitutions_present" } } } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "alignment": {
+            "properties": {
+              "entity_insertions": {
+                "contains": { "properties": { "location": { "enum": ["n_terminal", "c_terminal"] } }, "required": ["location"] }
+              }
+            },
+            "required": ["entity_insertions"]
+          }
+        },
+        "required": ["alignment"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "terminal_extension" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "terminal_extension" } } } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "alignment": {
+            "properties": {
+              "entity_insertions": {
+                "contains": { "properties": { "location": { "const": "internal" } }, "required": ["location"] }
+              }
+            },
+            "required": ["entity_insertions"]
+          }
+        },
+        "required": ["alignment"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "internal_insertion" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "internal_insertion" } } } } }
+    },
+    {
+      "if": { "properties": { "site": { "type": "null" } }, "required": ["site"] },
+      "then": {
+        "properties": { "checks": { "properties": { "site": { "const": "not_declared" } }, "required": ["site"] } },
+        "required": ["checks"]
+      },
+      "else": {
+        "properties": { "checks": { "properties": { "site": { "enum": ["observed", "attention"] } }, "required": ["site"] } },
+        "required": ["checks"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "site": {
+            "type": "object",
+            "properties": {
+              "residues": { "contains": { "properties": { "status": { "const": "not_in_chain" } }, "required": ["status"] } }
+            },
+            "required": ["residues"]
+          }
+        },
+        "required": ["site"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "site_residue_not_in_chain" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "site_residue_not_in_chain" } } } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "site": {
+            "type": "object",
+            "properties": {
+              "residues": { "contains": { "properties": { "status": { "const": "unobserved" } }, "required": ["status"] } }
+            },
+            "required": ["residues"]
+          }
+        },
+        "required": ["site"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "site_residue_unobserved" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "site_residue_unobserved" } } } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "site": {
+            "type": "object",
+            "properties": {
+              "residues": { "contains": { "properties": { "name_matches": { "const": false } }, "required": ["name_matches"] } }
+            },
+            "required": ["residues"]
+          }
+        },
+        "required": ["site"]
+      },
+      "then": { "properties": { "issue_codes": { "contains": { "const": "site_residue_name_mismatch" } } } },
+      "else": { "properties": { "issue_codes": { "not": { "contains": { "const": "site_residue_name_mismatch" } } } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "site": { "type": "object", "properties": { "status": { "const": "observed" } }, "required": ["status"] }
+        },
+        "required": ["site"]
+      },
+      "then": {
+        "properties": {
+          "checks": { "properties": { "site": { "const": "observed" } }, "required": ["site"] },
+          "issue_codes": {
+            "allOf": [
+              { "not": { "contains": { "const": "site_residue_not_in_chain" } } },
+              { "not": { "contains": { "const": "site_residue_unobserved" } } },
+              { "not": { "contains": { "const": "site_residue_name_mismatch" } } }
+            ]
+          }
+        },
+        "required": ["checks", "issue_codes"]
+      },
+      "else": {
+        "properties": { "checks": { "properties": { "site": { "enum": ["attention", "not_declared"] } }, "required": ["site"] } },
+        "required": ["checks"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "issue_codes": {
+            "anyOf": [
+              { "contains": { "const": "site_residue_not_in_chain" } },
+              { "contains": { "const": "site_residue_unobserved" } },
+              { "contains": { "const": "site_residue_name_mismatch" } }
+            ]
+          }
+        },
+        "required": ["issue_codes"]
+      },
+      "then": {
+        "properties": {
+          "site": { "properties": { "status": { "const": "attention" } }, "required": ["status"] },
+          "checks": { "properties": { "site": { "const": "attention" } }, "required": ["site"] }
+        },
+        "required": ["site", "checks"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "site": {
+            "type": "object",
+            "properties": { "status": { "const": "attention" } },
+            "required": ["status"]
+          }
+        },
+        "required": ["site"]
+      },
+      "then": {
+        "properties": {
+          "issue_codes": {
+            "contains": {
+              "enum": [
+                "site_residue_name_mismatch",
+                "site_residue_not_in_chain",
+                "site_residue_unobserved"
+              ]
+            }
+          }
+        },
+        "required": ["issue_codes"]
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "accession": {
+      "type": "string",
+      "pattern": "^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})$"
+    },
+    "protein_accession": {
+      "type": "string",
+      "pattern": "^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})(?:-[0-9]+)?$"
+    },
+    "date": { "oneOf": [{ "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }, { "type": "null" }] },
+    "frozen_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "sha256"],
+      "properties": {
+        "file": {
+          "description": "Path relative to the acquisition directory, POSIX separators.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+        },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "region": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entity_beg_seq_id", "uniprot_beg", "length"],
+      "properties": {
+        "entity_beg_seq_id": { "type": "integer", "minimum": 1 },
+        "uniprot_beg": { "type": "integer", "minimum": 1 },
+        "length": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "substitution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity_seq_id",
+        "auth_seq_num",
+        "ins_code",
+        "pdb_residue",
+        "uniprot_position",
+        "uniprot_residue"
+      ],
+      "properties": {
+        "entity_seq_id": { "type": "integer", "minimum": 1 },
+        "auth_seq_num": { "type": "integer" },
+        "ins_code": { "type": "string", "pattern": "^[A-Za-z]?$" },
+        "pdb_residue": { "type": "string", "pattern": "^[A-Z0-9]{2,8}$" },
+        "uniprot_position": { "type": "integer", "minimum": 1 },
+        "uniprot_residue": { "type": "string", "pattern": "^[A-Z]$" }
+      }
+    },
+    "entity_run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["beg_seq_id", "end_seq_id", "location", "sequence"],
+      "properties": {
+        "beg_seq_id": { "type": "integer", "minimum": 1 },
+        "end_seq_id": { "type": "integer", "minimum": 1 },
+        "location": { "enum": ["n_terminal", "internal", "c_terminal"] },
+        "sequence": { "type": "string", "pattern": "^[A-Z]+$" }
+      }
+    },
+    "reference_run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["beg", "end", "location"],
+      "properties": {
+        "beg": { "type": "integer", "minimum": 1 },
+        "end": { "type": "integer", "minimum": 1 },
+        "location": { "enum": ["n_terminal", "internal", "c_terminal"] }
+      }
+    },
+    "seq_range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["beg_seq_id", "end_seq_id"],
+      "properties": {
+        "beg_seq_id": { "type": "integer", "minimum": 1 },
+        "end_seq_id": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "two_way": { "enum": ["consistent", "mismatch"] },
+    "three_way": { "enum": ["consistent", "differs", "undeclared"] },
+    "issue_code": {
+      "enum": [
+        "declared_accessions_conflict",
+        "declared_alignment_disagrees",
+        "declared_mutation_count_disagrees",
+        "declared_sequence_disagrees",
+        "internal_insertion",
+        "isoform_mismatch",
+        "isoform_undeclared",
+        "no_decision_recorded",
+        "numbering_disagrees",
+        "site_residue_name_mismatch",
+        "site_residue_not_in_chain",
+        "site_residue_unobserved",
+        "source_organism_disagrees",
+        "species_mismatch",
+        "substitutions_present",
+        "target_mismatch",
+        "target_undeclared",
+        "terminal_extension",
+        "unobserved_declaration_disagrees"
+      ]
+    }
+  }
+}

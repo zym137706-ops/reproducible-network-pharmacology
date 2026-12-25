@@ -63,6 +63,24 @@ uv run rnp manifest --run-dir results/<run-id> --check-inputs
 - **After intersect**: report per-group counts and exclusions. Continue without a new question when
   the stage is complete and no decision changed. Ask only for a conflict, unexpected exclusion, or
   a changed disease/source decision.
+- **Optional pair nomination** (development builds with `rnp pairs nominate --help`): when requested,
+  run `uv run rnp pairs nominate --config <run.yaml> --intersect results/<run-id>/intersect`.
+  Check `uv run rnp manifest --run-dir results/<run-id>/pairs --check-inputs` and read
+  `pairs_audit.json`. Report exclusions and pending decisions. Stop before G10 admission.
+- **Optional pair review** (development builds): use only the researcher's recorded decisions.
+  Run `uv run rnp pairs review --config <run.yaml> --pairs <pairs-dir> --decisions <decisions.tsv>`
+  and inspect `pairs_review_audit.json` and `reviewed_pairs.tsv`. Keep undecided pairs pending.
+  If the snapshot changed, flag the mismatch for review. Never rewrite the supplied digest to
+  make an old decision apply. Inclusion advances to receptor assessment only.
+- **Optional receptor check** (development builds): use researcher-supplied chain and site requests.
+  Run `uv run rnp receptors check --config <run.yaml> --review <review-dir> --acquisition <frozen-dir> --requests <requests.tsv>`
+  and inspect `receptors_audit.json` and `receptor_records.jsonl`. Report unrequested pairs and
+  unresolved checks. Keep G10 receptor decisions pending until explicitly reviewed.
+- **Optional G10 receptor review** (development builds): use the researcher's decisions, references
+  and distance criteria. Never fill in missing evidence, change digests or select a control yourself.
+  Run `uv run rnp receptors review --config <run.yaml> --receptors <check-dir> --decisions <decisions.tsv>`.
+  Inspect `receptors_review_audit.json` and `reviewed_receptors.jsonl`. Report pending, excluded and
+  inapplicable cases separately. Check the manifest before further use. G11 remains a separate gate.
 - **Before enrichment**: use the `enrichment.universe_file` already recorded in the config. Ask only
   if it is missing, conflicts with a newer decision, or the user changes the background.
 - **Before sharing a report**: show the output path and state that predictions are hypotheses, not

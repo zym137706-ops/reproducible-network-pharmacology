@@ -12,14 +12,27 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 RSCRIPT="${RSCRIPT:-Rscript}"
+EXPECTED_R_VERSION="4.5.2"
 
 if ! command -v "$RSCRIPT" >/dev/null 2>&1; then
-  echo "error: Rscript not found; install R 4.5.x or set RSCRIPT" >&2
+  echo "error: Rscript not found; install R $EXPECTED_R_VERSION or set RSCRIPT" >&2
   exit 2
 fi
 
-# 1. Bootstrap renv; `set -e` makes a non-zero status fatal.
-"$RSCRIPT" -e 'if (!requireNamespace("renv", quietly = TRUE)) install.packages("renv", repos = "https://cloud.r-project.org")'
+# 1. Require R 4.5.2 and bootstrap renv; `set -e` makes a non-zero status fatal.
+"$RSCRIPT" -e '
+expected <- "4.5.2"
+actual <- as.character(getRversion())
+if (!identical(actual, expected)) {
+  stop("R ", expected, " is required; found ", actual, call. = FALSE)
+}
+if (!requireNamespace("renv", quietly = TRUE)) {
+  install.packages("renv", repos = "https://cloud.r-project.org")
+  if (!requireNamespace("renv", quietly = TRUE)) {
+    stop("renv bootstrap failed", call. = FALSE)
+  }
+}
+'
 
 # 2. Resolve the target. Explicit paths are absolutized; the default target is
 #    resolved by renv after restore (never guessed here).
@@ -30,15 +43,9 @@ if [ "$#" -ge 1 ] && [ -n "${1:-}" ]; then
   export RENV_LIBRARY
 fi
 
-# 3. Restore and print the actual absolute library path.
-RESTORE_OUTPUT="$("$RSCRIPT" -e '
-lib <- Sys.getenv("RENV_LIBRARY")
-args <- list(lockfile = "renv.lock", prompt = FALSE)
-if (nzchar(lib)) args$library <- lib
-do.call(renv::restore, args)
-resolved <- if (nzchar(lib)) normalizePath(lib) else normalizePath(renv::paths$library(project = getwd()))
-cat("R_LIBRARY=", resolved, "\n", sep = "")
-')" || {
+# 3. Run the restore implementation from a file to avoid platform argv limits.
+RESTORE_OUTPUT="$("$RSCRIPT" scripts/restore_r.R)" || {
+  printf '%s\n' "$RESTORE_OUTPUT" >&2
   echo "error: renv restore failed; no library was selected" >&2
   exit 1
 }

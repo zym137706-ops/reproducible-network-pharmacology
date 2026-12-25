@@ -4,11 +4,14 @@
 
 Latest published release: **[v0.3.0](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.3.0)** (2026-12-02).
 
+Current candidate: **v0.4.0-alpha.1**, not yet released. See the
+[v0.4.0-alpha.1 release notes](docs/release-notes-v0.4.0-alpha.1.md).
+
 Use the `rnp` CLI to turn a compound list or processed metabolomics feature table, SwissTargetPrediction exports, and a disease gene list
 into compound–target networks, enrichment tables, and a report backed by a run manifest. An optional
 agent skill guides review and runs the same CLI.
 
-- **Try it** with the [synthetic quickstart](#quickstart). Use Python 3.10+ and Linux with R 4.5.x
+- **Try it** with the [synthetic quickstart](#quickstart). Use Python 3.10+ and Linux with R 4.5.2
   for enrichment. [Environment details](docs/environment.md)
 - **Reproduce the RA case** using the [public dataset and guide](examples/demo/DATA-ACCESS.md).
 - **Explore v0.3.0** for entry B (metabolomics import, audited PubChem structure resolution, compound-registry bridge) and the optional RCy3 network-figure presentation companion. [Commands](#commands) · [Changelog](CHANGELOG.md) · [Release notes](docs/release-notes-v0.3.0.md)
@@ -54,7 +57,7 @@ flowchart LR
 ## Quickstart
 
 ```bash
-# Python 3.10+ and R 4.5.x (R only needed for the enrichment step)
+# Python 3.10+ and R 4.5.2 (R only needed for the enrichment step)
 uv sync --locked --extra dev
 # structure mode (`rnp ingest compounds` on a table with a `smiles` column, `scripts/case_run.py --log`)
 # also needs RDKit: add `--extra chem`; without it those commands stop and name the extra
@@ -137,6 +140,11 @@ or `uv run` explicitly. See [docs/limitations.md](docs/limitations.md).
 | `rnp ingest compounds` | ✅ v0.2.0 / v0.3.0 | Register compound identities and, when the compound table has a `smiles` column, structures (RDKit, optional extra `chem`) and the STP submission log; writes `compound_structures.tsv`, `compounds_audit.json` and a manifest into `<outputs.dir>/<run id>_compounds/`; rows without a registered structure or with a refused submission are quarantined (exit code 3); without a `smiles` column it runs in name-only mode and needs no RDKit; `rnp ingest stp --compounds DIR` applies its decisions; `--metabolites DIR` (v0.3.0) bridges an entry-B `structures resolve` stage via `metabolite_compound_map.tsv` ([docs/upstream.md](docs/upstream.md), sections 8–9) |
 | `rnp manifest` | ✅ | Validate a run manifest and detect drift in recorded input hashes |
 | `rnp intersect` | ✅ | HGNC-normalized intersection; refuses partial upstream by default; exclusions and conflicts in audit tables |
+| `rnp pairs nominate` | Development only (M1.2) | [Nominate compound–protein pairs](docs/docking.md#22-m12-候选对提名命令) with `--config run.yaml --intersect DIR`. Verifies upstream hashes and writes a fresh sibling `pairs/` with the table, audit and manifest. No admission or docking. |
+| `rnp pairs review` | Development only (M1.3) | [Review nominated pairs](docs/docking.md#23-m13-候选对评审命令) with `--config run.yaml --pairs DIR --decisions FILE` using the [decision template](examples/quickstart/pair_decisions.tsv). Rechecks the nomination and writes all rows to a fresh `pairs_review/`. Inclusion permits receptor assessment only. |
+| `rnp receptors check` | Development only (M2.2) | [Check frozen chains offline](docs/docking.md#32-m22-受体检查命令) with `--config run.yaml --review DIR --acquisition DIR --requests FILE` using the [request template](examples/quickstart/receptor_requests.tsv). Current rules are `v0.4.0-receptor-check.3`, including conservative anchored tail recovery after one obvious long deletion and construct-risk records. Writes receptor records and residue mapping for review. G10 remains pending. |
+| `scripts/g10_case.py` | Development only | [Public case review guide (Chinese)](docs/g10-public-case.zh-CN.md). Generate blank forms, run one offline review stage at a time and replay the audit. |
+| `rnp receptors review` | Development only (M2.3.2) | [Record G10 decisions](docs/docking.md#33-m23-g10-受体评审命令) with `--config run.yaml --receptors DIR --decisions FILE` using the [decision template](examples/quickstart/receptor_decisions.tsv). Requires a `v0.4.0-receptor-check.3` check directory, replays both checked artifacts and, for inclusion, verifies a local JSON evidence file bound through `evidence_file`/`evidence_sha256`, non-placeholder assessments, a `control_role=native_reference` control outside the additive block list and `g10-local-3` same-chain contact geometry. A construct with `construct_review.conflict_count > 0` also needs a non-placeholder `sequence_conflict_assessment` in the evidence file. |
 | `rnp network` | ✅ | Cytoscape node/edge/MOLlist tables + Venny data; optional R Venn plot (`--venn-plot`); valid empty network for zero hits |
 | `rnp enrich` | ✅ | ORA via R `clusterProfiler` per group with an **explicit background**; complete tested-term table + significant view; distinct statuses for no-hit vs failure |
 | `rnp mcode` | 🚧 later extension | Module enrichment from Cytoscape MCODE exports; independent of hub ranking |
@@ -151,6 +159,8 @@ or `uv run` explicitly. See [docs/limitations.md](docs/limitations.md).
 | `rnp acquire` | ✅ v0.2.0 ([ADR-0005](docs/adr/0005-structure-acquisition-boundary.md)) | Freeze the RCSB/UniProt records of chosen receptor IDs (`PDB_ID:UNIPROT_ACCESSION`; four-character PDB IDs only) into a new directory together with an `acquisition_record.json` (retrieval times, HTTP status, sizes, SHA-256 hashes, version headers); `--verify DIR` re-checks a frozen directory offline; one of the two commands whose Python code uses the network (the other is `rnp structures resolve`) |
 | `rnp dock prepare/run/qc` | 🚧 v0.4 design (deferred from v0.3) | Suitable co-crystal systems and ordinary noncovalent small molecules, controls and pose QC |
 | `scripts/prepare_rcy3_manifest.py` + `skills/rcy3-network-drafts/` | ✅ optional companion (v0.3.0) | Optional RCy3/Cytoscape presentation layer outside the default CLI/wheel/CI (`renv.rcy3.lock` separate from `renv.lock`): adapter-generated `manifest.tsv` is the single source of truth; rendered `.cys`/PNG/SVG drafts are **not byte-reproducible**; refuses cleanly without Cytoscape; consumes `rnp network` tables only without re-implementing topology/hubs/MCODE ([docs/network-figures.md](docs/network-figures.md)) |
+
+For `rnp receptors review`, keep the decision TSV and its `evidence_file` JSON under one decisions directory; `evidence_file` is resolved relative to that directory. Historical rule audits are rejected before replay and remain unchanged. Re-run `rnp receptors check` into a new `--out` directory under `v0.4.0-receptor-check.3`, then review that new directory. Inclusion checks traceability only and does not establish that the cited evidence, sequence-conflict assessment or scientific conclusion is true. See [docs/docking.md](docs/docking.md#33-m23-g10-受体评审命令).
 
 In `rnp`'s own Python code exactly two commands use the network (ADR-0005, ADR-0006): `rnp acquire`
 contacts `files.rcsb.org`, `data.rcsb.org` and `rest.uniprot.org`, and `rnp structures resolve` contacts

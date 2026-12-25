@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: current implementation plus explicitly marked target contracts. Updated 2026-10-19.
+> Status: current implementation plus explicitly marked target contracts. Updated 2026-12-25.
 > The accepted scope extension is [ADR-0004](adr/0004-staged-upstream-and-docking.md); the structure-acquisition boundary is [ADR-0005](adr/0005-structure-acquisition-boundary.md).
 > See the [maintained plan](project-plan.zh-CN.md), [upstream design](upstream.md),
 > and [docking design](docking.md).
@@ -20,8 +20,9 @@ record enough metadata to reconstruct what happened.
   v0.3.0 adds the processed-metabolomics entry (entry B: `rnp metabolites import`,
   `rnp structures resolve` per [ADR-0006](adr/0006-pubchem-resolution-boundary.md), and the
   `rnp ingest compounds --metabolites` bridge) plus an optional RCy3 network-figure presentation
-  companion layer outside the default CLI/wheel/CI; minimal controlled noncovalent docking is
-  deferred to v0.4.
+  companion layer outside the default CLI/wheel/CI. v0.4.0 M1-M2 (pair nomination/review and
+  receptor/G10 review) are implemented but unreleased; M3-M6 remain design targets, so no docking
+  execution workflow is available yet.
 - No raw LC-MS processing, ADMET model training, QSAR or broad receptor/chemistry support in these releases.
 - No claims of biological validation; the output is *predicted association* and *annotation overlap*.
 
@@ -75,7 +76,13 @@ The skill may not re-implement it in prose or in a snippet.
 | `rnp.acquire` | structure/sequence acquisition (ADR-0005, extended by ADR-0006): injectable HTTP transport (the only module that imports a networking library), one classified record per retrieval, frozen files plus `acquisition_record.json`, offline verification; exposed as the `rnp acquire` command in `rnp.cli` |
 | `rnp.structures` | entry-A structure registration (docs/upstream.md, section 8): RDKit adapter (imported lazily; optional extra `chem`), persistent structure registry, submission-log binding, `compound_structures.tsv` rows and audit counts, cross-table checks |
 | `rnp.metabolites` | entry-B processed-metabolomics registration, adduct mass conversion (`rules/adducts.yaml`), PubChem structure resolution (ADR-0006, reusing `rnp.acquire.transport`), RDKit monoisotopic mass reconciliation, offline `--verify` and compound-registry bridge (`rnp metabolites import`, `rnp structures resolve`, `rnp ingest compounds --metabolites`) |
-| `rnp.analysis.*` | report CLI (pending); MCODE/topology later, independently validated |
+| `rnp.pairs` | In-memory compound–protein nomination, content-derived IDs, `trace_pair` and `check_nomination` ([docking.md](docking.md) §2.1) |
+| `rnp.analysis.pairs` | Unreleased M1.2 offline stage for `rnp pairs nominate`. Follows the intersection and ingest parent chain, checks hashes and writes candidate_pairs.tsv, pairs_audit.json and run_manifest.json to a new directory. No review or receptor selection. |
+| `rnp.analysis.pair_review` | Unreleased M1.3 offline stage for `rnp pairs review`. Replays the nomination, applies explicit decisions via `rnp.pairs.review` and writes reviewed_pairs.tsv, pairs_review_audit.json and run_manifest.json separately. |
+| `rnp.receptors` | Unreleased M2 library (writes nothing): after re-verifying a complete frozen acquisition, maps one protein chain residue by residue to the target UniProt sequence (author numbering, insertion codes, modified residues, observation) and compares derived facts with what the frozen files declare, producing receptor records and residue-map rows ([docking.md](docking.md) §3.1). The check produces no admission decision. The review library verifies explicit G10 choices. |
+| `rnp.analysis.receptors` | Unreleased M2.2 `rnp receptors check` replays the review, checks explicit requests against included pairs and writes JSONL, TSV, audit and Manifest offline ([docking.md](docking.md) §3.2). |
+| `rnp.analysis.receptor_review` | Unreleased M2.3 `rnp receptors review` verifies both check outputs by replay, records explicit decisions and stores site/control checks with their evidence ([docking.md](docking.md) §3.3). |
+| Future MCODE/topology modules | Design only; independent validation required when implemented |
 | `R/ora.R` | over-representation analysis via `clusterProfiler`; writes its own version metadata |
 | `R/venny.R` | two-set Venn figure from `intersect/venn.json` (optional) |
 
@@ -125,8 +132,8 @@ results/<run_id>/
 │   ├── mol_list.tsv      # MOLID, moleculename
 │   ├── node_attributes.tsv
 │   └── network_audit.json + run_manifest.json (at network/ level)
-├── enrichment/           # (planned) result table + meta from R
-└── report.md             # (planned)
+├── enrichment/<group>/   # completed result table, significant view, metadata and effective sets from R
+└── report/               # report.md, report_audit.json, run_manifest.json
 ```
 
 ## 7. Exit-code contract
@@ -173,8 +180,12 @@ Implemented: the manifest separates **code identity** (package version, commit, 
 from **config identity** (config path, SHA-256, config-repository state), lists every consumed input
 with its hash, records parent-stage audit files with their SHA-256, and carries a `stage_status`.
 `rnp manifest --check-inputs` re-hashes recorded inputs and reports drift.
-Remaining limitation: reference-data *files* are not yet bound by hash (only user-supplied version
-strings), and the lock file / controlled R environment record is still pending.
+R dependencies and the restore contract are encoded in `renv.lock` (121 core packages),
+`renv.build.lock` (two build packages) and `renv.venn.lock` (`VennDiagram` 1.8.2). The Bash path
+requires exactly R 4.5.2 and verifies the target main library; Linux/WSL empty-library validation is
+recorded locally. Remaining limitations: reference-data *files* are not yet bound by hash (only
+user-supplied version strings), remote CI is pending for the current v0.4.0-alpha.1 candidate, and
+Windows native R remains separately unverified.
 
 ## 11. Extension recipe
 
@@ -191,20 +202,27 @@ The workstation this was developed on has MGLTools first on `PATH`, so bare `pyt
 Python 2.7. Use `py -3.12`, `uv run`, or the virtual environment interpreter explicitly. R lives at
 `<R_HOME>\bin\Rscript.exe`; pass `RNP_RSCRIPT` to tests if it is not on `PATH`.
 
-## 13. Accepted extension contracts (partly implemented)
+## 13. Accepted extension contracts and implementation status
 
-- v0.2 / v0.3: confirmed lists (entry A, v0.2.0) and processed metabolomics annotations (entry B,
-  v0.3.0) converge on stable compound/structure identity, separate feature/group occurrences,
-  auditable structure resolution and explicit selection. See [upstream.md](upstream.md) sections 8 and 9.
-- A reviewed candidate-pair table binds target identity, evidence, suitable receptor/site and controls.
-- v0.4 (deferred from v0.3): suitable co-crystal systems and ordinary noncovalent small molecules only; preparation,
-  actual seeded executions, redocking and pose plausibility are recorded separately.
+- v0.2 / v0.3 (published): confirmed lists (entry A, v0.2.0) and processed metabolomics annotations
+  (entry B, v0.3.0) converge on stable compound/structure identity, separate feature/group
+  occurrences, auditable structure resolution and explicit selection. See
+  [upstream.md](upstream.md) sections 8 and 9.
+- v0.4.0 M1-M2 (implemented, unreleased): candidate-pair nomination and explicit review are
+  implemented by `rnp.pairs`, `rnp pairs nominate` and `rnp pairs review`. Receptor construct and
+  residue checks plus explicit G10 decisions are implemented by `rnp.receptors`,
+  `rnp receptors check` and `rnp receptors review`. Inclusion at these review gates is not evidence
+  of binding, activity or docking success. M3-M6 (receptor/ligand preparation, Vina execution,
+  redocking and pose quality checks, integrated reporting and a public docking case) remain design
+  only. No `rnp dock *` command is implemented.
+- v0.4 target scope: suitable co-crystal systems and ordinary noncovalent small molecules only;
+  preparation, actual seeded executions, redocking and pose plausibility are recorded separately.
 - No native reference means redocking is not applicable; predicted structures need separately
   validated protocols. pLDDT is not sufficient docking eligibility evidence.
 - RRA consensus ranks nodes; MCODE identifies modules. Neither substitutes for the other.
 - Structure acquisition ([ADR-0005](adr/0005-structure-acquisition-boundary.md)) is implemented in v0.2.0 (library in `rnp.acquire`, command `rnp acquire`). What stays a contract is the rule that receptor and sequence facts come only from records that command froze, so no other module, in particular `rnp dock *`, uses the network. Discovery tools stay optional, read-only and ID-only.
 
-## 14. Release checks: closed in the 2026-10-19 slice, and still pending
+## 14. Release checks and current status
 
 Closed:
 
@@ -216,14 +234,16 @@ Closed:
 - an offline synthetic demo with hand-computed expectations exists;
 - R scripts are packaged and resolved from the wheel (`rnp.resources`, tested).
 
-Still pending (do not claim released):
+Current release gates and boundaries:
 
-- a validated Skill layer and a public scientific case with verified data terms
-  ([checklist](public-case-checklist.md), [candidate sources](public-case-sources.md)); the thin
-  `skills/np-workflow/SKILL.md` draft is not claimed validated;
-- recorded CI evidence that `renv.lock` restores on a clean runner (the lock exists and was
-  generated from a separately verified clean library);
-- docking/upstream contracts (design only).
+- The v0.1.0 baseline (core CLI, thin Skill, synthetic quickstart and public RA case), v0.2.0
+  entry-A slice and v0.3.0 entry-B slice are published. `enrich` and `report` are released and
+  covered by the synthetic quickstart.
+- v0.4.0 M1-M2 are implemented but unreleased. The three R lock files and the exact R 4.5.2 restore
+  path are implemented, with local Linux/WSL empty-library verification recorded; remote CI on the
+  candidate commit, release archives and checksums remain pending.
+- M3-M6 remain design only; no docking, redocking or pose-QC commands are implemented. Windows
+  native R still has the separately tracked `0xC0000005` limitation.
 
 Closed with enrichment: explicit background enforcement, mapped-vs-statistical background
 recording, **engine-effective foreground/background sets with hashes and counts**, a distinct

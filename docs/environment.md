@@ -7,6 +7,14 @@ the non-zero exit guard stays in place.
 Updated 2026-11-17: the install and CI sections below also cover the optional `chem` extra (RDKit) and the CI
 steps added since v0.1.0. The evidence table is the v0.1.0 evidence; it has not been re-run for v0.2.0.
 
+Updated 2026-12-25: the Bash restore path requires R 4.5.2. `scripts/restore_r.sh`
+handles the R/renv bootstrap, target path, and delegation to `scripts/restore_r.R`.
+The standalone R file restores, repairs, and verifies `renv.build.lock` before restoring
+the unchanged 121-package `renv.lock`, then repairs and jointly verifies all 123 packages
+in the target main library. `VennDiagram` 1.8.2 is pinned separately by `renv.venn.lock`
+and installed into that same library by `scripts/restore_venn.R`. The evidence table below
+remains historical.
+
 ## Authoritative status
 
 | Environment | Result | Status |
@@ -23,7 +31,7 @@ public non-profit scope, and the complete case package is published as the v0.1.
 computation is not a public release. See `examples/demo/CASE-FREEZE.yaml` and
 `docs/public-candidate-reproduction-2026-10-28.md`.
 
-## Install R 4.5.x, restore the lock, select the library
+## Install R 4.5.2, restore the locks, select the library
 
 Python:
 
@@ -38,7 +46,7 @@ column (and `scripts/case_run.py --log`) stops with an error that names the extr
 mode and the v0.1 commands need no RDKit. The Linux CI jobs install the extra and the test job sets
 `RNP_REQUIRE_CHEM=1`, so the RDKit tests cannot be skipped there.
 
-R (Linux/macOS):
+R (Linux/macOS, Bash):
 
 ```bash
 # system build dependencies for igraph/curl/xml/graphics packages
@@ -46,24 +54,55 @@ sudo apt-get install -y libglpk-dev libcurl4-openssl-dev libxml2-dev libssl-dev 
   libfontconfig1-dev libfreetype6-dev libharfbuzz-dev libfribidi-dev \
   libpng-dev libtiff5-dev libjpeg-dev libzstd-dev libbz2-dev liblzma-dev
 
-# explicit bootstrap + restore; optional argument selects an isolated library
+# exact R 4.5.2 is required; optional argument selects an isolated library
 scripts/restore_r.sh
 # or: scripts/restore_r.sh /abs/path/rlib
 ```
 
-Windows PowerShell:
+The Bash restore entry point (`scripts/restore_r.sh`) requires exactly R 4.5.2,
+bootstraps `renv` when needed, resolves an optional explicit library path, and invokes
+`scripts/restore_r.R`. It then requires the R process to report an absolute `R_LIBRARY`
+path before printing the library selection. Restore logic lives in the standalone R file
+because a Linux empty-library run showed that passing a long inline `Rscript -e` program
+could be truncated by platform argv limits.
+
+`scripts/restore_r.R` runs in three stages against the target main library:
+
+1. Restore `renv.build.lock` to pin only the `LinkingTo` dependencies `BH` 1.87.0-1 and
+   `cpp11` 0.5.5, then repair and verify both packages before any core package compiles.
+   This prevents `BiocParallel` 1.44.0 from compiling its Boost 1.87 compatibility patch
+   against newer, incompatible `BH` headers.
+2. Restore the unchanged 121-package `renv.lock` into the same library.
+3. Check all 123 packages declared across `renv.build.lock` and `renv.lock`, repair any
+   missing or mismatched package at its exact locked version, and jointly verify all 123.
+
+Verification checks the installed `DESCRIPTION` package name and exact version for each
+package, then requires `find.package(name, lib.loc = target)` to resolve to the target
+main library. A same-name package in another `.libPaths()` entry cannot satisfy the check.
+Missing or wrong-version packages in the target main library are repaired with the exact
+locked version and re-verified. If verification still fails, the restore fails without
+selecting a library.
+
+Windows PowerShell (separate entry point):
 
 ```powershell
 .\scripts\restore_r.ps1
 # or: .\scripts\restore_r.ps1 -Library C:\path\to\rlib
 ```
 
+The exact-version, build-lock and 123-package main-library repair and verification
+contract above applies to the Bash restore path (`scripts/restore_r.sh` plus
+`scripts/restore_r.R`). `scripts/restore_r.ps1` is a separate Windows entry point that
+still restores `renv.lock` only.
+
 Library selection rules:
 
-1. The restore target must be explicit. `renv::restore(library=...)` or a project `renv/library` is
-   the only accepted R library.
-2. For Python subprocesses, export the **same** library so `Rscript` sees it:
-   `export R_LIBS=/abs/path/rlib` (Linux) or `$env:R_LIBS = "C:\path\to\rlib"` (Windows).
+1. Use an explicit isolated library path or the project `renv/library` resolved by the
+   restore script. `scripts/restore_r.sh` prints the actual absolute library path, and
+   only that target main library is accepted for the 123-package verification.
+2. For Python subprocesses, export the **same** absolute library printed by the restore
+   script so `Rscript` sees it: `export R_LIBS=/abs/path/rlib` (Bash) or
+   `$env:R_LIBS = "C:\path\to\rlib"` (Windows).
 3. Never point `R_LIBS` at the host user library and call it a clean environment.
 4. Verify before running:
 
@@ -75,10 +114,49 @@ The lock (`renv.lock`) records R 4.5.2 and 121 packages, including clusterProfil
 DOSE 4.4.0, org.Hs.eg.db 3.22.0, GO.db 3.22.0, AnnotationDbi 1.72.0 and jsonlite 2.0.0. It was
 generated **after** the clean-library tests, not from an unverified/failed library.
 
-A local second restore into a fresh Windows library failed while source-building `curl` (its
-bundled download hit a GitHub SSL error under the local proxy). That is a Windows network/build
-limitation; the Linux CI restore of the same lock succeeded and is the recorded clean-restore
-evidence.
+### Optional Venn plots
+
+`VennDiagram` 1.8.2 is pinned separately by `renv.venn.lock` and is not part of the
+121-package core lock. Restore the main library first, export the absolute path printed by
+`scripts/restore_r.sh` as `R_LIBS`, then install the supplement into that same main library:
+
+```bash
+bash scripts/restore_r.sh /abs/path/rlib
+export R_LIBS=/abs/path/rlib
+Rscript scripts/restore_venn.R "$R_LIBS"
+```
+
+`scripts/restore_venn.R` likewise requires exactly R 4.5.2 and checks the R version
+declared by both `renv.venn.lock` and `renv.lock`. It first checks that the core logging
+dependencies `formatR`, `lambda.r`, `futile.options` and `futile.logger` are installed at
+their exact core-lock versions in the target main library. It then installs
+`VennDiagram` 1.8.2 into that same library, leaving unrelated packages in place, and
+verifies the installed version plus both the `find.package` and loaded-namespace paths.
+Other `.libPaths()` entries cannot satisfy these checks. Install the supplement before
+running the full suite with R available; the enrichment engine alone does not need it.
+
+### Observed empty-library restore failure on Linux
+
+The first restore attempt into an empty Linux library failed. Two distinct causes were
+identified:
+
+- `BiocParallel` 1.44.0 contains a Boost 1.87 compatibility patch that does not compile
+  against the newer system `BH` 1.93 headers. This is why `renv.build.lock` pins
+  `BH` 1.87.0-1 before the core lock is restored.
+- When `stringi` was built from source, compilation found ICU 79.1 headers while runtime
+  loaded ICU 78, leaving `_ZTIN6icu_798ByteSinkE` unresolved. Source builds require ICU
+  development headers and runtime libraries from the same ICU build.
+
+These notes preserve the observed failure and the prerequisites derived from it.
+
+### Windows restore notes
+
+When `stringi` is built from source on Windows, ICU development headers and ICU libraries
+must come from a matching ICU build. A second local restore into a fresh Windows library
+also failed while source-building `curl` (its bundled download hit a GitHub SSL error
+under the local proxy). That is a Windows network/build limitation. Historical Linux CI
+runs remain clean-restore evidence for the earlier core-lock path, not for the new
+build-lock and empty-library contract.
 
 ## Windows native exit: observed, not suppressed
 
@@ -118,12 +196,17 @@ root cause is fixed; keep the failures visible.
 ## GitHub Actions
 
 - `lint-test`: Ubuntu, Python 3.10/3.11/3.12, `uv sync --locked --extra dev --extra chem`, `RNP_REQUIRE_CHEM=1`.
-- `r-contract`: Ubuntu, R 4.5; **calls `bash scripts/restore_r.sh "$RUNNER_TEMP/rlib"`** from
-  `renv.lock`, exports the exact absolute path it prints as `R_LIBS`, verifies a Python-launched
-  `Rscript` sees that library, then runs live bridge/enrichment/report tests, the full quickstart and the
-  portable case entry on synthetic inputs (plain, with a submission log, with a submission log and a selection,
-  and refusing a wrong submitted structure). The CI path is the same script documented for users, not a
-  separate inline restore.
+- `r-contract`: Ubuntu, R 4.5.2 pinned by `setup-r`; **calls
+  `bash scripts/restore_r.sh "$RUNNER_TEMP/rlib"`**, which delegates to
+  `scripts/restore_r.R` to restore, repair, and jointly verify all 123 build-lock and
+  core-lock packages in the target main library. CI exports
+  the exact absolute path it prints as `R_LIBS`, runs
+  `Rscript scripts/restore_venn.R "$R_LIBS"` to add `VennDiagram` 1.8.2 to that same
+  library, checks the exact R version and first `.libPaths()` entry in both direct and
+  Python-launched R, then runs the Venn rendering test, live bridge/enrichment/report
+  tests, the full quickstart and the portable case entry on synthetic inputs (plain, with
+  a submission log, with a submission log and a selection, and refusing a wrong submitted
+  structure). The CI path uses the same restore scripts documented for users.
 
 CI records the observed R versions in `enrichment_meta.json` on every run; `renv.lock` is the
 declared version set.

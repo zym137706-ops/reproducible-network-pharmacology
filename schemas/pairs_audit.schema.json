@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/pairs_audit.schema.json",
+  "title": "Candidate pair nomination audit",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_by",
+    "stage_status",
+    "config",
+    "species",
+    "parents",
+    "inputs",
+    "bridge_verification",
+    "summary",
+    "not_pairable",
+    "candidate_pairs_sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "generated_by": {
+      "const": "rnp pairs nominate"
+    },
+    "stage_status": {
+      "enum": [
+        "complete",
+        "partial_override"
+      ]
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "species": {
+      "enum": [
+        "Homo_sapiens",
+        "Mus_musculus"
+      ]
+    },
+    "parents": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage",
+          "dir",
+          "audit",
+          "audit_sha256",
+          "stage_status",
+          "status_override"
+        ],
+        "properties": {
+          "stage": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dir": {
+            "type": "string",
+            "minLength": 1
+          },
+          "audit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "audit_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "stage_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status_override": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256",
+          "bytes"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "bridge_verification": {
+      "enum": [
+        "not_applicable",
+        "manifest_and_rebuild",
+        "legacy_rebuild"
+      ]
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pairs",
+        "prediction_rows_in_pairs",
+        "not_pairable",
+        "statuses",
+        "network_results",
+        "disease_members",
+        "genes_with_multiple_protein_records",
+        "pairs_with_multiple_protein_records",
+        "issue_counts",
+        "rules_version"
+      ],
+      "properties": {
+        "pairs": { "type": "integer", "minimum": 0 },
+        "prediction_rows_in_pairs": { "type": "integer", "minimum": 0 },
+        "not_pairable": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "composite_target",
+            "multi_symbol_common_name",
+            "missing_uniprot_accession"
+          ],
+          "properties": {
+            "composite_target": { "type": "integer", "minimum": 0 },
+            "multi_symbol_common_name": { "type": "integer", "minimum": 0 },
+            "missing_uniprot_accession": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "statuses": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "included",
+            "excluded",
+            "needs_review",
+            "not_applicable"
+          ],
+          "properties": {
+            "included": {
+              "const": 0
+            },
+            "excluded": {
+              "const": 0
+            },
+            "needs_review": { "type": "integer", "minimum": 0 },
+            "not_applicable": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "network_results": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "edge_record",
+            "other_record",
+            "none"
+          ],
+          "properties": {
+            "edge_record": { "type": "integer", "minimum": 0 },
+            "other_record": { "type": "integer", "minimum": 0 },
+            "none": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "disease_members": { "type": "integer", "minimum": 0 },
+        "genes_with_multiple_protein_records": { "type": "integer", "minimum": 0 },
+        "pairs_with_multiple_protein_records": { "type": "integer", "minimum": 0 },
+        "issue_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "gene_mapping_conflict",
+            "gene_unmapped",
+            "multiple_protein_records",
+            "no_decision_recorded",
+            "structure_undetermined",
+            "submission_not_verified"
+          ],
+          "properties": {
+            "gene_mapping_conflict": { "type": "integer", "minimum": 0 },
+            "gene_unmapped": { "type": "integer", "minimum": 0 },
+            "multiple_protein_records": { "type": "integer", "minimum": 0 },
+            "no_decision_recorded": { "type": "integer", "minimum": 0 },
+            "structure_undetermined": { "type": "integer", "minimum": 0 },
+            "submission_not_verified": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "rules_version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "not_pairable": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "compound_id",
+          "group",
+          "source_file",
+          "row_number",
+          "reason"
+        ],
+        "properties": {
+          "compound_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "row_number": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "reason": {
+            "enum": [
+              "composite_target",
+              "multi_symbol_common_name",
+              "missing_uniprot_accession"
+            ]
+          }
+        }
+      }
+    },
+    "candidate_pairs_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

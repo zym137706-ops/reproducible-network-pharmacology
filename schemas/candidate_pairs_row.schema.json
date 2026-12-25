@@ -1,0 +1,470 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/candidate_pairs_row.schema.json",
+  "title": "Candidate pair row",
+  "description": "One row of candidate_pairs.tsv: one compound–protein pair put up for review before any receptor is prepared. A pair is one registered compound with one registered structure, one protein (one UniProt accession) and one species; `pair_id` is derived from those four values, so it does not depend on the order of the inputs. The row carries what the pair is traced back through: the compound, its structure and submission, the prediction rows by export file and row number, the gene the protein was mapped to, the intersection result, and for entry B the metabolite identity. The receptor, site, control and protocol records come with the later milestones and are not columns of this version. `issue_codes` is a sorted, unique, semicolon-joined list of the nomination's stable codes; `reason_codes` holds the reviewer's own codes. A pair without a recorded decision is never `included` or `excluded`. The order of `properties` is the column order of the TSV.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pair_id",
+    "group",
+    "compound_id",
+    "structure_id",
+    "submission_id",
+    "species",
+    "target_uniprot",
+    "metabolite_id",
+    "source_file",
+    "prediction_rows",
+    "n_prediction_rows",
+    "max_probability",
+    "gene",
+    "hgnc_id",
+    "mapping_status",
+    "mapping_conflict",
+    "ambiguous_symbols",
+    "n_protein_records",
+    "network_result",
+    "disease_intersection",
+    "eligibility_status",
+    "issue_codes",
+    "decision_source",
+    "decision_ref",
+    "rules_version",
+    "reviewer",
+    "reason_codes",
+    "disease_evidence_refs"
+  ],
+  "properties": {
+    "pair_id": {
+      "description": "Content id of the pair: PAIR- and twelve hex digits of the SHA-256 of compound_id, structure_id, target_uniprot and species. The same pair has the same id in every run; a pair whose structure or protein changes is another pair.",
+      "type": "string",
+      "pattern": "^PAIR-[0-9a-f]{12}$"
+    },
+    "group": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "compound_id": {
+      "type": "string",
+      "pattern": "^[^\\s]+$"
+    },
+    "structure_id": {
+      "description": "Registered structure of the compound. Empty when the run has none: the pair is then not applicable and carries structure_undetermined.",
+      "type": "string",
+      "pattern": "^(?:STR[0-9]{4,})?$"
+    },
+    "submission_id": {
+      "description": "The STP submission the prediction rows came from (compounds_registered.tsv). Empty when the run recorded none.",
+      "type": "string",
+      "pattern": "^(?:[^\\s]+)?$"
+    },
+    "species": {
+      "enum": [
+        "Homo_sapiens",
+        "Mus_musculus"
+      ]
+    },
+    "target_uniprot": {
+      "description": "The one UniProt accession of the protein, upper case; an isoform keeps its suffix (P35354-2).",
+      "type": "string",
+      "pattern": "^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})(?:-[0-9]+)?$"
+    },
+    "metabolite_id": {
+      "description": "Entry B only: the metabolite identity the compound was bridged from (metabolite_compound_map.tsv). Empty for entry A.",
+      "type": "string",
+      "pattern": "^(?:MET[0-9]{4,})?$"
+    },
+    "source_file": {
+      "description": "The STP export file the prediction rows were read from.",
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "prediction_rows": {
+      "description": "Row numbers of this protein's prediction rows in the export file (the row_number of targets.tsv), sorted, unique, semicolon-joined. Every row is evidence of this pair.",
+      "type": "string",
+      "pattern": "^[1-9][0-9]*(?:;[1-9][0-9]*)*$"
+    },
+    "n_prediction_rows": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "max_probability": {
+      "description": "The highest probability among the listed prediction rows, up to 10 significant digits (the rule of the intersect edge). It is a predicted association, not a measured affinity.",
+      "type": "string",
+      "pattern": "^[0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?$"
+    },
+    "gene": {
+      "description": "The approved HGNC symbol every prediction row of the protein mapped to without conflict. Empty when a row did not map, conflicted, or the rows disagreed.",
+      "type": "string",
+      "pattern": "^(?:[^\\s]+)?$"
+    },
+    "hgnc_id": {
+      "type": "string",
+      "pattern": "^(?:HGNC:[0-9]+)?$"
+    },
+    "mapping_status": {
+      "description": "Mapping status of the pair's first prediction row, as written by the HGNC mapper (approved_symbol, alias_symbol, unique_UniProt, unmapped, …).",
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "mapping_conflict": {
+      "description": "True when a symbol and the accession of at least one prediction row point at different genes.",
+      "enum": [
+        "true",
+        "false"
+      ]
+    },
+    "ambiguous_symbols": {
+      "type": "string",
+      "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$"
+    },
+    "n_protein_records": {
+      "description": "How many distinct proteins (UniProt accessions) of this compound and group were mapped to this gene. Above 1 the gene-level network edge stands on several protein records; each of them is its own pair.",
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "network_result": {
+      "description": "How the pair relates to the intersection: edge_record when one of its prediction rows is the record the network edge of its gene was built from; other_record when that edge was built from another prediction row; none when the intersection has no edge for the pair's gene.",
+      "enum": [
+        "edge_record",
+        "other_record",
+        "none"
+      ]
+    },
+    "disease_intersection": {
+      "description": "member when the gene is in the disease intersection of the group, non_member when it is a target of the group but not in the intersection, not_evaluated when the pair has no gene.",
+      "enum": [
+        "member",
+        "non_member",
+        "not_evaluated"
+      ]
+    },
+    "eligibility_status": {
+      "description": "included and excluded only with a recorded decision; needs_review while the decision is pending; not_applicable when docking cannot apply to the pair in this run (no registered structure).",
+      "enum": [
+        "included",
+        "excluded",
+        "needs_review",
+        "not_applicable"
+      ]
+    },
+    "issue_codes": {
+      "type": "string",
+      "pattern": "^(?:(?:gene_mapping_conflict|gene_unmapped|multiple_protein_records|no_decision_recorded|structure_undetermined|submission_not_verified)(?:;(?:gene_mapping_conflict|gene_unmapped|multiple_protein_records|no_decision_recorded|structure_undetermined|submission_not_verified))*)?$"
+    },
+    "decision_source": {
+      "enum": [
+        "recorded",
+        "not_recorded"
+      ]
+    },
+    "decision_ref": {
+      "description": "Content id of the recorded review decision (PDEC- and twelve hex digits). Empty while no decision is recorded.",
+      "type": "string",
+      "pattern": "^(?:PDEC-[0-9a-f]{12})?$"
+    },
+    "rules_version": {
+      "type": "string",
+      "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$"
+    },
+    "reviewer": {
+      "type": "string",
+      "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$"
+    },
+    "reason_codes": {
+      "description": "The reviewer's semicolon-separated codes (lower-case letters, digits and underscores, starting with a letter); excluding or holding a pair needs at least one.",
+      "type": "string",
+      "pattern": "^(?:[a-z][a-z0-9_]*(?:;[a-z][a-z0-9_]*)*)?$"
+    },
+    "disease_evidence_refs": {
+      "type": "string",
+      "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "structure_id": {
+            "const": ""
+          }
+        },
+        "required": [
+          "structure_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "eligibility_status": {
+            "const": "not_applicable"
+          },
+          "issue_codes": {
+            "pattern": "(?:^|;)structure_undetermined(?:;|$)"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "eligibility_status": {
+            "enum": [
+              "included",
+              "excluded",
+              "needs_review"
+            ]
+          },
+          "issue_codes": {
+            "not": {
+              "pattern": "(?:^|;)structure_undetermined(?:;|$)"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "gene": {
+            "const": ""
+          }
+        },
+        "required": [
+          "gene"
+        ]
+      },
+      "then": {
+        "properties": {
+          "hgnc_id": {
+            "const": ""
+          },
+          "network_result": {
+            "const": "none"
+          },
+          "disease_intersection": {
+            "const": "not_evaluated"
+          },
+          "n_protein_records": {
+            "const": "1"
+          },
+          "issue_codes": {
+            "pattern": "(?:^|;)(?:gene_unmapped|gene_mapping_conflict)(?:;|$)",
+            "not": {
+              "pattern": "(?:^|;)multiple_protein_records(?:;|$)"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "hgnc_id": {
+            "pattern": "^HGNC:[0-9]+$"
+          },
+          "network_result": {
+            "enum": [
+              "edge_record",
+              "other_record"
+            ]
+          },
+          "disease_intersection": {
+            "enum": [
+              "member",
+              "non_member"
+            ]
+          },
+          "mapping_conflict": {
+            "const": "false"
+          },
+          "issue_codes": {
+            "not": {
+              "pattern": "(?:^|;)(?:gene_unmapped|gene_mapping_conflict)(?:;|$)"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mapping_conflict": {
+            "const": "true"
+          }
+        },
+        "required": [
+          "mapping_conflict"
+        ]
+      },
+      "then": {
+        "properties": {
+          "gene": {
+            "const": ""
+          },
+          "issue_codes": {
+            "pattern": "(?:^|;)gene_mapping_conflict(?:;|$)"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "issue_codes": {
+            "not": {
+              "pattern": "(?:^|;)gene_mapping_conflict(?:;|$)"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "issue_codes": {
+            "pattern": "(?:^|;)gene_mapping_conflict(?:;|$)"
+          }
+        },
+        "required": [
+          "issue_codes"
+        ]
+      },
+      "then": {
+        "properties": {
+          "mapping_conflict": {
+            "const": "true"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "n_protein_records": {
+            "const": "1"
+          }
+        },
+        "required": [
+          "n_protein_records"
+        ]
+      },
+      "then": {
+        "properties": {
+          "issue_codes": {
+            "not": {
+              "pattern": "(?:^|;)multiple_protein_records(?:;|$)"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "issue_codes": {
+            "pattern": "(?:^|;)multiple_protein_records(?:;|$)"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "decision_source": {
+            "const": "recorded"
+          }
+        },
+        "required": [
+          "decision_source"
+        ]
+      },
+      "then": {
+        "properties": {
+          "decision_ref": {
+            "pattern": "^PDEC-[0-9a-f]{12}$"
+          },
+          "rules_version": {
+            "minLength": 1
+          },
+          "reviewer": {
+            "minLength": 1
+          },
+          "issue_codes": {
+            "not": {
+              "pattern": "(?:^|;)no_decision_recorded(?:;|$)"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "decision_ref": {
+            "const": ""
+          },
+          "rules_version": {
+            "const": ""
+          },
+          "reviewer": {
+            "const": ""
+          },
+          "reason_codes": {
+            "const": ""
+          },
+          "disease_evidence_refs": {
+            "const": ""
+          },
+          "eligibility_status": {
+            "enum": [
+              "needs_review",
+              "not_applicable"
+            ]
+          },
+          "issue_codes": {
+            "pattern": "(?:^|;)no_decision_recorded(?:;|$)"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "decision_source": {
+            "const": "recorded"
+          },
+          "eligibility_status": {
+            "enum": [
+              "excluded",
+              "needs_review"
+            ]
+          }
+        },
+        "required": [
+          "decision_source",
+          "eligibility_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "eligibility_status": {
+            "enum": [
+              "included",
+              "excluded"
+            ]
+          }
+        },
+        "required": [
+          "eligibility_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "decision_source": {
+            "const": "recorded"
+          }
+        }
+      }
+    }
+  ]
+}

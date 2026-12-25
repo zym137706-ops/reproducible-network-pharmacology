@@ -184,7 +184,7 @@ jobs:
           enable-cache: true
       - uses: r-lib/actions/setup-r@v2
         with:
-          r-version: "4.5"
+          r-version: "4.5.2"
           use-public-rspm: true
       - name: Restore R library from renv.lock via project script
         run: |
@@ -194,13 +194,26 @@ jobs:
           test -n "$LIB"
           case "$LIB" in /*) ;; *) echo "not an absolute library: $LIB"; exit 1 ;; esac
           echo "R_LIBS=$LIB" >> "$GITHUB_ENV"
+      - name: Add Venn diagram packages to restored R library
+        run: Rscript scripts/restore_venn.R "$R_LIBS"
       - name: Install from lock file
         run: |
           uv venv --python 3.12
           uv sync --locked --extra dev --extra chem
       - name: Record restored R environment
         run: |
-          Rscript -e 'cat(R.version.string, "\n"); cat(.libPaths(), sep = "\n"); suppressMessages(library(clusterProfiler)); cat("clusterProfiler", as.character(packageVersion("clusterProfiler")), "\n")'
+          Rscript -e '
+          expected <- "4.5.2"
+          actual <- as.character(getRversion())
+          if (!identical(actual, expected)) stop("R ", expected, " is required; found ", actual, call. = FALSE)
+          lib <- normalizePath(Sys.getenv("R_LIBS"), mustWork = TRUE)
+          first <- normalizePath(.libPaths()[1], mustWork = TRUE)
+          if (!identical(first, lib)) stop("restored R library is not first: ", first, call. = FALSE)
+          cat(R.version.string, "\n")
+          cat(.libPaths(), sep = "\n")
+          suppressMessages(library(clusterProfiler))
+          cat("clusterProfiler", as.character(packageVersion("clusterProfiler")), "\n")
+          '
       - name: Verify Python-launched R uses the restored library
         env:
           RNP_RSCRIPT: Rscript
@@ -210,7 +223,11 @@ jobs:
           import subprocess
 
           completed = subprocess.run(
-              [os.environ["RNP_RSCRIPT"], "-e", "cat(.libPaths()[1])"],
+              [
+                  os.environ["RNP_RSCRIPT"],
+                  "-e",
+                  'if (!identical(as.character(getRversion()), "4.5.2")) stop("R 4.5.2 is required"); cat(.libPaths()[1])',
+              ],
               capture_output=True,
               text=True,
               check=False,
@@ -232,6 +249,9 @@ jobs:
             tests/unit/test_report.py \
             tests/unit/test_r_environment.py \
             tests/unit/test_case_freeze.py \
+            tests/unit/test_venn_restore.py \
+            tests/unit/test_restore_scripts.py \
+            tests/unit/test_intersect.py::test_venn_plot_when_r_available \
             tests/skill/test_skill_scenarios.py
       - name: Full quickstart including enrichment
         env:

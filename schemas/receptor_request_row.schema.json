@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/receptor_request_row.schema.json",
+  "title": "One researcher request for receptors check, with optional author-numbered site residues",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pair_id",
+    "reviewed_pairs_sha256",
+    "pdb_id",
+    "chain",
+    "site_residues"
+  ],
+  "properties": {
+    "pair_id": {
+      "type": "string",
+      "pattern": "^PAIR-[a-f0-9]{12}$"
+    },
+    "reviewed_pairs_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "pdb_id": {
+      "type": "string",
+      "pattern": "^[0-9][A-Za-z0-9]{3}$"
+    },
+    "chain": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9]+$"
+    },
+    "site_residues": {
+      "type": "string",
+      "pattern": "^(?:-?[0-9]{1,9}[A-Za-z]?(?::[A-Za-z]{3})?(?:;-?[0-9]{1,9}[A-Za-z]?(?::[A-Za-z]{3})?)*)?$"
+    }
+  }
+}

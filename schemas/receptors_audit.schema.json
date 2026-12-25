@@ -1,0 +1,647 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/receptors_audit.schema.json",
+  "title": "Offline receptor check stage audit",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_by",
+    "stage_status",
+    "config",
+    "species",
+    "parents",
+    "inputs",
+    "reviewed_pairs_sha256",
+    "requests_sha256",
+    "acquisition_record_sha256",
+    "receptor_records_sha256",
+    "residue_map_sha256",
+    "review_summary",
+    "unrequested_included_pairs",
+    "summary"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "generated_by": {
+      "const": "rnp receptors check"
+    },
+    "stage_status": {
+      "enum": [
+        "complete",
+        "partial_override"
+      ]
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "species": {
+      "enum": [
+        "Homo_sapiens",
+        "Mus_musculus"
+      ]
+    },
+    "parents": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage",
+          "dir",
+          "audit",
+          "audit_sha256",
+          "stage_status",
+          "status_override"
+        ],
+        "properties": {
+          "stage": {
+            "const": "pairs review"
+          },
+          "dir": {
+            "type": "string",
+            "minLength": 1
+          },
+          "audit": {
+            "const": "pairs_review_audit.json"
+          },
+          "audit_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "stage_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status_override": {
+            "type": "boolean"
+          }
+        }
+      },
+      "maxItems": 1
+    },
+    "inputs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256",
+          "bytes"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "reviewed_pairs_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "requests_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "acquisition_record_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "receptor_records_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "residue_map_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "review_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pairs",
+        "recorded",
+        "unrecorded",
+        "statuses"
+      ],
+      "properties": {
+        "pairs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "recorded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unrecorded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "statuses": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "included",
+            "excluded",
+            "needs_review",
+            "not_applicable"
+          ],
+          "properties": {
+            "included": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "excluded": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "needs_review": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "not_applicable": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "unrequested_included_pairs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^PAIR-[a-f0-9]{12}$"
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "receptors",
+        "pairs",
+        "entries",
+        "statuses",
+        "checks",
+        "issue_counts",
+        "sites",
+        "residue_map_rows",
+        "rules_version"
+      ],
+      "properties": {
+        "receptors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pairs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "entries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "statuses": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "included",
+            "excluded",
+            "needs_review",
+            "not_applicable"
+          ],
+          "properties": {
+            "included": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "excluded": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "needs_review": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "not_applicable": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "checks": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "species",
+            "target",
+            "isoform",
+            "source_organism",
+            "sequence",
+            "alignment",
+            "mutation_count",
+            "numbering",
+            "observation",
+            "site"
+          ],
+          "properties": {
+            "species": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "consistent",
+                "mismatch"
+              ],
+              "properties": {
+                "consistent": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "mismatch": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "target": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "declared",
+                "undeclared",
+                "mismatch",
+                "conflict"
+              ],
+              "properties": {
+                "declared": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "undeclared": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "mismatch": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "conflict": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "isoform": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "consistent",
+                "differs",
+                "undeclared"
+              ],
+              "properties": {
+                "consistent": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "differs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "undeclared": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "source_organism": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "consistent",
+                "differs",
+                "undeclared"
+              ],
+              "properties": {
+                "consistent": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "differs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "undeclared": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "sequence": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "consistent",
+                "differs",
+                "undeclared"
+              ],
+              "properties": {
+                "consistent": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "differs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "undeclared": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "alignment": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "consistent",
+                "differs",
+                "undeclared"
+              ],
+              "properties": {
+                "consistent": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "differs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "undeclared": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "mutation_count": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "consistent",
+                "differs",
+                "undeclared"
+              ],
+              "properties": {
+                "consistent": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "differs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "undeclared": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "numbering": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "consistent",
+                "differs",
+                "undeclared"
+              ],
+              "properties": {
+                "consistent": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "differs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "undeclared": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "observation": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "consistent",
+                "differs",
+                "undeclared"
+              ],
+              "properties": {
+                "consistent": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "differs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "undeclared": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "site": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "observed",
+                "attention",
+                "not_declared"
+              ],
+              "properties": {
+                "observed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "attention": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "not_declared": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        "issue_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "declared_accessions_conflict",
+            "declared_alignment_disagrees",
+            "declared_mutation_count_disagrees",
+            "declared_sequence_disagrees",
+            "internal_insertion",
+            "isoform_mismatch",
+            "isoform_undeclared",
+            "no_decision_recorded",
+            "numbering_disagrees",
+            "site_residue_name_mismatch",
+            "site_residue_not_in_chain",
+            "site_residue_unobserved",
+            "source_organism_disagrees",
+            "species_mismatch",
+            "substitutions_present",
+            "target_mismatch",
+            "target_undeclared",
+            "terminal_extension",
+            "unobserved_declaration_disagrees"
+          ],
+          "properties": {
+            "declared_accessions_conflict": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "declared_alignment_disagrees": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "declared_mutation_count_disagrees": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "declared_sequence_disagrees": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "internal_insertion": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "isoform_mismatch": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "isoform_undeclared": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "no_decision_recorded": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "numbering_disagrees": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "site_residue_name_mismatch": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "site_residue_not_in_chain": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "site_residue_unobserved": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "source_organism_disagrees": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "species_mismatch": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "substitutions_present": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "target_mismatch": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "target_undeclared": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "terminal_extension": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unobserved_declaration_disagrees": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "sites": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "declared",
+            "observed",
+            "attention"
+          ],
+          "properties": {
+            "declared": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "observed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "attention": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "residue_map_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rules_version": {
+          "const": "v0.4.0-receptor-check.3"
+        }
+      }
+    }
+  }
+}

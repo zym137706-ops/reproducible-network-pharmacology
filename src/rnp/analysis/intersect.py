@@ -102,11 +102,28 @@ def _counted_compounds(compounds: dict[str, dict[str, str]]) -> set[str]:
     return set(compounds)
 
 
-def _classify(row: dict[str, Any], mapper: GeneMapper) -> tuple[MapResult | None, str]:
+def target_exclusion_reason(row: dict[str, Any]) -> str:
+    """Return the exclusion that applies before gene mapping, if any."""
     if _truthy(row.get("is_complex")):
-        return None, "composite_target"
+        return "composite_target"
     if _truthy(row.get("multi_symbol_common_name")):
-        return None, "multi_symbol_common_name"
+        return "multi_symbol_common_name"
+    return ""
+
+
+def classify_target(
+    row: dict[str, Any], mapper: GeneMapper
+) -> tuple[MapResult | None, str]:
+    """Return the gene mapping of a prediction row and why it did or did not become an edge.
+
+    The reason is ``composite_target``, ``multi_symbol_common_name``,
+    ``unmapped_or_conflicting_gene`` or ``selected``. The candidate-pair nomination
+    (``rnp.pairs``) classifies the same rows with this function, so it cannot drift from the
+    intersection.
+    """
+    reason = target_exclusion_reason(row)
+    if reason:
+        return None, reason
     mapped = mapper.map(row.get("common_name", ""), row.get("uniprot_id", ""))
     if not mapped.gene_symbol or mapped.mapping_conflict:
         return mapped, "unmapped_or_conflicting_gene"
@@ -231,7 +248,7 @@ def run_intersect(
                 details=["targets.tsv and compounds_registered.tsv disagree"],
             )
         group = clean_text(row["group"]) or clean_text(registered.get("group")) or "all"
-        mapped, reason = _classify(row, mapper)
+        mapped, reason = classify_target(row, mapper)
         if reason != "selected":
             exclusions[reason] = exclusions.get(reason, 0) + 1
             exclusion_rows.append(

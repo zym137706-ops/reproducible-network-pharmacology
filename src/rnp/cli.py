@@ -26,6 +26,10 @@ from .analysis.enrich import run_enrich
 from .analysis.ingest import run_ingest
 from .analysis.intersect import run_intersect
 from .analysis.network import run_network
+from .analysis.pair_review import run_review
+from .analysis.pairs import run_nomination
+from .analysis.receptor_review import run_receptor_review
+from .analysis.receptors import run_check as run_receptor_check
 from .analysis.report import run_report
 from .analysis.selection import run_selection
 from .config import RunConfig, load_config, validate_document
@@ -156,6 +160,56 @@ def cmd_intersect(args: argparse.Namespace) -> int:
     )
     _emit(summary)
     return 0
+
+
+def cmd_pairs_nominate(args: argparse.Namespace) -> int:
+    directory = Path(args.intersect).resolve()
+    out = Path(args.out).resolve() if args.out else directory.parent / "pairs"
+    summary = run_nomination(
+        load_config(args.config), directory, out, allow_partial=args.allow_partial
+    )
+    _emit(summary)
+    return 0 if summary["stage_status"] == "complete" else 3
+
+
+def cmd_pairs_review(args: argparse.Namespace) -> int:
+    directory = Path(args.pairs).resolve()
+    out = Path(args.out).resolve() if args.out else directory.parent / "pairs_review"
+    summary = run_review(
+        load_config(args.config), directory, Path(args.decisions).resolve(), out,
+        allow_partial=args.allow_partial,
+    )
+    _emit(summary)
+    return 0 if summary["stage_status"] == "complete" else 3
+
+
+def cmd_receptors_check(args: argparse.Namespace) -> int:
+    review = Path(args.review).resolve()
+    out = Path(args.out).resolve() if args.out else review.parent / "receptors"
+    summary = run_receptor_check(
+        load_config(args.config),
+        review,
+        Path(args.requests).resolve(),
+        Path(args.acquisition).resolve(),
+        out,
+        allow_partial=args.allow_partial,
+    )
+    _emit(summary)
+    return 0 if summary["stage_status"] == "complete" else 3
+
+
+def cmd_receptors_review(args: argparse.Namespace) -> int:
+    root = Path(args.receptors).resolve()
+    out = Path(args.out).resolve() if args.out else root.parent / "receptors_review"
+    summary = run_receptor_review(
+        load_config(args.config),
+        root,
+        Path(args.decisions).resolve(),
+        out,
+        allow_partial=args.allow_partial,
+    )
+    _emit(summary)
+    return 0 if summary["stage_status"] == "complete" else 3
 
 
 def cmd_network(args: argparse.Namespace) -> int:
@@ -485,6 +539,41 @@ def build_parser() -> argparse.ArgumentParser:
     )
     intersect.add_argument("--force", action="store_true", help="replace an existing output dir")
 
+    pairs = sub.add_parser("pairs", help="trace candidate compound–protein pairs")
+    pair_commands = pairs.add_subparsers(dest="pairs_command", required=True)
+    nominate = pair_commands.add_parser(
+        "nominate", help="nominate pairs for review from verified upstream records"
+    )
+    nominate.add_argument("--config", required=True, help="path to run.yaml")
+    nominate.add_argument("--intersect", required=True, help="output directory of 'rnp intersect'")
+    nominate.add_argument("--out", help="new output directory (default: sibling pairs/)")
+    nominate.add_argument(
+        "--allow-partial", action="store_true", help="record a partial upstream override"
+    )
+    review = pair_commands.add_parser("review", help="record decisions on a verified nomination")
+    review.add_argument("--config", required=True, help="path to run.yaml")
+    review.add_argument("--pairs", required=True, help="directory from 'rnp pairs nominate'")
+    review.add_argument("--decisions", required=True, help="researcher decisions (TSV/CSV)")
+    review.add_argument("--out", help="new output directory (default: sibling pairs_review/)")
+    review.add_argument("--allow-partial", action="store_true", help="record upstream override")
+
+    receptors = sub.add_parser("receptors", help="check receptors for reviewed pairs offline")
+    receptor_commands = receptors.add_subparsers(dest="receptors_command", required=True)
+    check = receptor_commands.add_parser("check", help="check frozen chains without G10 admission")
+    check.add_argument("--config", required=True, help="path to run.yaml")
+    check.add_argument("--review", required=True, help="directory from 'rnp pairs review'")
+    check.add_argument("--requests", required=True, help="receptor requests (TSV/CSV)")
+    check.add_argument("--acquisition", required=True, help="complete directory from 'rnp acquire'")
+    check.add_argument("--out", help="new output directory (default: sibling receptors/)")
+    check.add_argument("--allow-partial", action="store_true", help="audit partial override")
+
+    g10 = receptor_commands.add_parser("review", help="verify and record G10 receptor decisions")
+    g10.add_argument("--config", required=True, help="path to run.yaml")
+    g10.add_argument("--receptors", required=True, help="directory from 'rnp receptors check'")
+    g10.add_argument("--decisions", required=True, help="G10 receptor decisions (TSV/CSV)")
+    g10.add_argument("--out", help="new directory (default: sibling receptors_review/)")
+    g10.add_argument("--allow-partial", action="store_true", help="audit partial override")
+
     network = sub.add_parser(
         "network", help="write Cytoscape node/edge tables from an intersection run"
     )
@@ -644,6 +733,10 @@ _DISPATCH = {
     ("metabolites", "import"): cmd_metabolites_import,
     ("structures", "resolve"): cmd_structures_resolve,
     ("intersect", None): cmd_intersect,
+    ("pairs", "nominate"): cmd_pairs_nominate,
+    ("pairs", "review"): cmd_pairs_review,
+    ("receptors", "check"): cmd_receptors_check,
+    ("receptors", "review"): cmd_receptors_review,
     ("network", None): cmd_network,
     ("enrich", None): cmd_enrich,
     ("report", None): cmd_report,
@@ -658,6 +751,8 @@ def main(argv: list[str] | None = None) -> int:
     key = (
         args.command,
         getattr(args, "ingest_command", None)
+        or getattr(args, "pairs_command", None)
+        or getattr(args, "receptors_command", None)
         or getattr(args, "compounds_command", None)
         or getattr(args, "metabolites_command", None)
         or getattr(args, "structures_command", None),

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/pair_review_input_row.schema.json",
+  "title": "Researcher decision on a nominated pair",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pair_id",
+    "candidate_pairs_sha256",
+    "decision",
+    "reason_codes",
+    "rules_version",
+    "reviewer",
+    "disease_evidence_refs"
+  ],
+  "properties": {
+    "pair_id": {
+      "type": "string",
+      "pattern": "^PAIR-[0-9a-f]{12}$"
+    },
+    "candidate_pairs_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "decision": {
+      "enum": [
+        "include",
+        "exclude",
+        "needs_review"
+      ]
+    },
+    "reason_codes": {
+      "type": "string",
+      "pattern": "^(?:[a-z][a-z0-9_]*(?:;[a-z][a-z0-9_]*)*)?$"
+    },
+    "rules_version": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "reviewer": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "disease_evidence_refs": {
+      "type": "string",
+      "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$"
+    }
+  },
+  "if": {
+    "properties": {
+      "decision": {
+        "enum": [
+          "exclude",
+          "needs_review"
+        ]
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "reason_codes": {
+        "minLength": 1
+      }
+    }
+  }
+}

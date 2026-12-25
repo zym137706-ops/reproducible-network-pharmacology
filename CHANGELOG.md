@@ -5,6 +5,166 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### v0.4.0-alpha.1 candidate (unreleased)
+
+- Prepare the local candidate branch `candidate/v0.4.0-alpha.1` and unify the
+  package version metadata to `0.4.0-alpha.1`. This entry records the candidate
+  branch and candidate commit preparation. No tag or GitHub Release has been
+  created, and this entry does not announce a published release.
+- Record the local Linux/WSL verification completed with R 4.5.2. The target
+  library started with zero packages, the restore chain placed all 124 locked R
+  packages in the target main library, and the audit-hardened current full
+  regression recorded 4,850 tests, 4,845 passed, 5 skipped and 0 failed. The
+  earlier pre-version-unification snapshot of 4,803 tests and 4,798 passed is
+  retained as historical evidence. The four version consistency tests, four
+  added pair-review Manifest drift cases and 39 schema metadata tests pass.
+  Remote CI for the candidate commit is pending. The alpha.1 release
+  remains blocked on that CI, release archive and wheel installation with
+  SHA-256 verification, and the separately tracked Windows native R
+  `0xC0000005` issue. Only M1-M2 are covered by this checkpoint; M3-M6 remain
+  unimplemented.
+
+- Split the Bash restore path into `scripts/restore_r.sh` and `scripts/restore_r.R`.
+  The shell entry point requires exactly R 4.5.2, bootstraps `renv` when needed,
+  resolves the target path, invokes `scripts/restore_r.R`, and validates the returned
+  absolute `R_LIBRARY`. The standalone R file avoids platform argv limits after a Linux
+  empty-library run exposed truncation of a long inline `Rscript -e` program.
+  `scripts/restore_r.R` first restores, repairs, and verifies the two `renv.build.lock`
+  pins (`BH` 1.87.0-1 and `cpp11` 0.5.5), then restores the unchanged 121-package
+  `renv.lock`. Finally it checks all 123 packages across both locks in the target main
+  library, repairs missing or mismatched packages with the exact locked version, and
+  re-verifies them. Verification requires exact `DESCRIPTION` names and versions and a
+  matching `find.package` path inside the target main library; same-name packages in
+  other `.libPaths()` entries cannot satisfy it. The build lock prevents `BiocParallel`
+  1.44.0 from compiling against incompatible newer `BH` headers. The first Linux
+  empty-library restore attempt also exposed a `stringi` build where ICU 79.1 headers
+  were found while runtime loaded ICU 78; source builds require matching ICU headers and
+  libraries.
+- Add a separate `renv.venn.lock` pinning only `VennDiagram` 1.8.2 while leaving the
+  121-package core `renv.lock` unchanged. `scripts/restore_venn.R` requires R 4.5.2,
+  checks the core logging dependencies, and installs and verifies `VennDiagram` in the
+  same target main library. Pin CI to R 4.5.2, verify the exact R version and restored
+  main library in direct and Python-launched R, and run the supplemental restore plus
+  the Venn rendering test.
+- Add staged G10 case forms, evidence drafts and offline CLI audit replay in
+  `scripts/g10_case.py`. Compare edge probabilities as exact decimals so equivalent
+  spellings such as 1 and 1.0 preserve the source record without rounding distinct values.
+
+### v0.4.0 M2.3.2 (in development) - 2026-12-25
+
+- Raise the receptor check rule version to `v0.4.0-receptor-check.3`. Add conservative
+  recovery for an anchored tail after one obvious long deletion. Recovery is considered only
+  when the baseline leaves at least 24 unpaired entity residues and a candidate begins after
+  at least 40 unpaired reference residues. The candidate needs at least 80% identity over
+  standard residues and an exact 8-residue anchor unique in both sequences. Only a unique
+  best anchored candidate fills previously unpaired suffix positions and records `recovered`.
+  Tied or unanchored candidates record `ambiguous` and keep the baseline. The baseline,
+  classified differences, `sequence_conflict` count, functional-site substitutions and
+  unresolved risks remain recorded in `construct_review`. Recovery is a heuristic, not proof,
+  and unresolved risks or functional-site substitutions block inclusion.
+- Require `rnp receptors review` to start from a current-rule check. Historical check audits
+  are rejected before replay and left unchanged. Re-run `rnp receptors check` into a new
+  `--out` directory before review. Bump the local verifier to `g10-local-3`. When
+  `construct_review.conflict_count > 0`, inclusion requires a non-placeholder
+  `sequence_conflict_assessment` in the bound evidence JSON, distinct from the site,
+  local-quality and control assessments. No new dependency.
+
+### v0.4.0 M2.3.1 (in development) — 2026-12-24
+
+- Harden G10 receptor review under verification version `g10-local-2` while keeping
+  `rnp.receptors.quality.verify_local`'s signature. Verification adds `geometry_status`
+  (`not_run`/`inspected`), nullable atom counts when geometry is not run, and sorted unique
+  integer `contact_seq_ids`/`omitted_seq_ids`. Same-chain contact checks cover all non-H atoms
+  with positive occupancy and every alternate conformer; common additives such as EDO, AKR,
+  B3P, GOL and SO4 are blocked as controls, and undeclared contacting residues block inclusion.
+- Extend the decision TSV with `control_role`, `evidence_file` relative to the decisions
+  directory and lowercase `evidence_sha256`. Inclusion requires a hash-verified local regular
+  UTF-8 JSON evidence document (`receptor_evidence` schema) whose binding fields match the
+  decision and which provides distinct non-placeholder site, local-quality and control
+  assessments. Path traversal, symbolic links, duplicate JSON keys, non-UTF-8 content,
+  hash mismatches and runtime drift are rejected explicitly. References, rationale and
+  assessments reject obvious placeholders without arbitrary length gates. The check establishes traceability only, not scientific truth.
+  Updated the synthetic positive fixture with meaningful explicitly fictional evidence.
+  No new dependency.
+
+### v0.4.0 M2.3 (in development) — 2026-12-24
+
+- Added offline `rnp receptors review`, a G10 decision template and decision and audit schemas.
+  Replays the receptor records and residue map, verifies local site atoms and a declared native
+  control, and records decisions and provenance in a new directory. No new dependency.
+
+### v0.4.0 M2.2 (in development) — 2026-12-24
+
+- Added offline `rnp receptors check`, a request template and schemas for requests and stage audits.
+  Replays pair review, checks frozen inputs, writes receptor records and residue maps to a fresh
+  directory and tracks their provenance. G10 receptor decisions remain pending. No new dependency.
+
+### v0.4.0 M2.1.1 (in development) — 2026-12-24
+
+- Require positive finite occupancy and matching residue identities for coordinate evidence.
+  Reject missing author numbering instead of extrapolating from the preceding residue.
+- Check supplied UniProt taxonomy IDs, flag conflicting isoform declarations and require
+  unambiguous isoform edits with matching original residues. Added offline regression cases
+  for all six checks under rule version `v0.4.0-receptor-check.2`.
+
+### v0.4.0 M2 first slice (in development) — 2026-12-24
+
+- Added the receptor record and residue-map row schemas (`schemas/receptor_record.schema.json`,
+  `schemas/residue_map_row.schema.json`) with good/bad contract tests. A receptor is one PDB chain
+  assessed for one candidate pair; facts derived from the frozen sequences (`alignment`,
+  `observation`) are kept apart from what mmCIF and RCSB declare (`declarations`) and compared in
+  `checks`. Undecided records are `needs_review` or `not_applicable`; `included`/`excluded` need a
+  recorded G10 decision.
+- Added the `rnp.receptors` library (no command yet, nothing released, writes nothing). It reads
+  only a complete `rnp acquire` directory after re-verifying its record and frozen files, finds the
+  requested protein chain (refusing to substitute another), maps every entity residue to the target
+  UniProt sequence (author numbering, insertion codes, modified residues, observation, forward and
+  absent runs), and reports species, target or isoform, source organism, sequence, alignment,
+  mutation count, numbering, unobserved list and declared site residues. A site residue missing from
+  the chain is never added; declared facts that disagree with the sequences go to review.
+- No new dependency.
+
+### v0.4.0 M1.3 (in development) — 2026-12-24
+
+- Added offline `rnp pairs review`, a decision template, input and audit schemas, and a
+  separate review manifest. Review verifies the candidate hash and replays the nomination.
+  Each explicit decision is tied to its candidate snapshot. Missing decisions stay pending.
+  Receptor assessment and docking remain outside this command.
+
+### v0.4.0 M1.2 (in development) — 2026-12-24
+
+- Added offline `rnp pairs nominate`, its audit schema and input manifest. Verify upstream
+  hashes and stage links before proposing candidates. Partial overrides are explicit and
+  exit 3. Review and docking are still pending.
+- Entry B now records the filled draft and proposal inputs in the compounds manifest and
+  the map SHA-256 in the compounds audit. Older maps are checked by rebuilding the join.
+
+### v0.4.0 M1.1 (in development) — 2026-12-24
+
+- Reject duplicate prediction locations before classification and keep composite and
+  multi-symbol exclusions out of pair evidence, even when the accession is shared.
+- Recheck mapping fields and group-specific disease membership against upstream records.
+  Verify export and submission bindings, including the log and declared digest for checked
+  submissions. File-level verification remains planned for the CLI.
+
+### v0.4.0 M1 (in development): candidate compound–protein pairs — 2026-12-18
+
+- Added the `candidate_pairs.tsv` row schema (`schemas/candidate_pairs_row.schema.json`, 28
+  columns) with good/bad contract tests: one compound–protein pair per row, a content-derived
+  `pair_id`, the prediction rows it stands on, its gene mapping and network result, a closed
+  `issue_codes` vocabulary, and the review-decision columns (`included` and `excluded` only with a
+  recorded decision; no structure means `not_applicable`).
+- Added the nomination library `rnp.pairs` (no command yet, nothing released): `nominate` derives
+  the pairs from `targets.tsv`, `compounds_registered.tsv` and the intersection tables;
+  `trace_pair` resolves compound → structure → submission → prediction rows (and, for entry B,
+  metabolite → features) or names the broken link; `check_nomination` reports a table that
+  disagrees with those tables.
+- A gene carried by several protein records of one compound gives one pair per protein, each with
+  its own evidence and a `network_result` that says whether it is the record the intersection kept;
+  the intersection keeps its single highest-probability edge and its outputs are unchanged.
+- `rnp.analysis.intersect.classify_target` is the former private `_classify`, made public so the
+  nomination classifies prediction rows exactly as the intersection does.
+
 ## [0.3.0] - 2026-12-02
 
 The complete entry B slice (processed metabolomics import, audited PubChem structure resolution per

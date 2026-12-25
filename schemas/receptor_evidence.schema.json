@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/receptor_evidence.schema.json",
+  "title": "Local G10 receptor review evidence",
+  "description": "Researcher-authored traceability text bound to one G10 decision. Code verifies the file hash, duplicate-key-free UTF-8 JSON, exact decision binding, non-placeholder references and rationale, and three distinct non-placeholder assessment texts. These checks do not verify the scientific truth of the statements.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pair_id",
+    "receptor_id",
+    "receptor_records_sha256",
+    "residue_map_sha256",
+    "assembly_id",
+    "pocket_id",
+    "control_comp_id",
+    "control_label_asym_id",
+    "control_role",
+    "site_evidence_refs",
+    "local_quality_refs",
+    "control_rationale",
+    "site_assessment",
+    "local_quality_assessment",
+    "control_assessment"
+  ],
+  "properties": {
+    "sequence_conflict_assessment": {
+      "description": "Researcher assessment of the impact of all annotated sequence conflicts for an included construct.",
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$",
+      "not": {"$ref": "#/$defs/obvious_placeholder"}
+    },
+    "pair_id": {
+      "type": "string",
+      "pattern": "^PAIR-[0-9a-f]{12}$"
+    },
+    "receptor_id": {
+      "type": "string",
+      "pattern": "^REC-[0-9a-f]{12}$"
+    },
+    "receptor_records_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "residue_map_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "assembly_id": {
+      "type": "string",
+      "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$"
+    },
+    "pocket_id": {
+      "type": "string",
+      "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$"
+    },
+    "control_comp_id": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]*$"
+    },
+    "control_label_asym_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9]*$"
+    },
+    "control_role": {
+      "enum": [
+        "",
+        "native_reference",
+        "additive",
+        "other"
+      ]
+    },
+    "site_evidence_refs": {
+      "type": "string",
+      "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$",
+      "not": {
+        "$ref": "#/$defs/obvious_placeholder"
+      }
+    },
+    "local_quality_refs": {
+      "type": "string",
+      "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$",
+      "not": {
+        "$ref": "#/$defs/obvious_placeholder"
+      }
+    },
+    "control_rationale": {
+      "type": "string",
+      "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$",
+      "not": {
+        "$ref": "#/$defs/obvious_placeholder"
+      }
+    },
+    "site_assessment": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$",
+      "not": {
+        "$ref": "#/$defs/obvious_placeholder"
+      }
+    },
+    "local_quality_assessment": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$",
+      "not": {
+        "$ref": "#/$defs/obvious_placeholder"
+      }
+    },
+    "control_assessment": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$",
+      "not": {
+        "$ref": "#/$defs/obvious_placeholder"
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "control_role": {
+        "const": "native_reference"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "assembly_id": {
+        "minLength": 1
+      },
+      "pocket_id": {
+        "minLength": 1
+      },
+      "control_comp_id": {
+        "minLength": 1
+      },
+      "control_label_asym_id": {
+        "minLength": 1
+      },
+      "site_evidence_refs": {
+        "minLength": 1
+      },
+      "local_quality_refs": {
+        "minLength": 1
+      },
+      "control_rationale": {
+        "minLength": 1
+      }
+    }
+  },
+  "$defs": {
+    "obvious_placeholder": {
+      "enum": [
+        ".",
+        "?",
+        "-",
+        "_",
+        "NA",
+        "N/A",
+        "na",
+        "n/a",
+        "none",
+        "None",
+        "NONE",
+        "null",
+        "NULL",
+        "test",
+        "Test",
+        "TEST",
+        "test only",
+        "Test only",
+        "diagnostic only",
+        "Diagnostic only",
+        "DIAGNOSTIC ONLY",
+        "synthetic",
+        "Synthetic",
+        "SYNTHETIC",
+        "placeholder",
+        "Placeholder",
+        "dummy",
+        "Dummy",
+        "todo",
+        "TODO",
+        "tbd",
+        "TBD",
+        "unknown",
+        "Unknown",
+        "x",
+        "xx",
+        "xxx",
+        "XX",
+        "foo",
+        "bar",
+        "baz",
+        "待补",
+        "测试",
+        "无",
+        "占位",
+        "暂无"
+      ]
+    }
+  }
+}

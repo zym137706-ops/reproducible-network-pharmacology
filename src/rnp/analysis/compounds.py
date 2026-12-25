@@ -271,7 +271,7 @@ def _bridge_metabolites(
         target,
         lambda temporary: write_table(temporary, rows, list(MAP_COLUMNS)),
     )
-    return {"directory": str(directory), "rows": len(rows)}
+    return {"directory": str(directory), "rows": len(rows), "sha256": sha256_file(target)}
 
 
 def bridge_parents(directory: Path | None) -> list[dict[str, Any]]:
@@ -462,6 +462,10 @@ def run_compounds(
                 compounds_path,
                 *([submission_log] if submission_log is not None else []),
                 *hashed,
+                *(
+                    [metabolites_dir / COMPOUNDS_DRAFT_NAME, metabolites_dir / STP_INPUT_NAME]
+                    if metabolites_dir is not None else []
+                ),
             ],
             parents=bridge_parents(metabolites_dir),
             started_at=started_at,

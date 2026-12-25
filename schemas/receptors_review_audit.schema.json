@@ -1,0 +1,776 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/receptors_review_audit.schema.json",
+  "title": "G10 receptor decision audit",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_by",
+    "stage_status",
+    "config",
+    "species",
+    "parents",
+    "inputs",
+    "decisions_sha256",
+    "receptor_records_sha256",
+    "residue_map_sha256",
+    "reviewed_receptors_sha256",
+    "verification_version",
+    "summary",
+    "decisions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "generated_by": {
+      "const": "rnp receptors review"
+    },
+    "stage_status": {
+      "enum": [
+        "complete",
+        "partial",
+        "partial_override"
+      ]
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "species": {
+      "enum": [
+        "Homo_sapiens",
+        "Mus_musculus"
+      ]
+    },
+    "parents": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage",
+          "dir",
+          "audit",
+          "audit_sha256",
+          "stage_status",
+          "status_override"
+        ],
+        "properties": {
+          "stage": {
+            "const": "receptors check"
+          },
+          "dir": {
+            "type": "string",
+            "minLength": 1
+          },
+          "audit": {
+            "const": "receptors_audit.json"
+          },
+          "audit_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "stage_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status_override": {
+            "type": "boolean"
+          }
+        }
+      },
+      "maxItems": 1
+    },
+    "inputs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256",
+          "bytes"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "decisions_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "receptor_records_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "residue_map_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "reviewed_receptors_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "verification_version": {
+      "const": "g10-local-3"
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "receptors",
+        "recorded",
+        "unrecorded",
+        "statuses"
+      ],
+      "properties": {
+        "recorded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unrecorded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "statuses": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "included",
+            "excluded",
+            "needs_review",
+            "not_applicable"
+          ],
+          "properties": {
+            "included": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "excluded": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "needs_review": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "not_applicable": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "receptors": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "decision_ref",
+          "input",
+          "verification"
+        ],
+        "properties": {
+          "decision_ref": {
+            "type": "string",
+            "pattern": "^RDEC-[0-9a-f]{12}$"
+          },
+          "input": {
+            "$ref": "#/$defs/decision"
+          },
+          "verification": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "geometry_status",
+              "findings",
+              "site_heavy_atoms",
+              "control_heavy_atoms",
+              "contact_seq_ids",
+              "omitted_seq_ids",
+              "closest_contact_angstrom",
+              "closest_environment_angstrom"
+            ],
+            "properties": {
+              "status": {
+                "enum": [
+                  "passed",
+                  "blocked",
+                  "not_assessed"
+                ]
+              },
+              "geometry_status": {
+                "enum": [
+                  "not_run",
+                  "inspected"
+                ]
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "site_heavy_atoms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "control_heavy_atoms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "contact_seq_ids": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "uniqueItems": true
+              },
+              "omitted_seq_ids": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "uniqueItems": true
+              },
+              "closest_contact_angstrom": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "closest_environment_angstrom": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "geometry_status": {
+                      "const": "not_run"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "site_heavy_atoms": {
+                      "type": "null"
+                    },
+                    "control_heavy_atoms": {
+                      "type": "null"
+                    },
+                    "contact_seq_ids": {
+                      "maxItems": 0
+                    },
+                    "omitted_seq_ids": {
+                      "maxItems": 0
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "geometry_status": {
+                      "const": "inspected"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "site_heavy_atoms": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "control_heavy_atoms": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "status": {
+                      "const": "not_assessed"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "geometry_status": {
+                      "const": "not_run"
+                    },
+                    "findings": {
+                      "maxItems": 0
+                    },
+                    "site_heavy_atoms": {
+                      "type": "null"
+                    },
+                    "control_heavy_atoms": {
+                      "type": "null"
+                    },
+                    "contact_seq_ids": {
+                      "maxItems": 0
+                    },
+                    "omitted_seq_ids": {
+                      "maxItems": 0
+                    },
+                    "closest_contact_angstrom": {
+                      "type": "null"
+                    },
+                    "closest_environment_angstrom": {
+                      "type": "null"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "status": {
+                      "const": "passed"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "geometry_status": {
+                      "const": "inspected"
+                    },
+                    "site_heavy_atoms": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "control_heavy_atoms": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "findings": {
+                      "maxItems": 0
+                    },
+                    "closest_contact_angstrom": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "if": {
+          "properties": {
+            "input": {
+              "properties": {
+                "decision": {
+                  "const": "include"
+                }
+              }
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "verification": {
+              "properties": {
+                "status": {
+                  "const": "passed"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "decision": {
+      "title": "G10 receptor review on two verified check outputs",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pair_id",
+        "receptor_id",
+        "receptor_records_sha256",
+        "residue_map_sha256",
+        "decision",
+        "reason_codes",
+        "rules_version",
+        "reviewer",
+        "assembly_id",
+        "pocket_id",
+        "site_evidence_type",
+        "site_evidence_refs",
+        "local_quality_refs",
+        "evidence_file",
+        "evidence_sha256",
+        "control_comp_id",
+        "control_label_asym_id",
+        "control_role",
+        "control_kind",
+        "control_rationale",
+        "clash_min_angstrom",
+        "contact_max_angstrom"
+      ],
+      "properties": {
+        "pair_id": {
+          "type": "string",
+          "pattern": "^PAIR-[0-9a-f]{12}$"
+        },
+        "receptor_id": {
+          "type": "string",
+          "pattern": "^REC-[0-9a-f]{12}$"
+        },
+        "receptor_records_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "residue_map_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "decision": {
+          "enum": [
+            "include",
+            "exclude",
+            "needs_review"
+          ]
+        },
+        "reason_codes": {
+          "type": "string",
+          "pattern": "^(?:[a-z][a-z0-9_]*(?:;[a-z][a-z0-9_]*)*)?$"
+        },
+        "rules_version": {
+          "type": "string",
+          "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+        },
+        "reviewer": {
+          "type": "string",
+          "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+        },
+        "assembly_id": {
+          "type": "string",
+          "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$"
+        },
+        "pocket_id": {
+          "type": "string",
+          "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$"
+        },
+        "site_evidence_type": {
+          "enum": [
+            "",
+            "native_ligand",
+            "literature",
+            "pocket_detection"
+          ]
+        },
+        "site_evidence_refs": {
+          "type": "string",
+          "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$",
+          "not": {
+            "$ref": "#/$defs/obvious_placeholder"
+          }
+        },
+        "local_quality_refs": {
+          "type": "string",
+          "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$",
+          "not": {
+            "$ref": "#/$defs/obvious_placeholder"
+          }
+        },
+        "evidence_file": {
+          "type": "string",
+          "pattern": "^(?:[^\\\\/:\\x00-\\x1f]+(?:/[^\\\\/:\\x00-\\x1f]+)*)?$",
+          "not": {
+            "pattern": "(?:^|/)\\.\\.?(?:/|$)"
+          }
+        },
+        "evidence_sha256": {
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{64})?$"
+        },
+        "control_comp_id": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]*$"
+        },
+        "control_label_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]*$"
+        },
+        "control_role": {
+          "enum": [
+            "",
+            "native_reference",
+            "additive",
+            "other"
+          ]
+        },
+        "control_kind": {
+          "enum": [
+            "",
+            "noncovalent_small_molecule",
+            "other"
+          ]
+        },
+        "control_rationale": {
+          "type": "string",
+          "pattern": "^(?:[^\\s](?:[^\\t\\r\\n]*[^\\s])?)?$",
+          "not": {
+            "$ref": "#/$defs/obvious_placeholder"
+          }
+        },
+        "clash_min_angstrom": {
+          "type": "string",
+          "pattern": "^(?:[0-9]{1,5}(?:\\.[0-9]{1,6})?)?$"
+        },
+        "contact_max_angstrom": {
+          "type": "string",
+          "pattern": "^(?:[0-9]{1,5}(?:\\.[0-9]{1,6})?)?$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "evidence_file": {
+                "const": ""
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "evidence_sha256": {
+                "const": ""
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "evidence_sha256": {
+                "const": ""
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "evidence_file": {
+                "const": ""
+              }
+            }
+          }
+        }
+      ],
+      "if": {
+        "properties": {
+          "decision": {
+            "const": "include"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "assembly_id": {
+            "minLength": 1,
+            "not": {
+              "enum": [
+                ".",
+                "?",
+                "NA",
+                "N/A"
+              ]
+            }
+          },
+          "pocket_id": {
+            "minLength": 1,
+            "not": {
+              "enum": [
+                ".",
+                "?",
+                "NA",
+                "N/A"
+              ]
+            }
+          },
+          "site_evidence_type": {
+            "minLength": 1
+          },
+          "site_evidence_refs": {
+            "minLength": 1,
+            "not": {
+              "enum": [
+                ".",
+                "?",
+                "NA",
+                "N/A"
+              ]
+            }
+          },
+          "local_quality_refs": {
+            "minLength": 1,
+            "not": {
+              "enum": [
+                ".",
+                "?",
+                "NA",
+                "N/A"
+              ]
+            }
+          },
+          "evidence_file": {
+            "minLength": 1
+          },
+          "evidence_sha256": {
+            "minLength": 64
+          },
+          "control_comp_id": {
+            "minLength": 1
+          },
+          "control_label_asym_id": {
+            "minLength": 1
+          },
+          "control_role": {
+            "const": "native_reference"
+          },
+          "control_kind": {
+            "const": "noncovalent_small_molecule"
+          },
+          "control_rationale": {
+            "minLength": 1,
+            "not": {
+              "enum": [
+                ".",
+                "?",
+                "NA",
+                "N/A"
+              ]
+            }
+          },
+          "clash_min_angstrom": {
+            "minLength": 1
+          },
+          "contact_max_angstrom": {
+            "minLength": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "minLength": 1
+          },
+          "control_role": {
+            "not": {
+              "const": "native_reference"
+            }
+          }
+        }
+      }
+    },
+    "obvious_placeholder": {
+      "enum": [
+        ".",
+        "?",
+        "-",
+        "_",
+        "NA",
+        "N/A",
+        "na",
+        "n/a",
+        "none",
+        "None",
+        "NONE",
+        "null",
+        "NULL",
+        "test",
+        "Test",
+        "TEST",
+        "test only",
+        "Test only",
+        "diagnostic only",
+        "Diagnostic only",
+        "DIAGNOSTIC ONLY",
+        "synthetic",
+        "Synthetic",
+        "SYNTHETIC",
+        "placeholder",
+        "Placeholder",
+        "dummy",
+        "Dummy",
+        "todo",
+        "TODO",
+        "tbd",
+        "TBD",
+        "unknown",
+        "Unknown",
+        "x",
+        "xx",
+        "xxx",
+        "XX",
+        "foo",
+        "bar",
+        "baz",
+        "待补",
+        "测试",
+        "无",
+        "占位",
+        "暂无"
+      ]
+    }
+  }
+}

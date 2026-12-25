@@ -302,7 +302,8 @@
           "type": "integer",
           "minimum": 0,
           "description": "Number of joined metabolite to compound rows."
-        }
+        },
+        "sha256": { "$ref": "#/$defs/sha256" }
       }
     }
   },

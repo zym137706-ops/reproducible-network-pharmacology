@@ -1,6 +1,6 @@
 # ADR 0005 — Structure acquisition boundary
 
-- Status: accepted; the acquire library and the `rnp acquire` command are implemented (v0.2.0); the construct check and the candidate-pair tables are pending (see Amendments)
+- Status: accepted; the acquire library and the `rnp acquire` command are implemented (v0.2.0); the candidate-pair tables (M1, unreleased) and the offline receptor check and review (M2.2–M2.3, unreleased) are implemented without a dock command (see Amendments)
 - Date: 2026-11-07
 - Relates to: [ADR-0004](0004-staged-upstream-and-docking.md) (items 4, 5 and 7), [docking design](../docking.md) §3, [upstream design](../upstream.md) §3
 
@@ -93,6 +93,27 @@ scoring.
 - A discovery tool can be replaced or removed without touching any result.
 
 ## Amendments
+
+### 2026-12-24 — construct check (M2 first slice, unreleased)
+
+Decision 8 is implemented as a library slice without a command: `rnp.receptors` reads only a complete
+`rnp acquire` directory after re-verifying its record and frozen files, derives one chain's residues,
+alignment and observation from the frozen records, compares them with what mmCIF and RCSB declare, and
+builds `receptor_record` and `residue_map_row` documents ([docking.md](../docking.md) §3.1). It reports
+and never admits: without a recorded G10 decision the record is `needs_review` or `not_applicable`, no
+residue is added and no chain is substituted. No new dependency was added; the library writes nothing.
+### 2026-12-24 — offline receptor command (M2.2, unreleased)
+
+`rnp receptors check` now links verified `reviewed_pairs.tsv` to that library and records the
+acquisition record and every frozen file in its manifest. No endpoint or network permission was
+added.
+
+### 2026-12-24 — G10 receptor decisions (M2.3, unreleased)
+
+`rnp receptors review` replays the checked outputs, binds decisions to both hashes and reads the
+same frozen coordinate and nonpolymer records to verify the declared site and native control.
+No online lookup or new host is involved. Evidence references and distance criteria are supplied
+by the researcher. Limits of the local checks are documented in [docking.md](../docking.md) §3.3.
 
 ### 2026-11-20 — fourth host (via [ADR-0006](0006-pubchem-resolution-boundary.md))
 

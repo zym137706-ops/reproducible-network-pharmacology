@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/residue_map_row.schema.json",
+  "title": "rnp residue map row",
+  "description": "One row of residue_map.tsv: one residue of the entity sequence of one assessed receptor chain, with its author numbering and insertion code, whether it has coordinates in the frozen mmCIF, and the UniProt position it was aligned to. Reference positions the construct does not contain have no row; they are the 'uniprot_absent' runs of the receptor record. TSV conventions: cells are stripped of surrounding whitespace, '' is the empty cell and the order of 'properties' is the column order. A residue is never added: a row exists exactly for each residue of the entity sequence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "receptor_id",
+    "pair_id",
+    "pdb_id",
+    "entity_id",
+    "label_asym_id",
+    "auth_asym_id",
+    "seq_id",
+    "residue",
+    "auth_seq_num",
+    "ins_code",
+    "observed",
+    "uniprot_position",
+    "uniprot_residue",
+    "relation"
+  ],
+  "properties": {
+    "receptor_id": { "type": "string", "pattern": "^REC-[0-9a-f]{12}$" },
+    "pair_id": { "type": "string", "pattern": "^PAIR-[0-9a-f]{12}$" },
+    "pdb_id": { "type": "string", "pattern": "^[0-9][A-Z0-9]{3}$" },
+    "entity_id": { "type": "string", "pattern": "^[0-9]+$" },
+    "label_asym_id": { "type": "string", "pattern": "^[A-Za-z0-9]+$" },
+    "auth_asym_id": { "type": "string", "pattern": "^[A-Za-z0-9]+$" },
+    "seq_id": {
+      "description": "Position in the entity sequence (_entity_poly_seq.num), 1-based.",
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "residue": { "type": "string", "pattern": "^[A-Z0-9]{2,8}$" },
+    "auth_seq_num": {
+      "description": "Author residue number as written in the entry; use it together with ins_code.",
+      "type": "string",
+      "pattern": "^(?:0|-?[1-9][0-9]*)$"
+    },
+    "ins_code": { "type": "string", "pattern": "^[A-Za-z]?$" },
+    "observed": {
+      "description": "true when the residue has at least one atom with a positive occupancy in the frozen coordinates.",
+      "enum": ["true", "false"]
+    },
+    "uniprot_position": {
+      "description": "Position in the reference sequence named by reference.sequence_id of the receptor record.",
+      "type": "string",
+      "pattern": "^(?:[1-9][0-9]*)?$"
+    },
+    "uniprot_residue": { "type": "string", "pattern": "^[A-Z]?$" },
+    "relation": {
+      "description": "match: same residue in both; substitution: paired position with a different residue; entity_only: no reference position (tag, linker).",
+      "enum": ["match", "substitution", "entity_only"]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "relation": { "enum": ["match", "substitution"] } },
+        "required": ["relation"]
+      },
+      "then": {
+        "properties": {
+          "uniprot_position": { "pattern": "^[1-9][0-9]*$" },
+          "uniprot_residue": { "pattern": "^[A-Z]$" }
+        }
+      },
+      "else": {
+        "properties": {
+          "uniprot_position": { "const": "" },
+          "uniprot_residue": { "const": "" }
+        }
+      }
+    }
+  ]
+}
