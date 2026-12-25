@@ -1,6 +1,6 @@
 # reproducible-network-pharmacology · 发布后规划 v5
 
-> 更新于 2026-12-25。最新发布版 v0.3.0。M1–M2 达到 alpha.1 内部检查点。固定构建与绘图附加依赖后，Linux 锁定 R 空库恢复与审计加固后的当前全量回归门禁通过（共 4,850 项，4,845 通过、5 跳过、0 失败；版本统一前历史快照为 4,803 项、4,798 通过、5 跳过、0 失败）。RA/G10 公开案例沿用上一轮复核，本轮未重跑。候选分支 `candidate/v0.4.0-alpha.1` 已建立，本候选提交统一版本为 `0.4.0-alpha.1`，远端 CI 待运行。alpha.1 仍暂缓对外发布，当前不创建 tag 或 Release，尚缺候选提交远端 CI、alpha.1 wheel 与校验值，Windows 原生 R `0xC0000005` 仍独立阻塞，详见 §7.2。
+> 更新于 2026-12-25。最新发布版 v0.3.0。M1–M2 达到 alpha.1 内部检查点，并已合并到 `main` 提交 `e173428`。固定构建与绘图附加依赖后，Linux 锁定 R 空库恢复与审计加固后的全量回归门禁通过（共 4,850 项，4,845 通过、5 跳过、0 失败；版本统一前历史快照为 4,803 项、4,798 通过、5 跳过、0 失败）。[main CI 51760765424](https://github.com/zym137706-ops/reproducible-network-pharmacology/actions/runs/51760765424) 的 Python 3.10、3.11、3.12 与 R 4.5.2 四个任务全部成功；同一提交的 RA 双阈值复核与 G10 完整 M1→M2 重放均通过；alpha.1 wheel 与 sdist 已构建、隔离安装并生成 SHA-256，证据绑定 `e173428`。正式决定：v0.4.0-alpha.1 仅支持 Linux/WSL R 4.5.2；Windows 原生 R 不支持，`0xC0000005` 作为已知限制保留，不再阻塞 Linux/WSL alpha.1。当前暂不发布，未创建 tag 或 Release；本规划修订属于 `e173428` 之后的文档提交，发行前必须从最终提交重建发行物并更新 SHA-256，详见 §7.2。
 > [版本路线图](#2-发布顺序与验收) · [六个开发里程碑](#7-v040-可复现分子对接) · [发布检查清单](#78-正式发布检查清单) · [近期优先级](#10-优先级与下一版本选择)
 > 本文件维护当前状态、后续范围和验收条件；新增设计不代表已经实现。
 > 配套设计：[上游与结构契约](upstream.md)、[候选对与对接设计](docking.md)、[可选网络图表达层](network-figures.md)、[ADR-0004](adr/0004-staged-upstream-and-docking.md)、[ADR-0005](adr/0005-structure-acquisition-boundary.md)、[ADR-0006](adr/0006-pubchem-resolution-boundary.md)。
@@ -18,14 +18,14 @@
 | 来源与许可 | STP、CTD 使用范围及 HGNC、PubChem 来源说明已记录；混合数据包不统一标 MIT | [数据许可](data-licenses.md)、[引用](citations.md) |
 | Agent Skill | 已有指定模型/运行环境的真实会话验收，不等同所有 Agent 的通用验证 | [验收范围](skill-acceptance.md) |
 | Linux 环境 | 锁定环境与正式案例入口已有验证，当前支持基线 | [环境记录](environment.md)、[最终案例复现](public-candidate-reproduction-2026-10-28.md)、[main CI](https://github.com/zym137706-ops/reproducible-network-pharmacology/actions/workflows/ci.yml) |
-| Windows 原生 R | 尚未作为稳定支持平台；历史 0xC0000005 问题单独追踪 | [环境记录](environment.md)；不以历史失败数量代表当前重新实测结果 |
+| Windows 原生 R | v0.4.0-alpha.1 不支持；历史 `0xC0000005` 退出异常作为已知限制保留，不阻塞 Linux/WSL R 4.5.2 支持范围 | [环境记录](environment.md)；保留非零退出检查，不以历史失败数量代表当前重新实测结果 |
 | CTD 发布通知 | 已于 2026-11-02 发送，尚未收到回复 | [通知记录](ctd-permission-2026-10-26.md#post-publication-notification) |
 | 非开发者试用 | 问卷与口语版指南已起草并发放到组内群；**据作者说明，截至 2026-11-11 试用收尾：5 人按 Windows 指南完成了教学假数据流程（不等于完整科研复现，不是计划中的任务测试），问卷只收到 1 份（单例定性反馈）**（试用记录和问卷汇总是组内材料，不随仓库发布），不再等待更多问卷；2026-11-18 的发布前复查无变化，作者决定反馈收尾（第 9.5 节） | [组内快速上手指南](group-quickstart-zh.md)、第 9 节；不得把工程测试当成真实用户试用 |
 | 上游（入口 A） | v0.2.0 已发布（2026-11-18），并用真实 RDKit 和 R 在公开 RA 案例上端到端跑通；性质标注不在 v0.2.0/v0.3.0 | [upstream.md](upstream.md) 第 8 节、[运行记录](case-entry-selection-run-2026-11-17.md)、[v0.2.0 Release](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0) |
 | 受体获取 | `rnp acquire` 已发布（v0.2.0，2026-11-18）；只接受 4 位 PDB 编号 | [ADR-0005](adr/0005-structure-acquisition-boundary.md)、[限制](limitations.md) |
 | 上游（入口 B） | v0.3.0 已发布（2026-12-02）：`rnp metabolites import`、`rnp structures resolve`（ADR-0006）与 `rnp ingest compounds --metabolites` 桥接，离线契约与公开标识 fixture 测试已通过 CI | [upstream.md](upstream.md) 第 9 节、[ADR-0006](adr/0006-pubchem-resolution-boundary.md)、[fixture 溯源](metabolite-fixture-provenance.md)、[v0.3.0 Release](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.3.0) |
 | 网络图表达层（RCy3 可选） | v0.3.0 已发布（2026-12-02）：独立可选表达层（manifest 适配器、renderer、后检与独立 `renv.rcy3.lock`），不进默认链与 CI，不重写拓扑/hub/MCODE；渲染图不可字节复现 | [network-figures.md](network-figures.md)、[network-figures-acceptance.md](network-figures-acceptance.md) |
-| 对接 | **v0.4.0 开发中，未发布**。M1–M2 已完成四个公开结构的合并检查与 G10 评审。M3–M6 待开发，尚无对接执行能力 | [M1 进度](#71-m1-候选对提名与评审)、[M2 进度](#72-m2-受体构建体与位点核验)、[对接契约](docking.md)、[ADR-0004](adr/0004-staged-upstream-and-docking.md) |
+| 对接 | **v0.4.0 开发中，未发布**。M1–M2 已完成四个公开结构的合并检查与 G10 评审，并合并到 `main` 提交 `e173428`。v0.4.0-alpha.1 仅支持 Linux/WSL R 4.5.2；M3–M6 待开发，尚无对接执行能力 | [M1 进度](#71-m1-候选对提名与评审)、[M2 进度](#72-m2-受体构建体与位点核验)、[对接契约](docking.md)、[ADR-0004](adr/0004-staged-upstream-and-docking.md) |
 
 发布后优先处理阻止运行或导致结果误读的问题。组内试用已于 2026-11-11 收尾，见第 9.5 节。后续开发不等待新问卷。
 不因发布完成而默认用户已能顺利安装，不因用户看懂报告而宣称其独立复算成功。
@@ -365,9 +365,18 @@ WSL 在临时工作树副本使用 `dev`、`chem` 和 `RNP_REQUIRE_CHEM=1`，从
 - 审计加固后的当前全量 pytest 回归共 4,850 项，4,845 通过、5 跳过、0 失败。版本统一前历史快照为 4,803 项、4,798 通过、5 跳过、0 失败；版本统一新增 4 项一致性测试，候选评审 Manifest 绑定加固新增 4 项反例，Schema 元数据契约新增 39 项测试，均全部通过。跳过项为 4 项 Windows 专用 PowerShell 恢复集成测试和 1 项 R 版本不匹配条件测试（该 Linux R 与要求一致，不匹配路径由独立辅助测试覆盖）。
 - 当前 M1–M2 专项 15 个测试文件共 1,052 项全部通过，无失败或跳过；上一轮 1,048 项作为历史快照保留。
 - 当前全量 JUnit 中，CI 的 R 测试清单对应 43 项，全部通过，包含 `test_venn_plot_when_r_available` 的真实 Venn 绘图测试。
-- 本轮未重跑 RA、G10 公开案例，也未触发远端 CI。相关公开案例结论沿用上一轮证据，不将本轮结果表述为对它们的重新验证。
+- **历史轮次边界（`e173428` 合并前）。** 上述空库恢复与本地全量回归轮次未重跑 RA、G10 公开案例，也未触发远端 CI，仅证明该轮本地恢复与回归；其后在 `main` 提交上完成的远端 CI、RA/G10 与发行物复核见下。
 
-**发布判断。** 本地空库恢复与当前全量回归门禁已通过，保留为本地验证证据；M1–M2 仍为 alpha.1 内部检查点，可继续 M3。候选分支 `candidate/v0.4.0-alpha.1` 已建立，本候选提交统一版本为 `0.4.0-alpha.1`，远端 CI 待运行。v0.4.0-alpha.1 仍暂缓对外发布，当前不创建 tag 或 Release，发布状态仍为未发布。三套锁固定、恢复脚本与 CI 接入已实现并在 Linux 空库环境验证；尚缺候选提交远端 CI、alpha.1 wheel 与发行校验值，且 Windows 原生 R 的 `0xC0000005` 退出异常仍独立阻塞。对外发布前须在候选提交上完成远端 CI、Linux R 集成复验、wheel 安装及 SHA-256 核验。§7.8 用于 v0.4.0 正式版。
+**main 合并后同提交复核（2026-12-25）。**
+
+- **合并与远端 CI。** `candidate/v0.4.0-alpha.1` 已快进合并并推送到 `main`，本地与 `origin/main` 均为 `e173428baf1b9c29618cb194bb40b019b18e660d`。[main CI 51760765424](https://github.com/zym137706-ops/reproducible-network-pharmacology/actions/runs/51760765424) 由 push 触发，Python 3.10、Python 3.11、Python 3.12 与 R 4.5.2 四个任务全部成功。R 任务实际执行空库恢复脚本、`VennDiagram 1.8.2` 同库恢复与加载核验、Python 启动的 R 首选库检查、真实 R 桥接与绘图测试及四种可移植案例入口。
+- **RA 公开案例。** 在 `e173428` 的干净源码快照上使用 Python 3.12.16 与锁定 R 4.5.2 重跑双阈值，两个阈值的目标、交集、有效背景、检验项、显著项及网络计数均与冻结期望和历史基准一致：0.10 为 239 个目标、15 个交集、234 个有效背景、704 个检验项、0 个显著项、23 个节点 / 67 条边；0.05 为 267 个目标、17 个交集、262 个有效背景、747 个检验项、2 个显著项、26 个节点 / 74 条边。两个阈值的 `enrichment_result.tsv` 哈希与历史基准一致，独立统计复核与阶段 Manifest 核验通过；报告文件哈希差异仅来自新输出路径与时间戳。证据位于 `results/alpha1-20261225-main-ra-v1/`，`SHA256SUMS` 共 106 项全部通过。
+- **G10 公开案例。** 在同一提交的干净快照上完整重放 M1→M2，未执行对接。候选提名与评审为 655 对，其中 11 对纳入、644 对排除；受体检查生成 15 条记录、5,162 行残基映射，最终评审为 2 条纳入、13 条排除，与已确认决定及 v7 一致。候选表、候选评审表、受体记录、残基映射与最终受体表 5 个核心结果文件与 v7 逐字节一致；7 个阶段的 208 条 Manifest 输入记录、71 个唯一输入文件及父级审计链均通过核验，独立审计 4,613 个断言全部通过。证据位于 `results/alpha1-20261225-main-g10-v1/`，`SHA256SUMS` 共 83 项全部通过。G10 纳入只表示结构准入可追溯，不代表结合、活性、疗效或机制验证。
+- **alpha.1 发行物。** 已从 `e173428` 的 `git archive` 干净快照构建并在仓库外 Python 3.12.5 隔离环境安装核验。wheel 为 `reproducible_network_pharmacology-0.4.0a1-py3-none-any.whl`（267,131 字节，SHA-256 `20676568a39c37e0c4d37bb99df1230df0f66d1b3d72823a451b16e46f4c623e`），sdist 为 `reproducible_network_pharmacology-0.4.0a1.tar.gz`（1,729,724 字节，SHA-256 `ec24e563ba37cd55454175a5393f647f9b409b6c4359f0b1d23e4a3099251d04`）。PEP 440 文件名版本为 `0.4.0a1`，wheel `METADATA`、sdist `PKG-INFO`、`importlib.metadata` 与 `rnp --version` 均为 `0.4.0-alpha.1`。核心命令及 37 个 Schema、规则与 R 脚本在无 RDKit 模式下可用，`chem` extra 下 RDKit 结构功能可用；从 sdist 重建的 wheel 与原 wheel 逐字节一致。证据位于 `results/alpha1-20261225-main-wheel-v1/`，`SHA256SUMS` 共 27 项全部通过。以上 SHA-256 仅绑定 `e173428`，不是最终文档提交后的发行校验值。
+
+**支持范围决定。** v0.4.0-alpha.1 的 R 支持范围仅为 Linux/WSL 上的精确 R 4.5.2，R 4.5.x 的其他补丁版本不在支持范围内。R 富集、Venn 绘图、三套 `renv` 锁恢复及相关 R 契约仅在该组合中声明受支持。纯 Python 的 M1–M2 命令不调用 R，但这不扩展 Windows 原生 R 的支持范围。Windows 原生 R 为 `unsupported`；既有 `0xC0000005` 退出异常作为已知限制保留，不再阻塞 Linux/WSL + R 4.5.2 alpha.1。该决定不改变非零退出检查，也不表示 Windows 原生 R 已修复或全量通过。
+
+**发布判断。** 合并前的本地空库恢复与 4,850 项全量回归已完成；`e173428` 上的 main 远端 CI、RA 双阈值、G10 完整 M1→M2、alpha.1 wheel/sdist 隔离安装及 SHA-256 核验也已完成。M1–M2 可继续作为 alpha.1 内部检查点并进入 M3。当前仍暂不对外发布，未创建 tag 或 Release。本规划修订属于 `e173428` 之后的文档提交，其 CI 必须绑定该新提交并重新确认；发行前必须从最终提交重建 wheel 与 sdist、重新完成安装核验并更新 SHA-256 清单，不得沿用 `e173428` 的发行物校验值。§7.8 用于 v0.4.0 正式版。
 
 ### 7.3 M3 受体与配体准备
 
@@ -507,7 +516,7 @@ M2.3.2 已接入受体评审和局部核验（docking.md §3.3）。新版受体
 | 优先级 | 工作 | 验收与边界 |
 |---|---|---|
 | P0（维护） | 下载、校验、运行阻塞或结果误读 | 收到问题按第 9.4 节复现、修复和复测，保留证据 |
-| **P0（开发）** | **v0.4.0 可复现分子对接** | 固定 Linux 绘图依赖和候选提交，按 §7.2 复核发布包。M3 只使用 G10 已纳入的组合，准备和执行协议需另经 G11 确认 |
+| **P0（开发）** | **v0.4.0 可复现分子对接** | 按 §7.2 完成 alpha.1 最终文档提交后的 CI、从最终提交重建发行物并更新 SHA-256，暂不发布。M3 只使用 G10 已纳入的组合，准备和执行协议需另经 G11 确认 |
 | P1（并行） | v0.3.0 展示材料 | 按第 11 节准备一页说明、短演示和入口 B 教程，只展示已发布命令 |
 | P1（后续） | v0.5.0–v0.7.0 | PPI 与 Hub、性质筛选、MCODE 和证据汇总各自验收 |
 | P2（后续） | v0.8.0–v0.9.0 | 稳健性分析及工作流易用性，积累 v1.0.0 独立复现证据 |

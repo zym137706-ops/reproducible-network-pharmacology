@@ -7,10 +7,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### v0.4.0-alpha.1 candidate (unreleased)
 
-- Prepare the local candidate branch `candidate/v0.4.0-alpha.1` and unify the
-  package version metadata to `0.4.0-alpha.1`. This entry records the candidate
-  branch and candidate commit preparation. No tag or GitHub Release has been
-  created, and this entry does not announce a published release.
+- Merge `candidate/v0.4.0-alpha.1` into `main` and unify the package version
+  metadata to `0.4.0-alpha.1`. The merged commit is
+  `e173428baf1b9c29618cb194bb40b019b18e660d`. Main CI run
+  [51760765424](https://github.com/zym137706-ops/reproducible-network-pharmacology/actions/runs/51760765424)
+  succeeded for all four jobs: Python 3.10, Python 3.11, Python 3.12 and
+  R 4.5.2. The alpha.1 R support scope is exact R 4.5.2 on Linux/WSL only;
+  other R 4.5.x patch releases and Windows native R are not supported. The
+  tracked `0xC0000005` exit failure remains a known limitation. No tag or
+  GitHub Release has been created, and this entry
+  does not announce a published release.
 - Record the local Linux/WSL verification completed with R 4.5.2. The target
   library started with zero packages, the restore chain placed all 124 locked R
   packages in the target main library, and the audit-hardened current full
@@ -18,11 +24,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   earlier pre-version-unification snapshot of 4,803 tests and 4,798 passed is
   retained as historical evidence. The four version consistency tests, four
   added pair-review Manifest drift cases and 39 schema metadata tests pass.
-  Remote CI for the candidate commit is pending. The alpha.1 release
-  remains blocked on that CI, release archive and wheel installation with
-  SHA-256 verification, and the separately tracked Windows native R
-  `0xC0000005` issue. Only M1-M2 are covered by this checkpoint; M3-M6 remain
-  unimplemented.
+  On commit `e173428baf1b9c29618cb194bb40b019b18e660d`, both public RA
+  thresholds (0.10 and 0.05) and the complete G10 M1-to-M2 replay were
+  revalidated successfully. Only M1-M2 are covered by this checkpoint; M3-M6
+  remain unimplemented and are not claimed as completed.
+- Built the alpha.1 wheel and sdist from commit
+  `e173428baf1b9c29618cb194bb40b019b18e660d`, installed the wheel in an
+  isolated Python 3.12 environment, verified the packaged resources and M1-M2
+  commands, and generated SHA-256 checksums:
+  - `reproducible_network_pharmacology-0.4.0a1-py3-none-any.whl`:
+    `20676568a39c37e0c4d37bb99df1230df0f66d1b3d72823a451b16e46f4c623e`.
+  - `reproducible_network_pharmacology-0.4.0a1.tar.gz`:
+    `ec24e563ba37cd55454175a5393f647f9b409b6c4359f0b1d23e4a3099251d04`.
+  These local verification results and release artifacts are bound to commit
+  `e173428baf1b9c29618cb194bb40b019b18e660d`. The documentation revision
+  changes the commit after that evidence was produced, so before publication
+  the wheel and sdist must be rebuilt from the final commit and their SHA-256
+  checksums regenerated and updated. The alpha.1 tag and Release have not
+  been created; publication remains on hold.
 
 - Split the Bash restore path into `scripts/restore_r.sh` and `scripts/restore_r.R`.
   The shell entry point requires exactly R 4.5.2, bootstraps `renv` when needed,
