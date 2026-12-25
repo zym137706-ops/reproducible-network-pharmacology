@@ -1,7 +1,7 @@
 # 候选对选择与最小对接闭环（设计契约）
 
-截至 2026-12-25，M1.3 已实现候选对提名、评审和阶段审计，尚未发布。
-M2 首切片（`rnp.receptors`：受体记录与残基映射 Schema、UniProt–PDB 映射及构建体一致性检查库，见 3.1）和 M2.2 离线命令 `rnp receptors check`（见 3.2）已实现；M2.3.2 开发版接入 `rnp receptors review`。当前检查规则为 `v0.4.0-receptor-check.3`，包含保守尾段恢复和构建体风险记录；旧规则检查目录不在原位重放，须重跑到新目录。`g10-local-3` 的证据追溯、序列冲突评估与局部几何契约见 3.3。M3–M6 仍在规划中。
+截至 2026-12-25，M1–M2（候选对提名、评审与阶段审计，受体检查与 G10 受体评审）已随 v0.4.0-alpha.1 预发布，不含对接。
+M2 首切片（`rnp.receptors`：受体记录与残基映射 Schema、UniProt–PDB 映射及构建体一致性检查库，见 3.1）和 M2.2 离线命令 `rnp receptors check`（见 3.2）已实现；M2.3.2 接入 `rnp receptors review`。当前检查规则为 `v0.4.0-receptor-check.3`，包含保守尾段恢复和构建体风险记录；旧规则检查目录不在原位重放，须重跑到新目录。`g10-local-3` 的证据追溯、序列冲突评估与局部几何契约见 3.3。M3–M6 仍在规划中；M3 的切片、验收标准与待研究者确认事项见[总规划](project-plan.zh-CN.md)第 7.3 节，尚未实现。
 关联：[总规划](project-plan.zh-CN.md)、[上游身份](upstream.md)、[ADR-0004](adr/0004-staged-upstream-and-docking.md)、[ADR-0005](adr/0005-structure-acquisition-boundary.md)。
 
 ## 1. 首版支持与不适用状态
@@ -97,7 +97,7 @@ M1 不自动纳入。受体、位点、对照和协议记录由 M2–M3 补充�
 
 ### 2.2 M1.2 候选对提名命令
 
-在开发版源码中，完成 `rnp ingest stp` 和 `rnp intersect` 后可运行以下命令。示例沿用 README 的合成 quickstart。
+在 v0.4.0-alpha.1 预发布版源码中，完成 `rnp ingest stp` 和 `rnp intersect` 后可运行以下命令。示例沿用 README 的合成 quickstart。
 
 ```bash
 uv run rnp pairs nominate --config examples/quickstart/run.yaml --intersect results/quickstart/intersect

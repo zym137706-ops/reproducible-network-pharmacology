@@ -1,6 +1,6 @@
 # ADR 0005 — Structure acquisition boundary
 
-- Status: accepted; the acquire library and the `rnp acquire` command are implemented (v0.2.0); the candidate-pair tables (M1, unreleased) and the offline receptor check and review (M2.2–M2.3, unreleased) are implemented without a dock command (see Amendments)
+- Status: accepted; the acquire library and the `rnp acquire` command are implemented (v0.2.0); the candidate-pair tables (M1) and the offline receptor check and review (M2.2–M2.3) are implemented and published in the v0.4.0-alpha.1 pre-release, without a dock command (see Amendments)
 - Date: 2026-11-07
 - Relates to: [ADR-0004](0004-staged-upstream-and-docking.md) (items 4, 5 and 7), [docking design](../docking.md) §3, [upstream design](../upstream.md) §3
 

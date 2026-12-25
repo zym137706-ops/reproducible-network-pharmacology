@@ -1,8 +1,8 @@
 # reproducible-network-pharmacology（可复现网络药理学工具包）
 
-已发布的最新版本：**[v0.3.0](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.3.0)**（2026-12-02）。
+最新稳定版：**[v0.3.0](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.3.0)**（2026-12-02）。
 
-当前候选版本：**v0.4.0-alpha.1**，尚未发布。详见
+预发布版：**[v0.4.0-alpha.1](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.4.0-alpha.1)**（2026-12-25）新增对接前的 M1–M2 评审阶段，不含分子对接。详见
 [v0.4.0-alpha.1 发布说明](docs/release-notes-v0.4.0-alpha.1.md)。
 
 用 `rnp` 命令行工具把成分清单或已处理代谢组特征表、SwissTargetPrediction 导出和疾病基因集变成成分–靶点网络、富集表和报告，
@@ -13,6 +13,8 @@
 - **复现 RA 案例**可用[公开数据包与复现指南](examples/demo/DATA-ACCESS.md)。
 - **查看 v0.3.0 功能**，包括入口 B（代谢组导入、PubChem 结构解析与化合物注册表桥接）及可选 RCy3 网络图表达层。
   [命令表](#已实现--计划中) · [变更记录](CHANGELOG.md) · [发布说明](docs/release-notes-v0.3.0.md)
+- **试用预发布版** `v0.4.0-alpha.1`：候选对评审与 G10 受体评审（M1–M2，不含对接）。
+  [发布页](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.4.0-alpha.1) · [发布说明](docs/release-notes-v0.4.0-alpha.1.md)
 
 ## 为什么做这个
 
@@ -60,11 +62,11 @@ Windows 注意：确认 `python` 指向 Python 3。装了分子模拟工具的�
 | `rnp manifest` | ✅ | 校验已有 `run_manifest.json` 并检测输入哈希漂移 |
 | `rnp intersect` | ✅ v0.1 | HGNC 归一化后的疾病交集；排除项与冲突写入审计表 |
 | `rnp network` | ✅ v0.1 | Cytoscape 节点/边/MOLlist 表 + Venny 数据；`--venn-plot` 可选出图 |
-| `rnp pairs nominate` | M1.2 开发版，未发布 | 用 `--config run.yaml --intersect DIR` [提名成分—蛋白对](docs/docking.md#22-m12-候选对提名命令)，核对上游哈希，在同级 `pairs/` 写出候选表、审计和清单。仅供评审，不自动准入或对接 |
-| `rnp pairs review` | M1.3 开发版，未发布 | 用 `--config run.yaml --pairs DIR --decisions FILE` [复核候选并记录决定](docs/docking.md#23-m13-候选对评审命令)。按[空白模板](examples/quickstart/pair_decisions.tsv)填写，输出至同级 `pairs_review/`。纳入仅供后续受体核验 |
-| `rnp receptors check` | M2.2 开发版，未发布 | 用 `--config run.yaml --review DIR --acquisition DIR --requests FILE` [离线核验受体](docs/docking.md#32-m22-受体检查命令)。按[请求模板](examples/quickstart/receptor_requests.tsv)填写；当前规则为 `v0.4.0-receptor-check.3`，包含长删除后的保守锚定尾段恢复与构建体风险记录。输出受体记录、残基映射、审计和清单，仍需 G10 评审。 |
-| `scripts/g10_case.py` | 开发版，未发布 | [公开案例分步评审](docs/g10-public-case.zh-CN.md)，生成待填表和证据草稿，按人工决定运行各阶段并重放审计。 |
-| `rnp receptors review` | M2.3.2 开发版，未发布 | 用 `--config run.yaml --receptors DIR --decisions FILE` [记录 G10 受体决定](docs/docking.md#33-m23-g10-受体评审命令)。按[评审模板](examples/quickstart/receptor_decisions.tsv)填写；只接受 `v0.4.0-receptor-check.3` 检查目录。纳入还须用 `evidence_file`/`evidence_sha256` 绑定本地 JSON 证据，并核对非占位说明、`control_role=native_reference` 且不在添加剂阻止名单内的原位对照及 `g10-local-3` 同链接触几何；`construct_review.conflict_count > 0` 时还须提供非占位的 `sequence_conflict_assessment`。 |
+| `rnp pairs nominate` | ✅ v0.4.0-alpha.1 预发布版（M1.2） | 用 `--config run.yaml --intersect DIR` [提名成分—蛋白对](docs/docking.md#22-m12-候选对提名命令)，核对上游哈希，在同级 `pairs/` 写出候选表、审计和清单。仅供评审，不自动准入或对接 |
+| `rnp pairs review` | ✅ v0.4.0-alpha.1 预发布版（M1.3） | 用 `--config run.yaml --pairs DIR --decisions FILE` [复核候选并记录决定](docs/docking.md#23-m13-候选对评审命令)。按[空白模板](examples/quickstart/pair_decisions.tsv)填写，输出至同级 `pairs_review/`。纳入仅供后续受体核验 |
+| `rnp receptors check` | ✅ v0.4.0-alpha.1 预发布版（M2.2） | 用 `--config run.yaml --review DIR --acquisition DIR --requests FILE` [离线核验受体](docs/docking.md#32-m22-受体检查命令)。按[请求模板](examples/quickstart/receptor_requests.tsv)填写；当前规则为 `v0.4.0-receptor-check.3`，包含长删除后的保守锚定尾段恢复与构建体风险记录。输出受体记录、残基映射、审计和清单，仍需 G10 评审。 |
+| `scripts/g10_case.py` | ✅ v0.4.0-alpha.1 辅助脚本（预发布版） | [公开案例分步评审](docs/g10-public-case.zh-CN.md)，生成待填表和证据草稿，按人工决定运行各阶段并重放审计。 |
+| `rnp receptors review` | ✅ v0.4.0-alpha.1 预发布版（M2.3.2） | 用 `--config run.yaml --receptors DIR --decisions FILE` [记录 G10 受体决定](docs/docking.md#33-m23-g10-受体评审命令)。按[评审模板](examples/quickstart/receptor_decisions.tsv)填写；只接受 `v0.4.0-receptor-check.3` 检查目录。纳入还须用 `evidence_file`/`evidence_sha256` 绑定本地 JSON 证据，并核对非占位说明、`control_role=native_reference` 且不在添加剂阻止名单内的原位对照及 `g10-local-3` 同链接触几何；`construct_review.conflict_count > 0` 时还须提供非占位的 `sequence_conflict_assessment`。 |
 | `rnp enrich` | ✅ v0.1 | 基于 R `clusterProfiler` 的分组 ORA，**必须显式背景**；完整检验表 + 显著性子表；无命中与服务失败分开 |
 | `rnp mcode` | 🚧 后续独立扩展 | MCODE 模块富集；不由 hub/RRA 排名替代 |
 | `rnp report` | ✅ v0.1 | 由已校验的阶段审计与表格生成 Markdown 报告；哈希校验；不超出证据作结论 |
@@ -76,7 +78,7 @@ Windows 注意：确认 `python` 指向 Python 3。装了分子模拟工具的�
 | `rnp compounds annotate` | 🚧 后续，不在 v0.3.0 | 性质标注（Ro5、结构警示、可选 ADMET），与选择决定分开 |
 | `rnp hubs compute` | 🚧 后续独立扩展 | 中心性/秩聚合排序；不替代 MCODE |
 | `rnp acquire` | ✅ v0.2.0（[ADR-0005](docs/adr/0005-structure-acquisition-boundary.md)） | 把所选 `PDB_ID:UNIPROT_ACCESSION`（PDB 编号只接受 4 位）的 RCSB/UniProt 记录冻结到新目录，并写出 `acquisition_record.json`（获取时间、HTTP 状态、大小、SHA-256、版本响应头）；`--verify DIR` 离线复核冻结目录；与 `rnp structures resolve` 是仅有的两个在 Python 代码中联网的命令（`rnp enrich` 的可选 KEGG 富集由 R 联网，不在此列） |
-| `rnp dock prepare/run/qc` | 🚧 v0.4 设计（自 v0.3 顺延） | 合适共晶体系、普通非共价小分子、对照与姿势质控 |
+| `rnp dock prepare/run/qc` | 🚧 v0.4 设计（M3–M6，不在 alpha.1 内） | 合适共晶体系、普通非共价小分子、对照与姿势质控 |
 | `scripts/prepare_rcy3_manifest.py` + `skills/rcy3-network-drafts/` | ✅ 可选扩展层（v0.3.0） | 独立于默认 CLI/wheel/CI 的可选 RCy3/Cytoscape 表达层（`renv.rcy3.lock` 独立于主 `renv.lock`）：适配器生成的 `manifest.tsv` 是唯一事实来源，渲染图（`.cys`/PNG/SVG）**不可字节复现**，缺 Cytoscape 时干净拒绝，只消费 `rnp network` 输出表不重写拓扑算法（[docs/network-figures.md](docs/network-figures.md)） |
 
 使用 `rnp receptors review` 时，将决定表和 `evidence_file` 指向的 JSON 放在同一决定目录下；`evidence_file` 相对该目录解析。历史规则检查目录会在重放前被拒绝且保持原样，应先用 `v0.4.0-receptor-check.3` 把 `rnp receptors check` 重跑到新 `--out` 目录，再评审该新目录。纳入核验只检查可追溯性，不证明引用内容、序列冲突评估或科学结论为真。详见 [docs/docking.md](docs/docking.md#33-m23-g10-受体评审命令)。
@@ -129,7 +131,7 @@ v0.2.0 的上游切片另外做到：结构歧义只记录、不改写；STP 导
 
 ## 边界
 
-核心处理**预测的**成分—靶点关联与富集，不宣称机制或疗效。最小对接（自 v0.3 顺延至 v0.4 设计）限定合适共晶体系和普通非共价小分子；分别报告回对接恢复、姿势合理性和筛选能力，不以分数换算实验亲和力。
+核心处理**预测的**成分—靶点关联与富集，不宣称机制或疗效。最小对接是 v0.4 的后续模块（设计中；`v0.4.0-alpha.1` 预发布版只发布其前的评审阶段，尚无 `rnp dock *` 命令），限定合适共晶体系和普通非共价小分子；分别报告回对接恢复、姿势合理性和筛选能力，不以分数换算实验亲和力。
 
 GeneCards、OMIM、KEGG 等受限数据库**不再分发**，只提供下载说明与适配器，用户按自身许可获取。详见 [docs/data-licenses.md](docs/data-licenses.md)。
 
@@ -141,7 +143,8 @@ GeneCards、OMIM、KEGG 等受限数据库**不再分发**，只提供下载说�
 | **v0.1.0** | `intersect` · `network` · `enrich`（R）· `report` · 运行溯源 · 公开案例 Release 资产 | **2026-11-02 已发布** |
 | **v0.2.0** | 上游第一个切片（入口 A）：已确认化合物清单 → 结构登记 → STP 提交记录绑定 → 显式选择 → 案例入口独立复核；受体侧 `rnp acquire` | [2026-11-18 已发布](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0) |
 | **v0.3.0** | 入口 B 完整切片：代谢组注释导入 → 名称→结构解析（ADR-0006）→ 化合物注册表桥接；可选 RCy3 网络图表达层（`renv.rcy3.lock` 独立，不进默认 CLI/CI） | [2026-12-02 已发布](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.3.0) |
-| **v0.4** | 最小对接（自 v0.3 顺延）：候选对、准备、控制、回对接与 pose QC | 计划中 |
+| **v0.4.0-alpha.1** | M1–M2：候选对提名与评审、受体构建体检查与 G10 受体评审（预发布版，不含对接） | [2026-12-25 预发布](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.4.0-alpha.1) |
+| **v0.4.0** | 最小对接（自 v0.3 顺延）：准备（M3）、Vina 执行（M4）、回对接与 pose QC（M5）、报告与公开案例（M6） | M3–M6 计划中；M3 切片与验收标准见[项目规划](docs/project-plan.zh-CN.md#73-m3-受体与配体准备) |
 | 后续 | 性质标注（`rnp compounds annotate`）、PPI 拓扑/RRA（`rnp hubs compute`）、MCODE（`rnp mcode`）、预测结构和历史批量迁移 | 独立验收 |
 | v1.0 | 稳定契约、兼容性与复现案例 | 按实际证据验收 |
 

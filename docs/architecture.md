@@ -21,8 +21,8 @@ record enough metadata to reconstruct what happened.
   `rnp structures resolve` per [ADR-0006](adr/0006-pubchem-resolution-boundary.md), and the
   `rnp ingest compounds --metabolites` bridge) plus an optional RCy3 network-figure presentation
   companion layer outside the default CLI/wheel/CI. v0.4.0 M1-M2 (pair nomination/review and
-  receptor/G10 review) are implemented but unreleased; M3-M6 remain design targets, so no docking
-  execution workflow is available yet.
+  receptor/G10 review) are published in the v0.4.0-alpha.1 pre-release (2026-12-25); M3-M6 remain
+  design targets, so no docking execution workflow is available yet.
 - No raw LC-MS processing, ADMET model training, QSAR or broad receptor/chemistry support in these releases.
 - No claims of biological validation; the output is *predicted association* and *annotation overlap*.
 
@@ -77,11 +77,11 @@ The skill may not re-implement it in prose or in a snippet.
 | `rnp.structures` | entry-A structure registration (docs/upstream.md, section 8): RDKit adapter (imported lazily; optional extra `chem`), persistent structure registry, submission-log binding, `compound_structures.tsv` rows and audit counts, cross-table checks |
 | `rnp.metabolites` | entry-B processed-metabolomics registration, adduct mass conversion (`rules/adducts.yaml`), PubChem structure resolution (ADR-0006, reusing `rnp.acquire.transport`), RDKit monoisotopic mass reconciliation, offline `--verify` and compound-registry bridge (`rnp metabolites import`, `rnp structures resolve`, `rnp ingest compounds --metabolites`) |
 | `rnp.pairs` | In-memory compound–protein nomination, content-derived IDs, `trace_pair` and `check_nomination` ([docking.md](docking.md) §2.1) |
-| `rnp.analysis.pairs` | Unreleased M1.2 offline stage for `rnp pairs nominate`. Follows the intersection and ingest parent chain, checks hashes and writes candidate_pairs.tsv, pairs_audit.json and run_manifest.json to a new directory. No review or receptor selection. |
-| `rnp.analysis.pair_review` | Unreleased M1.3 offline stage for `rnp pairs review`. Replays the nomination, applies explicit decisions via `rnp.pairs.review` and writes reviewed_pairs.tsv, pairs_review_audit.json and run_manifest.json separately. |
-| `rnp.receptors` | Unreleased M2 library (writes nothing): after re-verifying a complete frozen acquisition, maps one protein chain residue by residue to the target UniProt sequence (author numbering, insertion codes, modified residues, observation) and compares derived facts with what the frozen files declare, producing receptor records and residue-map rows ([docking.md](docking.md) §3.1). The check produces no admission decision. The review library verifies explicit G10 choices. |
-| `rnp.analysis.receptors` | Unreleased M2.2 `rnp receptors check` replays the review, checks explicit requests against included pairs and writes JSONL, TSV, audit and Manifest offline ([docking.md](docking.md) §3.2). |
-| `rnp.analysis.receptor_review` | Unreleased M2.3 `rnp receptors review` verifies both check outputs by replay, records explicit decisions and stores site/control checks with their evidence ([docking.md](docking.md) §3.3). |
+| `rnp.analysis.pairs` | M1.2 offline stage (v0.4.0-alpha.1 pre-release) for `rnp pairs nominate`. Follows the intersection and ingest parent chain, checks hashes and writes candidate_pairs.tsv, pairs_audit.json and run_manifest.json to a new directory. No review or receptor selection. |
+| `rnp.analysis.pair_review` | M1.3 offline stage (v0.4.0-alpha.1 pre-release) for `rnp pairs review`. Replays the nomination, applies explicit decisions via `rnp.pairs.review` and writes reviewed_pairs.tsv, pairs_review_audit.json and run_manifest.json separately. |
+| `rnp.receptors` | M2 library (v0.4.0-alpha.1 pre-release; writes nothing): after re-verifying a complete frozen acquisition, maps one protein chain residue by residue to the target UniProt sequence (author numbering, insertion codes, modified residues, observation) and compares derived facts with what the frozen files declare, producing receptor records and residue-map rows ([docking.md](docking.md) §3.1). The check produces no admission decision. The review library verifies explicit G10 choices. |
+| `rnp.analysis.receptors` | M2.2 `rnp receptors check` (v0.4.0-alpha.1 pre-release) replays the review, checks explicit requests against included pairs and writes JSONL, TSV, audit and Manifest offline ([docking.md](docking.md) §3.2). |
+| `rnp.analysis.receptor_review` | M2.3 `rnp receptors review` (v0.4.0-alpha.1 pre-release) verifies both check outputs by replay, records explicit decisions and stores site/control checks with their evidence ([docking.md](docking.md) §3.3). |
 | Future MCODE/topology modules | Design only; independent validation required when implemented |
 | `R/ora.R` | over-representation analysis via `clusterProfiler`; writes its own version metadata |
 | `R/venny.R` | two-set Venn figure from `intersect/venn.json` (optional) |
@@ -182,10 +182,10 @@ with its hash, records parent-stage audit files with their SHA-256, and carries 
 `rnp manifest --check-inputs` re-hashes recorded inputs and reports drift.
 R dependencies and the restore contract are encoded in `renv.lock` (121 core packages),
 `renv.build.lock` (two build packages) and `renv.venn.lock` (`VennDiagram` 1.8.2). The Bash path
-requires exactly R 4.5.2 and verifies the target main library; Linux/WSL empty-library validation is
-recorded locally. Remaining limitations: reference-data *files* are not yet bound by hash (only
-user-supplied version strings), remote CI is pending for the current v0.4.0-alpha.1 candidate, and
-Windows native R remains separately unverified.
+requires exactly R 4.5.2 and verifies the target main library; the Linux/WSL empty-library restore
+is validated locally and runs in CI on the release commit. Remaining limitations: reference-data
+*files* are not yet bound by hash (only user-supplied version strings), and Windows native R is
+unsupported (the `0xC0000005` exit failure stays tracked).
 
 ## 11. Extension recipe
 
@@ -208,10 +208,11 @@ Python 2.7. Use `py -3.12`, `uv run`, or the virtual environment interpreter exp
   (entry B, v0.3.0) converge on stable compound/structure identity, separate feature/group
   occurrences, auditable structure resolution and explicit selection. See
   [upstream.md](upstream.md) sections 8 and 9.
-- v0.4.0 M1-M2 (implemented, unreleased): candidate-pair nomination and explicit review are
-  implemented by `rnp.pairs`, `rnp pairs nominate` and `rnp pairs review`. Receptor construct and
-  residue checks plus explicit G10 decisions are implemented by `rnp.receptors`,
-  `rnp receptors check` and `rnp receptors review`. Inclusion at these review gates is not evidence
+- v0.4.0 M1-M2 (published in the v0.4.0-alpha.1 pre-release, 2026-12-25): candidate-pair
+  nomination and explicit review are implemented by `rnp.pairs`, `rnp pairs nominate` and
+  `rnp pairs review`. Receptor construct and residue checks plus explicit G10 decisions are
+  implemented by `rnp.receptors`, `rnp receptors check` and `rnp receptors review`. Inclusion at
+  these review gates is not evidence
   of binding, activity or docking success. M3-M6 (receptor/ligand preparation, Vina execution,
   redocking and pose quality checks, integrated reporting and a public docking case) remain design
   only. No `rnp dock *` command is implemented.
@@ -239,9 +240,9 @@ Current release gates and boundaries:
 - The v0.1.0 baseline (core CLI, thin Skill, synthetic quickstart and public RA case), v0.2.0
   entry-A slice and v0.3.0 entry-B slice are published. `enrich` and `report` are released and
   covered by the synthetic quickstart.
-- v0.4.0 M1-M2 are implemented but unreleased. The three R lock files and the exact R 4.5.2 restore
-  path are implemented, with local Linux/WSL empty-library verification recorded; remote CI on the
-  candidate commit, release archives and checksums remain pending.
+- v0.4.0 M1-M2 are published as the v0.4.0-alpha.1 pre-release (2026-12-25), together with the
+  three R lock files and the exact R 4.5.2 restore path. CI on the release commit, the release
+  archives and their checksums are verified; R support is Linux/WSL with exact R 4.5.2 only.
 - M3-M6 remain design only; no docking, redocking or pose-QC commands are implemented. Windows
   native R still has the separately tracked `0xC0000005` limitation.
 

@@ -5,43 +5,94 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
-### v0.4.0-alpha.1 candidate (unreleased)
+## [0.4.0-alpha.1] - 2026-12-25
 
-- Merge `candidate/v0.4.0-alpha.1` into `main` and unify the package version
-  metadata to `0.4.0-alpha.1`. The merged commit is
-  `e173428baf1b9c29618cb194bb40b019b18e660d`. Main CI run
+Pre-release covering M1-M2 of v0.4.0: offline candidate compound–protein pair nomination and
+review, the receptor construct check and the G10 receptor review, with schemas, audits, manifests
+and regression tests. It adds review stages in front of molecular docking and contains no docking:
+no `rnp dock *` command exists, and inclusion at these review gates is not evidence of binding,
+activity or docking success. Code is MIT. The published v0.1.0 RA case package is not re-published,
+and records fetched by `rnp acquire` stay on the user's machine. The slice entries below were
+written while the work was on the candidate branch; the M3-M6 slices of v0.4.0 are designed and not
+implemented. See `docs/release-notes-v0.4.0-alpha.1.md`.
+
+### Publication and post-release verification — 2026-12-25
+
+- Published as a GitHub pre-release on 2026-12-25 (11:36:21 UTC) from `main`. The annotated tag
+  `v0.4.0-alpha.1` (object `caa165780174f33c1c9b267d15692a1f9975e228`) points to
+  `0e589d11e24a7dad5eb87dcfc72a509e1ebf79a1`
+  ([Release](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.4.0-alpha.1));
+  the latest stable release remains v0.3.0. On that commit
+  [CI run 51766969879](https://github.com/zym137706-ops/reproducible-network-pharmacology/actions/runs/51766969879)
+  succeeded for all four jobs: Python 3.10, Python 3.11, Python 3.12 and R 4.5.2.
+- Release assets, built in WSL (Python 3.12.16, uv 0.13.9, Hatchling 1.33.0) from the release
+  commit:
+  - `reproducible_network_pharmacology-0.4.0a1-py3-none-any.whl` (267,131 bytes):
+    `95d6f9bb985f7f03c2d41032a07d9cf5dd7e5532633907da941300e9036a0523`.
+  - `reproducible_network_pharmacology-0.4.0a1.tar.gz` (1,734,703 bytes):
+    `234ae4f84bf88cb9578749993b26c8682bda3d1ae06ccd5b4d3ec3566d2b19e0`.
+  - `SHA256SUMS` (240 bytes): `5fb80a58764ea2ba71bfb33b14cb0e803dc49bddf939d8d61f25395ad7370ed6`.
+  Filenames use the PEP 440 normalized version `0.4.0a1`; the wheel `METADATA`, the sdist
+  `PKG-INFO` and `rnp --version` report `0.4.0-alpha.1`.
+- Post-release verification on 2026-12-25, all passing:
+  - All three assets were downloaded again from their public download URLs with a credential-less
+    HTTPS GET (HTTP 200). The downloaded bytes match the digests GitHub reports for the assets, the
+    WSL build kept before publication and the SHA-256 values recorded before the upload.
+  - A check independent of the build compared the tag, the release state, the published body, the
+    download digests, the package version, the wheel CRC and `RECORD`, and the archive files with
+    their permissions: all 359 Git files in the sdist match the release commit,
+    `scripts/restore_r.sh` is `0755`, and the wheel has 111 members with 110 digests. The first
+    comparison of the body read the local copy in the Windows default encoding and failed; read as
+    UTF-8 it matches the published body.
+  - In WSL (Python 3.12.16), `sha256sum --strict -c SHA256SUMS` passes, the downloaded files are
+    byte-identical to the pre-publication build, and the wheel rebuilt from the downloaded sdist is
+    byte-identical to the downloaded wheel. The downloaded wheel installed with the locked test
+    dependencies matches all 115 installed hashes; the 910 focused M1-M2 and version-consistency
+    tests pass against it, and `rnp --version` prints `rnp 0.4.0-alpha.1`.
+  - Local evidence is kept in the git-ignored `results/alpha1-20261225-release-v1/`.
+- The public RA case and G10 replay ran on `e173428baf1b9c29618cb194bb40b019b18e660d`.
+  Only three documents changed before tagging, so the case evidence carries over and remains
+  bound to that commit. The local R empty-library check predates the merge. CI exercised the
+  restore scripts on both commits. The post-release verification repeated none of these runs.
+- R support scope: exact R 4.5.2 on Linux/WSL only. Other R 4.5.x patch releases and native Windows
+  R are not supported, and the tracked `0xC0000005` exit failure remains a known limitation. The
+  M1-M2 commands do not call R.
+- This entry and the release notes were updated on `main` after the tag. The tag keeps the
+  pre-publication candidate documents with their historical hashes.
+
+### Merge and verification before publication — 2026-12-25
+
+- Merged `candidate/v0.4.0-alpha.1` into `main` as
+  `e173428baf1b9c29618cb194bb40b019b18e660d` and unified the package version metadata to
+  `0.4.0-alpha.1`. Main CI run
   [51760765424](https://github.com/zym137706-ops/reproducible-network-pharmacology/actions/runs/51760765424)
-  succeeded for all four jobs: Python 3.10, Python 3.11, Python 3.12 and
-  R 4.5.2. The alpha.1 R support scope is exact R 4.5.2 on Linux/WSL only;
-  other R 4.5.x patch releases and Windows native R are not supported. The
-  tracked `0xC0000005` exit failure remains a known limitation. No tag or
-  GitHub Release has been created, and this entry
-  does not announce a published release.
-- Record the local Linux/WSL verification completed with R 4.5.2. The target
-  library started with zero packages, the restore chain placed all 124 locked R
-  packages in the target main library, and the audit-hardened current full
-  regression recorded 4,850 tests, 4,845 passed, 5 skipped and 0 failed. The
-  earlier pre-version-unification snapshot of 4,803 tests and 4,798 passed is
-  retained as historical evidence. The four version consistency tests, four
-  added pair-review Manifest drift cases and 39 schema metadata tests pass.
-  On commit `e173428baf1b9c29618cb194bb40b019b18e660d`, both public RA
-  thresholds (0.10 and 0.05) and the complete G10 M1-to-M2 replay were
-  revalidated successfully. Only M1-M2 are covered by this checkpoint; M3-M6
-  remain unimplemented and are not claimed as completed.
-- Built the alpha.1 wheel and sdist from commit
-  `e173428baf1b9c29618cb194bb40b019b18e660d`, installed the wheel in an
-  isolated Python 3.12 environment, verified the packaged resources and M1-M2
-  commands, and generated SHA-256 checksums:
+  succeeded for all four jobs on that commit: Python 3.10, Python 3.11, Python 3.12 and R 4.5.2.
+- Recorded the local Linux/WSL verification completed with R 4.5.2. The target library started with
+  zero packages, the restore chain placed all 124 locked R packages in the target main library, and
+  the audit-hardened full regression of that round recorded 4,850 tests, 4,845 passed, 5 skipped
+  and 0 failed. The earlier pre-version-unification snapshot of 4,803 tests and 4,798 passed is
+  retained as historical evidence. The four version consistency tests, four added pair-review
+  Manifest drift cases and 39 schema metadata tests pass. On commit
+  `e173428baf1b9c29618cb194bb40b019b18e660d`, both public RA thresholds (0.10 and 0.05) and the
+  complete G10 M1-to-M2 replay were revalidated successfully. Only M1-M2 are covered by this
+  pre-release; M3-M6 remain unimplemented and are not claimed as completed.
+- Built a candidate wheel and sdist from `e173428baf1b9c29618cb194bb40b019b18e660d`, installed the
+  wheel in an isolated Python 3.12 environment and verified the packaged resources and M1-M2
+  commands. Their checksums are kept for traceability and are not the release checksums above:
   - `reproducible_network_pharmacology-0.4.0a1-py3-none-any.whl`:
     `20676568a39c37e0c4d37bb99df1230df0f66d1b3d72823a451b16e46f4c623e`.
   - `reproducible_network_pharmacology-0.4.0a1.tar.gz`:
     `ec24e563ba37cd55454175a5393f647f9b409b6c4359f0b1d23e4a3099251d04`.
-  These local verification results and release artifacts are bound to commit
-  `e173428baf1b9c29618cb194bb40b019b18e660d`. The documentation revision
-  changes the commit after that evidence was produced, so before publication
-  the wheel and sdist must be rebuilt from the final commit and their SHA-256
-  checksums regenerated and updated. The alpha.1 tag and Release have not
-  been created; publication remains on hold.
+- Built the release wheel and sdist from the final commit `0e589d11e24a7dad5eb87dcfc72a509e1ebf79a1`
+  in WSL from a Git tar snapshot. The sdist holds all 359 Git files plus `PKG-INFO`; rebuilding the
+  wheel from the sdist reproduces it byte for byte; a clean core install without RDKit runs the
+  version, command help, config validation and dependency checks; and a second clean environment
+  imports the wheel from `site-packages` and passes the 910 M1-M2 and version-consistency tests
+  with the 11 test files of the sdist. The Windows build of the same commit differs in the ZIP
+  create-system field of the wheel members and in the `0644` mode of `scripts/restore_r.sh` in the
+  sdist, so the two builds are not interchangeable and the WSL build was published.
+
+### R locks, restore scripts and the G10 case script — 2026-12-25
 
 - Split the Bash restore path into `scripts/restore_r.sh` and `scripts/restore_r.R`.
   The shell entry point requires exactly R 4.5.2, bootstraps `renv` when needed,
@@ -69,7 +120,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   `scripts/g10_case.py`. Compare edge probabilities as exact decimals so equivalent
   spellings such as 1 and 1.0 preserve the source record without rounding distinct values.
 
-### v0.4.0 M2.3.2 (in development) - 2026-12-25
+### v0.4.0 M2.3.2 - 2026-12-25
 
 - Raise the receptor check rule version to `v0.4.0-receptor-check.3`. Add conservative
   recovery for an anchored tail after one obvious long deletion. Recovery is considered only
@@ -88,7 +139,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   `sequence_conflict_assessment` in the bound evidence JSON, distinct from the site,
   local-quality and control assessments. No new dependency.
 
-### v0.4.0 M2.3.1 (in development) — 2026-12-24
+### v0.4.0 M2.3.1 — 2026-12-24
 
 - Harden G10 receptor review under verification version `g10-local-2` while keeping
   `rnp.receptors.quality.verify_local`'s signature. Verification adds `geometry_status`
@@ -106,19 +157,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   Updated the synthetic positive fixture with meaningful explicitly fictional evidence.
   No new dependency.
 
-### v0.4.0 M2.3 (in development) — 2026-12-24
+### v0.4.0 M2.3 — 2026-12-24
 
 - Added offline `rnp receptors review`, a G10 decision template and decision and audit schemas.
   Replays the receptor records and residue map, verifies local site atoms and a declared native
   control, and records decisions and provenance in a new directory. No new dependency.
 
-### v0.4.0 M2.2 (in development) — 2026-12-24
+### v0.4.0 M2.2 — 2026-12-24
 
 - Added offline `rnp receptors check`, a request template and schemas for requests and stage audits.
   Replays pair review, checks frozen inputs, writes receptor records and residue maps to a fresh
   directory and tracks their provenance. G10 receptor decisions remain pending. No new dependency.
 
-### v0.4.0 M2.1.1 (in development) — 2026-12-24
+### v0.4.0 M2.1.1 — 2026-12-24
 
 - Require positive finite occupancy and matching residue identities for coordinate evidence.
   Reject missing author numbering instead of extrapolating from the preceding residue.
@@ -126,7 +177,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   unambiguous isoform edits with matching original residues. Added offline regression cases
   for all six checks under rule version `v0.4.0-receptor-check.2`.
 
-### v0.4.0 M2 first slice (in development) — 2026-12-24
+### v0.4.0 M2 first slice — 2026-12-24
 
 - Added the receptor record and residue-map row schemas (`schemas/receptor_record.schema.json`,
   `schemas/residue_map_row.schema.json`) with good/bad contract tests. A receptor is one PDB chain
@@ -143,14 +194,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   the chain is never added; declared facts that disagree with the sequences go to review.
 - No new dependency.
 
-### v0.4.0 M1.3 (in development) — 2026-12-24
+### v0.4.0 M1.3 — 2026-12-24
 
 - Added offline `rnp pairs review`, a decision template, input and audit schemas, and a
   separate review manifest. Review verifies the candidate hash and replays the nomination.
   Each explicit decision is tied to its candidate snapshot. Missing decisions stay pending.
   Receptor assessment and docking remain outside this command.
 
-### v0.4.0 M1.2 (in development) — 2026-12-24
+### v0.4.0 M1.2 — 2026-12-24
 
 - Added offline `rnp pairs nominate`, its audit schema and input manifest. Verify upstream
   hashes and stage links before proposing candidates. Partial overrides are explicit and
@@ -158,7 +209,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - Entry B now records the filled draft and proposal inputs in the compounds manifest and
   the map SHA-256 in the compounds audit. Older maps are checked by rebuilding the join.
 
-### v0.4.0 M1.1 (in development) — 2026-12-24
+### v0.4.0 M1.1 — 2026-12-24
 
 - Reject duplicate prediction locations before classification and keep composite and
   multi-symbol exclusions out of pair evidence, even when the accession is shared.
@@ -166,7 +217,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   Verify export and submission bindings, including the log and declared digest for checked
   submissions. File-level verification remains planned for the CLI.
 
-### v0.4.0 M1 (in development): candidate compound–protein pairs — 2026-12-18
+### v0.4.0 M1: candidate compound–protein pairs — 2026-12-18
 
 - Added the `candidate_pairs.tsv` row schema (`schemas/candidate_pairs_row.schema.json`, 28
   columns) with good/bad contract tests: one compound–protein pair per row, a content-derived
