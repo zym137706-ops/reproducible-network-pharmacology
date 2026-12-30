@@ -17,10 +17,12 @@ in a verified frozen acquisition (M3.4.2, ``rnp.docking.assembly``), blocking sy
 multiple models, missing instances or drifted identity without expanding symmetry or preparing
 a receptor, and decides each non-protein component occurrence under the locked protocol from
 explicit caller component classes and bound offline rule bytes, separating the native control
-and replaying candidates from the frozen inputs (M3.4.3, ``rnp.docking.components``). It performs
-no task generation, receptor or box
-preparation, docking execution or disk write, and makes no scientific, efficacy or
-experimental confirmation claim.
+and replaying candidates from the frozen inputs (M3.4.3, ``rnp.docking.components``), and
+computes in-memory per-residue missing-heavy-atom, alternate-conformer and bound offline
+template decisions with full replay from the verified frozen structure and exact rule bytes
+(M3.4.4, ``rnp.docking.residues``; ``decided`` is not ``prepared``). It performs no task
+generation, receptor or box preparation, docking execution or disk write, and makes no
+scientific, efficacy or experimental confirmation claim.
 """
 
 from .admission import G10Admission, inspect_g10
@@ -92,6 +94,15 @@ from .rebuild import (
     rebuild_ligand_from_pdbqt,
 )
 from .receptor import validate_receptor_contract
+from .residues import (
+    RESIDUE_REASON_CODES,
+    RESIDUE_WANTED,
+    ResidueDecisions,
+    decide_admitted_residues,
+    decide_residues,
+    replay_residue_decisions,
+    residue_decision_problems,
+)
 
 __all__ = [
     "ASSEMBLY_REASON_CODES",
@@ -112,6 +123,8 @@ __all__ = [
     "REBUILD_REASON_CODES",
     "REBUILD_STATUSES",
     "RECORD_SCHEMAS",
+    "RESIDUE_REASON_CODES",
+    "RESIDUE_WANTED",
     "ROLES",
     "SOURCE_HYDROGEN_ORIGINS",
     "STATE_DERIVATION",
@@ -128,6 +141,7 @@ __all__ = [
     "LigandState",
     "NON_NATIVE_CATEGORIES",
     "PROTEIN_ENTITY_TYPES",
+    "ResidueDecisions",
     "build_atom_mapping",
     "check_links",
     "component_decision_problems",
@@ -135,7 +149,9 @@ __all__ = [
     "cross_check_ligand",
     "cross_check_record_problems",
     "decide_admitted_components",
+    "decide_admitted_residues",
     "decide_components",
+    "decide_residues",
     "enumerate_admitted_assembly",
     "enumerate_assembly",
     "inspect_g10",
@@ -148,6 +164,8 @@ __all__ = [
     "rebuild_ligand_from_pdbqt",
     "replay_component_decisions",
     "replay_ligand_integration",
+    "replay_residue_decisions",
+    "residue_decision_problems",
     "resolve_ligand_state",
     "validate_protocol",
     "validate_receptor_contract",
