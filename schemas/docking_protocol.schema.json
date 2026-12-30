@@ -1,0 +1,1388 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/docking_protocol.schema.json",
+  "title": "G11 docking protocol",
+  "description": "Researcher-confirmed preparation, tool, box, sampling, acceptance, tolerance, QC, status-summary and confirmation-source decisions for M3-M5. Every field is required and no scientific default is supplied. The derived protocol_id is deliberately absent: validators compute PROT-<sha256> from canonical JSON and reject inputs carrying protocol_id. Synthetic fixtures must identify themselves as synthetic_fixture. A policy whose meaning depends on content outside this document (a rule set, a model, a template map or an explicit decision record) binds that content through a rule reference; a self-describing policy carries null for it. Because the references are protocol content, any change of a bound rule changes protocol_id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "protocol_version",
+    "change_reason",
+    "confirmation_source",
+    "preparation",
+    "tool_versions",
+    "box",
+    "sampling",
+    "criteria_ranking",
+    "tolerances",
+    "qc",
+    "status_summary"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "protocol_version": {
+      "$ref": "#/$defs/version_label"
+    },
+    "change_reason": {
+      "$ref": "#/$defs/non_empty_text"
+    },
+    "confirmation_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_type",
+        "reference",
+        "confirmed_by",
+        "recorded_on"
+      ],
+      "properties": {
+        "source_type": {
+          "enum": [
+            "researcher_record",
+            "institutional_record",
+            "synthetic_fixture"
+          ]
+        },
+        "reference": {
+          "$ref": "#/$defs/non_empty_text"
+        },
+        "confirmed_by": {
+          "$ref": "#/$defs/non_empty_text"
+        },
+        "recorded_on": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      }
+    },
+    "preparation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "receptor",
+        "ligand",
+        "meeko"
+      ],
+      "properties": {
+        "receptor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "input_format",
+            "assembly_mode",
+            "protein_chain_policy",
+            "water_policy",
+            "metal_policy",
+            "cofactor_policy",
+            "other_ligand_policy",
+            "component_rules",
+            "native_control_policy",
+            "alternate_location_policy",
+            "alternate_location_rule",
+            "missing_atom_policy",
+            "missing_atom_rule",
+            "protonation_policy",
+            "protonation_rule",
+            "modified_residue_policy",
+            "modified_residue_rule",
+            "output_formats"
+          ],
+          "properties": {
+            "input_format": {
+              "const": "mmcif"
+            },
+            "assembly_mode": {
+              "const": "explicit_instances_only"
+            },
+            "protein_chain_policy": {
+              "enum": [
+                "declared_receptor_chain_only",
+                "all_assembly_protein_chains"
+              ]
+            },
+            "water_policy": {
+              "$ref": "#/$defs/component_policy"
+            },
+            "metal_policy": {
+              "$ref": "#/$defs/component_policy"
+            },
+            "cofactor_policy": {
+              "$ref": "#/$defs/component_policy"
+            },
+            "other_ligand_policy": {
+              "$ref": "#/$defs/component_policy"
+            },
+            "component_rules": {
+              "description": "For each component class, the identity of the per-component disposition rule or decision record bound by that class's explicit_per_component policy. A class whose policy is self-describing (remove_all or retain_all) carries null for its rule; a class with explicit_per_component carries a rule reference.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "water",
+                "metal",
+                "cofactor",
+                "other_ligand"
+              ],
+              "properties": {
+                "water": {
+                  "$ref": "#/$defs/nullable_rule_reference"
+                },
+                "metal": {
+                  "$ref": "#/$defs/nullable_rule_reference"
+                },
+                "cofactor": {
+                  "$ref": "#/$defs/nullable_rule_reference"
+                },
+                "other_ligand": {
+                  "$ref": "#/$defs/nullable_rule_reference"
+                }
+              }
+            },
+            "native_control_policy": {
+              "const": "extract_separately"
+            },
+            "alternate_location_policy": {
+              "enum": [
+                "explicit_per_residue",
+                "highest_occupancy",
+                "first_altloc"
+              ]
+            },
+            "alternate_location_rule": {
+              "description": "Rule or decision record bound by alternate_location_policy when it is explicit_per_residue; null for the self-describing highest_occupancy and first_altloc policies.",
+              "$ref": "#/$defs/nullable_rule_reference"
+            },
+            "missing_atom_policy": {
+              "enum": [
+                "block",
+                "explicit_deletion_only"
+              ]
+            },
+            "missing_atom_rule": {
+              "description": "Rule or decision record bound by missing_atom_policy when it is explicit_deletion_only; null for the self-describing block policy.",
+              "$ref": "#/$defs/nullable_rule_reference"
+            },
+            "protonation_policy": {
+              "enum": [
+                "explicit_per_residue",
+                "locked_template_map"
+              ]
+            },
+            "protonation_rule": {
+              "description": "Identity of the external protonation decision record or locked template map that protonation_policy binds. Both receptor protonation policies depend on external content, so this reference is never null.",
+              "$ref": "#/$defs/rule_reference"
+            },
+            "modified_residue_policy": {
+              "enum": [
+                "block",
+                "explicit_template_only"
+              ]
+            },
+            "modified_residue_rule": {
+              "description": "Rule or decision record bound by modified_residue_policy when it is explicit_template_only; null for the self-describing block policy.",
+              "$ref": "#/$defs/nullable_rule_reference"
+            },
+            "output_formats": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "prefixItems": [
+                {
+                  "const": "pdbqt"
+                },
+                {
+                  "const": "pdb"
+                }
+              ],
+              "items": false
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "water_policy": {
+                    "const": "explicit_per_component"
+                  }
+                },
+                "required": [
+                  "water_policy"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "component_rules": {
+                    "properties": {
+                      "water": {
+                        "$ref": "#/$defs/rule_reference"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "component_rules": {
+                    "properties": {
+                      "water": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "metal_policy": {
+                    "const": "explicit_per_component"
+                  }
+                },
+                "required": [
+                  "metal_policy"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "component_rules": {
+                    "properties": {
+                      "metal": {
+                        "$ref": "#/$defs/rule_reference"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "component_rules": {
+                    "properties": {
+                      "metal": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "cofactor_policy": {
+                    "const": "explicit_per_component"
+                  }
+                },
+                "required": [
+                  "cofactor_policy"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "component_rules": {
+                    "properties": {
+                      "cofactor": {
+                        "$ref": "#/$defs/rule_reference"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "component_rules": {
+                    "properties": {
+                      "cofactor": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "other_ligand_policy": {
+                    "const": "explicit_per_component"
+                  }
+                },
+                "required": [
+                  "other_ligand_policy"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "component_rules": {
+                    "properties": {
+                      "other_ligand": {
+                        "$ref": "#/$defs/rule_reference"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "component_rules": {
+                    "properties": {
+                      "other_ligand": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "alternate_location_policy": {
+                    "const": "explicit_per_residue"
+                  }
+                },
+                "required": [
+                  "alternate_location_policy"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "alternate_location_rule": {
+                    "$ref": "#/$defs/rule_reference"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "alternate_location_rule": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "missing_atom_policy": {
+                    "const": "explicit_deletion_only"
+                  }
+                },
+                "required": [
+                  "missing_atom_policy"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "missing_atom_rule": {
+                    "$ref": "#/$defs/rule_reference"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "missing_atom_rule": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "modified_residue_policy": {
+                    "const": "explicit_template_only"
+                  }
+                },
+                "required": [
+                  "modified_residue_policy"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "modified_residue_rule": {
+                    "$ref": "#/$defs/rule_reference"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "modified_residue_rule": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "ligand": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source_structure",
+            "protonation_policy",
+            "protonation_rule",
+            "target_ph",
+            "tautomer_policy",
+            "tautomer_rule",
+            "max_states_per_structure",
+            "stereo_policy",
+            "fragment_policy",
+            "fragment_selection_rule",
+            "charge_difference_policy",
+            "charge_difference_rule",
+            "conformer_count",
+            "embedding_seeds",
+            "force_field_optimize",
+            "force_field",
+            "native_control_source",
+            "native_control_bond_policy",
+            "native_control_start_policy"
+          ],
+          "properties": {
+            "source_structure": {
+              "const": "registered_structure"
+            },
+            "protonation_policy": {
+              "enum": [
+                "preserve_registered",
+                "explicit_ph_model",
+                "explicit_rule_set"
+              ]
+            },
+            "protonation_rule": {
+              "description": "Identity of the protonation model or rule set bound by protonation_policy when it is explicit_ph_model or explicit_rule_set; null for the self-describing preserve_registered policy.",
+              "$ref": "#/$defs/nullable_rule_reference"
+            },
+            "target_ph": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 14
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "tautomer_policy": {
+              "enum": [
+                "preserve_registered",
+                "enumerate_explicit"
+              ]
+            },
+            "tautomer_rule": {
+              "description": "Identity of the tautomer enumeration model or rule set bound by tautomer_policy when it is enumerate_explicit; null for the self-describing preserve_registered policy.",
+              "$ref": "#/$defs/nullable_rule_reference"
+            },
+            "max_states_per_structure": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "stereo_policy": {
+              "enum": [
+                "block_if_unspecified",
+                "preserve_registered"
+              ]
+            },
+            "fragment_policy": {
+              "enum": [
+                "block",
+                "select_explicit_fragment"
+              ]
+            },
+            "fragment_selection_rule": {
+              "description": "Identity of the explicit fragment-selection rule or decision record bound by fragment_policy when it is select_explicit_fragment; null for the self-describing block policy.",
+              "$ref": "#/$defs/nullable_rule_reference"
+            },
+            "charge_difference_policy": {
+              "enum": [
+                "block",
+                "allow_declared_difference"
+              ]
+            },
+            "charge_difference_rule": {
+              "description": "Identity of the explicit charge-difference rule or decision record bound by charge_difference_policy when it is allow_declared_difference; null for the self-describing block policy.",
+              "$ref": "#/$defs/nullable_rule_reference"
+            },
+            "conformer_count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "embedding_seeds": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/seed"
+              }
+            },
+            "force_field_optimize": {
+              "type": "boolean"
+            },
+            "force_field": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/force_field"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "native_control_source": {
+              "enum": [
+                "frozen_mmcif_chem_comp_atom_site",
+                "frozen_mmcif_atom_site"
+              ]
+            },
+            "native_control_bond_policy": {
+              "const": "block_if_incomplete"
+            },
+            "native_control_start_policy": {
+              "const": "independently_generated"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "protonation_policy": {
+                    "const": "explicit_ph_model"
+                  }
+                },
+                "required": [
+                  "protonation_policy"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "target_ph": {
+                    "type": "number"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "target_ph": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "tautomer_policy": {
+                    "const": "preserve_registered"
+                  }
+                },
+                "required": [
+                  "tautomer_policy"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "max_states_per_structure": {
+                    "const": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "force_field_optimize": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "force_field_optimize"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "force_field": {
+                    "$ref": "#/$defs/force_field"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "force_field": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "protonation_policy": {
+                    "enum": [
+                      "explicit_ph_model",
+                      "explicit_rule_set"
+                    ]
+                  }
+                },
+                "required": [
+                  "protonation_policy"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "protonation_rule": {
+                    "$ref": "#/$defs/rule_reference"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "protonation_rule": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "tautomer_policy": {
+                    "const": "enumerate_explicit"
+                  }
+                },
+                "required": [
+                  "tautomer_policy"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "tautomer_rule": {
+                    "$ref": "#/$defs/rule_reference"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "tautomer_rule": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "fragment_policy": {
+                    "const": "select_explicit_fragment"
+                  }
+                },
+                "required": [
+                  "fragment_policy"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "fragment_selection_rule": {
+                    "$ref": "#/$defs/rule_reference"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "fragment_selection_rule": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "charge_difference_policy": {
+                    "const": "allow_declared_difference"
+                  }
+                },
+                "required": [
+                  "charge_difference_policy"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "charge_difference_rule": {
+                    "$ref": "#/$defs/rule_reference"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "charge_difference_rule": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "meeko": {
+          "description": "Explicit Meeko 0.9.0 ligand-preparation configuration that affects PDBQT output. Every property is required and no value is defaulted. charge_model is limited to the partial-charge models available in the confirmed dock stack. merge_these_atom_types is limited to the AD4 hydrogen atom types that Meeko may merge. rigidify_bonds_smarts and rigidify_bonds_indices are parallel lists; indices are zero-based atom positions in the corresponding SMARTS match, matching MoleculePreparation.from_config (the Meeko command-line parser converts its 1-based arguments before calling the library). add_index_map, remove_smiles and bad_charge_ok are fixed engineering constants required for reversible PDBQT atom mapping, SMILES remarks and strict finite-charge validation.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "charge_model",
+            "merge_these_atom_types",
+            "hydrate",
+            "flexible_amides",
+            "rigidify_bonds_smarts",
+            "rigidify_bonds_indices",
+            "rigid_macrocycles",
+            "untyped_macrocycles",
+            "min_ring_size",
+            "max_ring_size",
+            "keep_chorded_rings",
+            "keep_equivalent_rings",
+            "double_bond_penalty",
+            "macrocycle_allow_A",
+            "add_index_map",
+            "remove_smiles",
+            "bad_charge_ok"
+          ],
+          "properties": {
+            "charge_model": {
+              "description": "Meeko partial-charge model. Only models available with the confirmed Meeko 0.9.0 and RDKit stack are allowed; read or optional-model packages are outside this contract.",
+              "enum": [
+                "gasteiger",
+                "zero"
+              ]
+            },
+            "merge_these_atom_types": {
+              "description": "Meeko AD4 hydrogen atom types whose terminal atoms are merged into their heavy-atom neighbours. An empty list keeps every hydrogen explicit in the PDBQT.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "H",
+                  "HD"
+                ]
+              }
+            },
+            "hydrate": {
+              "description": "Passed to Meeko MoleculePreparation.hydrate; true explicitly enables hydrated-docking water placement.",
+              "type": "boolean"
+            },
+            "flexible_amides": {
+              "description": "Passed to Meeko MoleculePreparation.flexible_amides; true allows amide bonds to become rotatable torsions in the PDBQT.",
+              "type": "boolean"
+            },
+            "rigidify_bonds_smarts": {
+              "description": "SMARTS patterns whose selected bonds Meeko makes non-rotatable. Parallel in length and order to rigidify_bonds_indices.",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "rigidify_bonds_indices": {
+              "description": "Zero-based atom-index pairs within each corresponding rigidify_bonds_smarts match. Each pair names two distinct atoms of the bond to rigidify. Different SMARTS entries may reuse the same local index pair.",
+              "type": "array",
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                ],
+                "items": false
+              }
+            },
+            "rigid_macrocycles": {
+              "description": "Passed to Meeko MoleculePreparation.rigid_macrocycles; true keeps macrocycles rigid and prevents Meeko from breaking ring bonds into torsions.",
+              "type": "boolean"
+            },
+            "untyped_macrocycles": {
+              "description": "Passed to Meeko MoleculePreparation.untyped_macrocycles.",
+              "type": "boolean"
+            },
+            "min_ring_size": {
+              "description": "Minimum ring size considered for Meeko macrocycle bond breaking.",
+              "type": "integer",
+              "minimum": 3
+            },
+            "max_ring_size": {
+              "description": "Maximum ring size considered for Meeko macrocycle bond breaking.",
+              "type": "integer",
+              "minimum": 3
+            },
+            "keep_chorded_rings": {
+              "description": "Passed to Meeko MoleculePreparation.keep_chorded_rings.",
+              "type": "boolean"
+            },
+            "keep_equivalent_rings": {
+              "description": "Passed to Meeko MoleculePreparation.keep_equivalent_rings.",
+              "type": "boolean"
+            },
+            "double_bond_penalty": {
+              "description": "Passed unchanged to Meeko MoleculePreparation.double_bond_penalty for macrocycle break scoring.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "macrocycle_allow_A": {
+              "description": "Passed to Meeko MoleculePreparation.macrocycle_allow_A; true permits macrocycle bonds involving atom type A to be broken.",
+              "type": "boolean"
+            },
+            "add_index_map": {
+              "description": "Fixed writer constant. Meeko PDBQT output must contain the REMARK INDEX MAP for reversible atom correspondence.",
+              "const": true
+            },
+            "remove_smiles": {
+              "description": "Fixed writer constant. Meeko PDBQT output must retain the REMARK SMILES used for independent reconstruction.",
+              "const": false
+            },
+            "bad_charge_ok": {
+              "description": "Fixed writer constant. Non-finite or invalid partial charges must fail PDBQT preparation.",
+              "const": false
+            }
+          }
+        }
+      }
+    },
+    "tool_versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rdkit",
+        "meeko",
+        "vina",
+        "posebusters"
+      ],
+      "properties": {
+        "rdkit": {
+          "$ref": "#/$defs/tool_version"
+        },
+        "meeko": {
+          "$ref": "#/$defs/tool_version",
+          "properties": {
+            "version": {"const": "0.9.0"},
+            "source": {"const": "python_package"}
+          }
+        },
+        "vina": {
+          "$ref": "#/$defs/tool_version"
+        },
+        "posebusters": {
+          "$ref": "#/$defs/tool_version"
+        }
+      }
+    },
+    "box": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "by_site_evidence_type",
+        "max_side_angstrom",
+        "advisory_threshold_angstrom",
+        "oversize_policy",
+        "oversize_exhaustiveness_multiplier",
+        "oversize_exhaustiveness_rounding"
+      ],
+      "properties": {
+        "unit": {
+          "const": "angstrom"
+        },
+        "by_site_evidence_type": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "native_ligand",
+            "literature",
+            "pocket_detection"
+          ],
+          "properties": {
+            "native_ligand": {
+              "$ref": "#/$defs/box_algorithm"
+            },
+            "literature": {
+              "$ref": "#/$defs/box_algorithm"
+            },
+            "pocket_detection": {
+              "$ref": "#/$defs/box_algorithm"
+            }
+          }
+        },
+        "max_side_angstrom": {
+          "description": "Researcher-confirmed hard limit for one box side. A longer side blocks the task under every policy.",
+          "$ref": "#/$defs/positive_number"
+        },
+        "advisory_threshold_angstrom": {
+          "description": "Project-declared advisory limit for one box side, fixed by the project and not a G11 choice. The Vina documentation advises that search spaces larger than 30 x 30 x 30 angstrom should be used only with increased exhaustiveness; a side above this value is a non-blocking reminder unless oversize_policy blocks.",
+          "const": 30
+        },
+        "oversize_policy": {
+          "description": "What a box whose largest side exceeds advisory_threshold_angstrom does: block_over_threshold blocks the task, increase_exhaustiveness multiplies sampling.exhaustiveness by oversize_exhaustiveness_multiplier. The threshold is the advisory value, not a separate G11 threshold.",
+          "enum": [
+            "block_over_threshold",
+            "increase_exhaustiveness"
+          ]
+        },
+        "oversize_exhaustiveness_multiplier": {
+          "description": "Multiplier applied to sampling.exhaustiveness when oversize_policy is increase_exhaustiveness; null otherwise.",
+          "oneOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "oversize_exhaustiveness_rounding": {
+          "description": "Rounding applied to sampling.exhaustiveness multiplied by oversize_exhaustiveness_multiplier in exact decimal arithmetic; required when oversize_policy is increase_exhaustiveness and null otherwise.",
+          "oneOf": [
+            {
+              "enum": [
+                "ceiling",
+                "floor"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "oversize_policy": {
+                "const": "increase_exhaustiveness"
+              }
+            },
+            "required": [
+              "oversize_policy"
+            ]
+          },
+          "then": {
+            "properties": {
+              "oversize_exhaustiveness_multiplier": {
+                "type": "number",
+                "exclusiveMinimum": 1
+              },
+              "oversize_exhaustiveness_rounding": {
+                "enum": [
+                  "ceiling",
+                  "floor"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "oversize_exhaustiveness_multiplier": {
+                "type": "null"
+              },
+              "oversize_exhaustiveness_rounding": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "sampling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scoring_function",
+        "exhaustiveness",
+        "num_modes",
+        "energy_range_kcal_per_mol",
+        "cpu",
+        "seeds"
+      ],
+      "properties": {
+        "scoring_function": {
+          "enum": [
+            "vina",
+            "vinardo"
+          ]
+        },
+        "exhaustiveness": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "num_modes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "energy_range_kcal_per_mol": {
+          "$ref": "#/$defs/positive_number"
+        },
+        "cpu": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seeds": {
+          "description": "Explicit nonzero sampling seeds only. Zero is reserved to avoid automatic seed selection.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/seed",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "criteria_ranking": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order",
+        "top_k_pose_count",
+        "top1_heavy_atom_rmsd_max_angstrom",
+        "best_sampled_heavy_atom_rmsd_max_angstrom",
+        "require_all_selected_qc_checks"
+      ],
+      "properties": {
+        "order": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rank",
+              "criterion"
+            ],
+            "properties": {
+              "rank": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "criterion": {
+                "$ref": "#/$defs/criterion"
+              }
+            }
+          }
+        },
+        "top_k_pose_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "top1_heavy_atom_rmsd_max_angstrom": {
+          "$ref": "#/$defs/positive_number"
+        },
+        "best_sampled_heavy_atom_rmsd_max_angstrom": {
+          "$ref": "#/$defs/positive_number"
+        },
+        "require_all_selected_qc_checks": {
+          "const": true
+        }
+      }
+    },
+    "tolerances": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "score_abs",
+        "pose_heavy_atom_rmsd_angstrom",
+        "prepared_coordinate_angstrom",
+        "pose_coordinate_angstrom"
+      ],
+      "properties": {
+        "score_abs": {
+          "$ref": "#/$defs/positive_number"
+        },
+        "pose_heavy_atom_rmsd_angstrom": {
+          "$ref": "#/$defs/positive_number"
+        },
+        "prepared_coordinate_angstrom": {
+          "$ref": "#/$defs/positive_number"
+        },
+        "pose_coordinate_angstrom": {
+          "$ref": "#/$defs/positive_number"
+        }
+      }
+    },
+    "qc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required_checks",
+        "failure_is_blocking",
+        "output_format",
+        "receptor_input_format",
+        "record_per_pose",
+        "posebusters_mode"
+      ],
+      "properties": {
+        "required_checks": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "bond_lengths",
+              "bond_angles",
+              "internal_clashes",
+              "protein_ligand_clashes",
+              "tetrahedral_chirality",
+              "double_bond_stereo",
+              "aromatic_ring_flatness",
+              "minimum_distance_to_receptor",
+              "stereo_preservation"
+            ]
+          }
+        },
+        "failure_is_blocking": {
+          "const": true
+        },
+        "output_format": {
+          "const": "sdf"
+        },
+        "receptor_input_format": {
+          "const": "pdb"
+        },
+        "record_per_pose": {
+          "const": true
+        },
+        "posebusters_mode": {
+          "enum": [
+            "dock",
+            "redock"
+          ]
+        }
+      }
+    },
+    "status_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ligand_states",
+        "conformers",
+        "seeds",
+        "outcome_precedence",
+        "never_promote_incomplete"
+      ],
+      "properties": {
+        "ligand_states": {
+          "enum": [
+            "evaluate_each_state_separately",
+            "require_all_states"
+          ]
+        },
+        "conformers": {
+          "enum": [
+            "evaluate_each_conformer_separately",
+            "require_all_conformers"
+          ]
+        },
+        "seeds": {
+          "enum": [
+            "report_each_seed_and_stability",
+            "require_all_seeds"
+          ]
+        },
+        "outcome_precedence": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rank",
+              "outcome"
+            ],
+            "properties": {
+              "rank": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "outcome": {
+                "$ref": "#/$defs/outcome"
+              }
+            }
+          }
+        },
+        "never_promote_incomplete": {
+          "const": true
+        }
+      }
+    }
+  },
+  "$defs": {
+    "non_empty_text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "version_label": {
+      "type": "string",
+      "pattern": "^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$",
+      "not": {
+        "enum": [
+          "latest",
+          "any",
+          "unknown",
+          "unspecified"
+        ]
+      }
+    },
+    "rule_reference": {
+      "description": "Identity of an external record that a delegating policy depends on: a rule set, a protonation or tautomer model, a template map, or an explicit per-residue, per-component, fragment or charge-difference decision record. content_sha256 is the SHA-256 of the exact bytes of that record. Within one protocol, a (rule_id, rule_version) pair may bind only one content_sha256; different rule IDs may reference identical bytes and one rule_id may carry multiple versions. The reference is protocol content, so any change of rule_id, rule_version or content_sha256 changes protocol_id. Whether a record with this identity and hash exists is checked later, when preparation runs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "rule_version",
+        "content_sha256"
+      ],
+      "properties": {
+        "rule_id": {
+          "description": "Stable identifier of the rule record; explicit, never a placeholder such as latest or unknown.",
+          "type": "string",
+          "pattern": "^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$",
+          "not": {
+            "enum": [
+              "latest",
+              "any",
+              "unknown",
+              "unspecified"
+            ]
+          }
+        },
+        "rule_version": {
+          "$ref": "#/$defs/version_label"
+        },
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "nullable_rule_reference": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/rule_reference"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "positive_number": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "component_policy": {
+      "enum": [
+        "remove_all",
+        "retain_all",
+        "explicit_per_component"
+      ]
+    },
+    "force_field": {
+      "enum": [
+        "mmff94",
+        "mmff94s",
+        "uff"
+      ]
+    },
+    "tool_source": {
+      "enum": [
+        "python_package",
+        "standalone_binary",
+        "conda_package",
+        "source_build"
+      ]
+    },
+    "tool_version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "source"
+      ],
+      "properties": {
+        "version": {
+          "$ref": "#/$defs/version_label"
+        },
+        "source": {
+          "$ref": "#/$defs/tool_source"
+        }
+      }
+    },
+    "box_algorithm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "padding_definition",
+        "padding_angstrom",
+        "ligand_clearance_angstrom"
+      ],
+      "properties": {
+        "algorithm": {
+          "enum": [
+            "control_heavy_atoms_padded_aabb",
+            "site_residue_heavy_atoms_padded_aabb"
+          ]
+        },
+        "padding_definition": {
+          "description": "How padding_angstrom is applied to the axis-aligned bounding box of the basis atoms. expand_each_face_by_padding moves each of the six faces outward by padding_angstrom, so each side equals the basis extent plus twice the padding. This single value is a structural definition of a padded AABB, not a G11 choice.",
+          "enum": [
+            "expand_each_face_by_padding"
+          ]
+        },
+        "padding_angstrom": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ligand_clearance_angstrom": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "criterion": {
+      "enum": [
+        "required_pose_qc",
+        "redocking_top1_heavy_atom_rmsd",
+        "redocking_best_sampled_heavy_atom_rmsd",
+        "docking_score"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "blocked",
+        "failed",
+        "partial",
+        "not_applicable",
+        "not_run",
+        "passed"
+      ]
+    }
+  }
+}

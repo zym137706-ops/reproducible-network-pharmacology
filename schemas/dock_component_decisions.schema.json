@@ -1,0 +1,821 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_component_decisions.schema.json",
+  "title": "Dock component decisions and replay record",
+  "description": "Per-instance disposition decisions for water, metal, cofactor, native control and other ligands of one explicit assembly under one locked protocol. Every observed non-protein occurrence (label_asym_id, auth_asym_id, auth_seq_num, ins_code) has at most one row across all five categories (uniqueness across categories, sorting, native-control separation, policy/decision consistency and reason-code order are checked by runtime semantic guards and full replay). Each row records decision, policy, basis text and the bound rule reference (null for self-describing remove_all/retain_all/extract_separately policies). Native control is separated from the docking receptor (separated) and never kept or removed there. Status decided means component decisions are resolved; it is not dock_receptor_preparation.prepared and does not claim receptor PDB/PDBQT outputs, binding or G11 authorization.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "receptor_id",
+    "pdb_id",
+    "assembly_id",
+    "protocol_id",
+    "status",
+    "source",
+    "native_control_target",
+    "retained_protein_chains",
+    "component_classes",
+    "component_decisions",
+    "reason_codes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "receptor_id": {
+      "description": "Existing receptor contract: REC- plus 12 lower-case hex digits, shared with receptor records and preparation task rows.",
+      "type": "string",
+      "pattern": "^REC-[0-9a-f]{12}$"
+    },
+    "pdb_id": {
+      "description": "Four-character PDB-style structure identifier.",
+      "type": "string",
+      "pattern": "^[0-9A-Za-z]{4}$"
+    },
+    "assembly_id": {
+      "description": "Assembly identifier selected by G10; non-empty single-line text.",
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "protocol_id": {
+      "description": "Content-derived identifier of the locked G11 preparation protocol: PROT- plus the full 64 lower-case hex digits of its SHA-256.",
+      "type": "string",
+      "pattern": "^PROT-[0-9a-f]{64}$"
+    },
+    "status": {
+      "enum": [
+        "decided",
+        "blocked"
+      ]
+    },
+    "source": {
+      "description": "The frozen acquisition record and mmCIF file from which the receptor coordinates were read.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "acquisition_id",
+        "acquisition_record_sha256",
+        "structure_file",
+        "model_count",
+        "requires_symmetry_expansion"
+      ],
+      "properties": {
+        "acquisition_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "acquisition_record_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "structure_file": {
+          "$ref": "#/$defs/acquisition_file_ref"
+        },
+        "model_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "requires_symmetry_expansion": {
+          "type": "boolean"
+        }
+      }
+    },
+    "native_control_target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comp_id",
+        "label_asym_id"
+      ],
+      "properties": {
+        "comp_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "label_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        }
+      }
+    },
+    "retained_protein_chains": {
+      "description": "Protein chain instances retained in the prepared receptor. Different label_asym_id values identify different instances of the same entity.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entity_id",
+          "label_asym_id",
+          "auth_asym_id"
+        ],
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "label_asym_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "auth_asym_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          }
+        }
+      }
+    },
+    "component_classes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "comp_id",
+          "category"
+        ],
+        "properties": {
+          "comp_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "category": {
+            "enum": [
+              "water",
+              "metal",
+              "cofactor",
+              "other_ligand"
+            ]
+          }
+        }
+      }
+    },
+    "component_decisions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "water",
+        "metal",
+        "cofactor",
+        "native_control",
+        "other_ligand"
+      ],
+      "properties": {
+        "water": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/component_decision"
+          }
+        },
+        "metal": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/component_decision"
+          }
+        },
+        "cofactor": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/component_decision"
+          }
+        },
+        "native_control": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/native_control_decision"
+          }
+        },
+        "other_ligand": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/component_decision"
+          }
+        }
+      }
+    },
+    "reason_codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/reason_code"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "decided"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "retained_protein_chains": {
+            "minItems": 1
+          },
+          "reason_codes": {
+            "maxItems": 0
+          },
+          "component_decisions": {
+            "properties": {
+              "water": {
+                "not": {
+                  "contains": {
+                    "properties": {
+                      "decision": {
+                        "const": "blocked"
+                      }
+                    },
+                    "required": [
+                      "decision"
+                    ]
+                  }
+                }
+              },
+              "metal": {
+                "not": {
+                  "contains": {
+                    "properties": {
+                      "decision": {
+                        "const": "blocked"
+                      }
+                    },
+                    "required": [
+                      "decision"
+                    ]
+                  }
+                }
+              },
+              "cofactor": {
+                "not": {
+                  "contains": {
+                    "properties": {
+                      "decision": {
+                        "const": "blocked"
+                      }
+                    },
+                    "required": [
+                      "decision"
+                    ]
+                  }
+                }
+              },
+              "native_control": {
+                "minItems": 1,
+                "not": {
+                  "contains": {
+                    "properties": {
+                      "decision": {
+                        "const": "blocked"
+                      }
+                    },
+                    "required": [
+                      "decision"
+                    ]
+                  }
+                }
+              },
+              "other_ligand": {
+                "not": {
+                  "contains": {
+                    "properties": {
+                      "decision": {
+                        "const": "blocked"
+                      }
+                    },
+                    "required": [
+                      "decision"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "properties": {
+              "model_count": {
+                "minimum": 2
+              }
+            },
+            "required": [
+              "model_count"
+            ]
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "multiple_models"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "not": {
+              "contains": {
+                "const": "multiple_models"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "properties": {
+              "requires_symmetry_expansion": {
+                "const": true
+              }
+            },
+            "required": [
+              "requires_symmetry_expansion"
+            ]
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "symmetry_expansion_required"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "not": {
+              "contains": {
+                "const": "symmetry_expansion_required"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "retained_protein_chains": {
+            "maxItems": 0
+          }
+        },
+        "required": [
+          "retained_protein_chains"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "no_retained_protein_chain"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "not": {
+              "contains": {
+                "const": "no_retained_protein_chain"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "properties": {
+              "component_decisions": {
+                "properties": {
+                  "water": {
+                    "contains": {
+                      "$ref": "#/$defs/blocked_component"
+                    }
+                  }
+                },
+                "required": [
+                  "water"
+                ]
+              }
+            },
+            "required": [
+              "component_decisions"
+            ]
+          },
+          {
+            "properties": {
+              "component_decisions": {
+                "properties": {
+                  "metal": {
+                    "contains": {
+                      "$ref": "#/$defs/blocked_component"
+                    }
+                  }
+                },
+                "required": [
+                  "metal"
+                ]
+              }
+            },
+            "required": [
+              "component_decisions"
+            ]
+          },
+          {
+            "properties": {
+              "component_decisions": {
+                "properties": {
+                  "cofactor": {
+                    "contains": {
+                      "$ref": "#/$defs/blocked_component"
+                    }
+                  }
+                },
+                "required": [
+                  "cofactor"
+                ]
+              }
+            },
+            "required": [
+              "component_decisions"
+            ]
+          },
+          {
+            "properties": {
+              "component_decisions": {
+                "properties": {
+                  "native_control": {
+                    "contains": {
+                      "$ref": "#/$defs/blocked_component"
+                    }
+                  }
+                },
+                "required": [
+                  "native_control"
+                ]
+              }
+            },
+            "required": [
+              "component_decisions"
+            ]
+          },
+          {
+            "properties": {
+              "component_decisions": {
+                "properties": {
+                  "other_ligand": {
+                    "contains": {
+                      "$ref": "#/$defs/blocked_component"
+                    }
+                  }
+                },
+                "required": [
+                  "other_ligand"
+                ]
+              }
+            },
+            "required": [
+              "component_decisions"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "component_decision_blocked"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "not": {
+              "contains": {
+                "const": "component_decision_blocked"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "acquisition_file_ref": {
+      "description": "A frozen acquisition file relative to the acquisition directory and the SHA-256 of its exact bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "description": "Path relative to the acquisition directory, POSIX separators.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "version_label": {
+      "type": "string",
+      "pattern": "^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$",
+      "not": {
+        "enum": [
+          "latest",
+          "any",
+          "unknown",
+          "unspecified"
+        ]
+      }
+    },
+    "rule_reference": {
+      "description": "Identity of an external record that a delegating policy depends on: a rule set, a protonation or tautomer model, a template map, or an explicit per-residue, per-component, fragment or charge-difference decision record. content_sha256 is the SHA-256 of the exact bytes of that record. Within one protocol, a (rule_id, rule_version) pair may bind only one content_sha256; different rule IDs may reference identical bytes and one rule_id may carry multiple versions. The reference is protocol content, so any change of rule_id, rule_version or content_sha256 changes protocol_id. Whether a record with this identity and hash exists is checked later, when preparation runs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "rule_version",
+        "content_sha256"
+      ],
+      "properties": {
+        "rule_id": {
+          "description": "Stable identifier of the rule record; explicit, never a placeholder such as latest or unknown.",
+          "type": "string",
+          "pattern": "^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$",
+          "not": {
+            "enum": [
+              "latest",
+              "any",
+              "unknown",
+              "unspecified"
+            ]
+          }
+        },
+        "rule_version": {
+          "$ref": "#/$defs/version_label"
+        },
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "nullable_rule_reference": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/rule_reference"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "component_decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comp_id",
+        "label_asym_id",
+        "auth_asym_id",
+        "auth_seq_num",
+        "ins_code",
+        "decision",
+        "reason",
+        "policy",
+        "rule"
+      ],
+      "properties": {
+        "comp_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "label_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_seq_num": {
+          "type": "integer"
+        },
+        "ins_code": {
+          "type": "string",
+          "pattern": "^[A-Za-z]?$"
+        },
+        "decision": {
+          "enum": [
+            "kept",
+            "removed",
+            "blocked"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+        },
+        "policy": {
+          "enum": [
+            "explicit_per_component",
+            "remove_all",
+            "retain_all"
+          ]
+        },
+        "rule": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/rule_reference"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "policy": {
+                "const": "explicit_per_component"
+              }
+            },
+            "required": [
+              "policy"
+            ]
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "$ref": "#/$defs/rule_reference"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "rule": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "native_control_decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comp_id",
+        "label_asym_id",
+        "auth_asym_id",
+        "auth_seq_num",
+        "ins_code",
+        "decision",
+        "reason",
+        "policy",
+        "rule"
+      ],
+      "properties": {
+        "comp_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "label_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_seq_num": {
+          "type": "integer"
+        },
+        "ins_code": {
+          "type": "string",
+          "pattern": "^[A-Za-z]?$"
+        },
+        "decision": {
+          "enum": [
+            "separated",
+            "blocked"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+        },
+        "policy": {
+          "const": "extract_separately"
+        },
+        "rule": {
+          "type": "null"
+        }
+      }
+    },
+    "blocked_component": {
+      "properties": {
+        "decision": {
+          "const": "blocked"
+        }
+      },
+      "required": [
+        "decision"
+      ]
+    },
+    "reason_code": {
+      "enum": [
+        "assembly_blocked",
+        "component_decision_blocked",
+        "component_rule_coverage_missing",
+        "component_rule_duplicate",
+        "component_rule_hash_mismatch",
+        "component_rule_invalid",
+        "component_rule_missing",
+        "critical_cofactor_unexpressed",
+        "multiple_models",
+        "native_control_absent",
+        "no_retained_protein_chain",
+        "symmetry_expansion_required"
+      ]
+    }
+  }
+}

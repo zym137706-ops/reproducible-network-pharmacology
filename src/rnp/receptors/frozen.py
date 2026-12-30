@@ -16,7 +16,7 @@ from typing import Any
 
 from ..acquire.endpoints import ROLE_ENTRY, ROLE_GRAPHQL, ROLE_MMCIF, ROLE_UNIPROT
 from ..acquire.freeze import RECORD_FILENAME, verify_acquisition
-from ..errors import InputError
+from ..errors import InputError, describe
 from .mmcif import Block, MmcifError, read_mmcf
 
 #: The mmCIF categories and tags the receptor check reads (lower case, without the underscore);
@@ -117,6 +117,11 @@ class FrozenFiles:
     entry: dict[str, Any]
 
 
+def _identifier(value: object) -> str:
+    """Keep the plain spelling of a string identifier; describe anything else safely."""
+    return value if isinstance(value, str) else describe(value)
+
+
 class Acquisition:
     """A frozen acquisition directory that matched its record when it was opened."""
 
@@ -137,7 +142,8 @@ class Acquisition:
         ]
         if not matching:
             raise InputError(
-                f"{self.root}: the acquisition does not contain {pdb_id}:{accession}",
+                f"{self.root}: the acquisition does not contain "
+            f"{_identifier(pdb_id)}:{_identifier(accession)}",
                 details=self.items(),
             )
         requests = {entry["request_id"]: entry for entry in self.record["requests"]}

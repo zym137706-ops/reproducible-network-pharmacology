@@ -6,9 +6,8 @@ from dataclasses import dataclass
 from typing import Any
 
 import jsonschema
-from jsonschema.validators import validator_for
 
-from ..config import load_schema
+from ..config import load_schema, schema_validator
 
 
 @dataclass(frozen=True)
@@ -71,7 +70,7 @@ def schema_problems(schema_name: str, document: Any) -> list[str]:
     """Return schema violations as ``location: message`` strings, sorted by path."""
     if schema_name not in _VALIDATORS:
         schema = load_schema(schema_name)
-        _VALIDATORS[schema_name] = validator_for(schema)(schema)
+        _VALIDATORS[schema_name] = schema_validator(schema)
     validator = _VALIDATORS[schema_name]
     errors = sorted(validator.iter_errors(document), key=lambda error: list(error.absolute_path))
     problems: list[str] = []

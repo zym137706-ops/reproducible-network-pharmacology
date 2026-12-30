@@ -194,3 +194,11 @@ def test_every_spec_is_frozen_as_its_own_item(tmp_path):
     acquisition = open_acquisition(out)
     assert acquisition.items() == ["9ZZZ:P00918", "9ZZY:P07751"]
     assert acquisition.item("9ZZY", "P07751").mmcif.name == "9ZZY"
+
+def test_an_item_lookup_with_unprintable_identifiers_is_refused(tmp_path):
+    out = freeze(tmp_path, BASE)
+    acquisition = open_acquisition(out)
+    with pytest.raises(InputError) as caught:
+        acquisition.item("9ZZZ", 10**5000)
+    assert "does not contain 9ZZZ:<int outside printable range>" in caught.value.message
+    assert caught.value.details == ["9ZZZ:P00918"]

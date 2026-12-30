@@ -1,0 +1,4016 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_cross_check.schema.json",
+  "title": "Dock ligand seven-item cross-check",
+  "description": "Item-by-item cross-check of one prepared ligand conformer: the source structure, the prepared SDF molecule, the written PDBQT, the atom mapping and the molecule independently rebuilt from the PDBQT are compared under seven named checks, each keeping its own verdict, reason codes, differences and evidence instead of being collapsed into one boolean. The check names equal the booleans of the reconstruction object of the atom mapping record (stereo_match is spelled stereochemistry_match here). A check verdict is passed only when every comparison it makes agrees; failed when any evaluated comparison disagrees, or when the independent rebuild failed because the PDBQT contradicts itself or its structure records are unreadable; not_evaluable when a party the check needs is missing (a rebuild whose REMARK records are insufficient, a charge model that cannot be recomputed) and nothing evaluated disagrees. A rebuild whose REMARK records are insufficient leaves a molecule-dependent check not_evaluable or, when another evaluated comparison already disagrees, failed. status is passed only when all seven checks and the coordinate comparison pass, failed when any of them fails, otherwise not_evaluable. The parties are bound before the checks run (cross_check_ligand re-derives the atom mapping and re-executes the rebuild from the recorded bytes); this report records the evidence of the comparisons, not a binding certificate. A passed report means the written PDBQT represents the prepared SDF molecule as far as these checks see; it is not binding evidence and does not mean the ligand binds, is active or was validated. M3.3.6 record integration links this report in check_links as the optional kind dock_cross_check (together with its atom mapping and dock_pdbqt_rebuild record) and propagates its outcome into the atom mapping and ligand preparation records: passed maps to prepared records and failed or not_evaluable maps to blocked records carrying the reason codes, so an unassessed check never passes. Replay from the bound original bytes is what verifies the report against the original files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ligand_source",
+    "ligand_state_id",
+    "conformer_id",
+    "protocol_id",
+    "status",
+    "reason_codes",
+    "files",
+    "rebuild",
+    "charge_model",
+    "checks",
+    "coordinates",
+    "notes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "ligand_source": {
+      "$ref": "#/$defs/ligand_source"
+    },
+    "ligand_state_id": {
+      "type": "string",
+      "pattern": "^LSTATE-[0-9a-f]{12}$"
+    },
+    "conformer_id": {
+      "type": "string",
+      "pattern": "^CONF-[0-9a-f]{12}$"
+    },
+    "protocol_id": {
+      "type": "string",
+      "pattern": "^PROT-[0-9a-f]{64}$"
+    },
+    "status": {
+      "enum": [
+        "passed",
+        "failed",
+        "not_evaluable"
+      ]
+    },
+    "reason_codes": {
+      "description": "Sorted union of the reason codes of the seven checks and the coordinate comparison, in the enum order of the atom mapping schema.",
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 0,
+      "items": {
+        "$ref": "#/$defs/reason_code"
+      }
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ligand_sdf",
+        "ligand_pdbqt"
+      ],
+      "properties": {
+        "ligand_sdf": {
+          "$ref": "#/$defs/file_ref"
+        },
+        "ligand_pdbqt": {
+          "$ref": "#/$defs/file_ref"
+        }
+      }
+    },
+    "rebuild": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The independent rebuild of the cross-checked PDBQT bytes, re-executed by the cross-check; identified by the hash of the bytes and the toolkit version, because the report is a function of the two.",
+      "required": [
+        "molecule_present",
+        "pdbqt_sha256",
+        "reason_codes",
+        "status",
+        "structure_present",
+        "toolkit_version"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "rebuilt",
+            "failed",
+            "insufficient_information"
+          ]
+        },
+        "reason_codes": {
+          "description": "Reason codes of the independent rebuild, in the enum order of the rebuild schema.",
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 0,
+          "items": {
+            "enum": [
+              "missing_pdbqt_remark",
+              "pdbqt_reconstruction_mismatch",
+              "stereo_conflict",
+              "unsupported_pseudoatom"
+            ]
+          }
+        },
+        "pdbqt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "toolkit_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "structure_present": {
+          "type": "boolean",
+          "description": "Whether the rebuild report carries its structure object (the ATOM records and torsion tree were readable)."
+        },
+        "molecule_present": {
+          "type": "boolean",
+          "description": "Whether the rebuild produced a molecule; true exactly when status is rebuilt."
+        }
+      }
+    },
+    "charge_model": {
+      "enum": [
+        "gasteiger",
+        "zero"
+      ],
+      "description": "preparation.meeko.charge_model of the locked protocol."
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "heavy_atom_graph_match",
+        "bond_orders_match",
+        "aromaticity_match",
+        "formal_charges_match",
+        "partial_charges_valid",
+        "stereochemistry_match",
+        "atom_counts_match"
+      ],
+      "properties": {
+        "heavy_atom_graph_match": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "parties",
+            "reason_codes",
+            "differences",
+            "evidence"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "passed",
+                "failed",
+                "not_evaluable"
+              ]
+            },
+            "parties": {
+              "const": [
+                "source",
+                "sdf",
+                "mapping",
+                "pdbqt",
+                "rebuilt"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/reason_code"
+              }
+            },
+            "differences": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Heavy-atom bond sets of the source, the SDF molecule and the rebuilt molecule (the latter mapped to SDF atoms through the atom mapping), in 0-based index space of each party, every pair sorted ascending and the list sorted.",
+              "required": [
+                "rebuilt",
+                "sdf",
+                "source",
+                "torsion_tree"
+              ],
+              "properties": {
+                "source": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "The heavy-atom graph of the source: the registered state SMILES after fragment selection. Null for a frozen control, whose preparation binds only the component atom ids and elements.",
+                      "required": [
+                        "heavy_atoms",
+                        "heavy_bonds",
+                        "heavy_bonds_by_source_index"
+                      ],
+                      "properties": {
+                        "heavy_atoms": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "heavy_bonds": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "heavy_bonds_by_source_index": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "prefixItems": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            ],
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sdf": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "heavy_atoms",
+                    "heavy_bonds",
+                    "heavy_bonds_by_sdf_index"
+                  ],
+                  "properties": {
+                    "heavy_atoms": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "heavy_bonds": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "heavy_bonds_by_sdf_index": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "minItems": 0,
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "prefixItems": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        ],
+                        "items": false
+                      }
+                    }
+                  }
+                },
+                "rebuilt": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "heavy_atoms",
+                        "heavy_bonds",
+                        "heavy_bonds_by_sdf_index"
+                      ],
+                      "properties": {
+                        "heavy_atoms": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "heavy_bonds": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "heavy_bonds_by_sdf_index": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "prefixItems": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            ],
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "torsion_tree": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "Every BRANCH of the PDBQT torsion tree (parent, first atom) mapped to SDF atoms; taken from the structure records, not from a REMARK.",
+                      "required": [
+                        "branch_count",
+                        "branch_edges_by_sdf_index"
+                      ],
+                      "properties": {
+                        "branch_count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "branch_edges_by_sdf_index": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "prefixItems": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            ],
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "maxItems": 0
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "contains": {
+                      "const": "pdbqt_reconstruction_mismatch"
+                    }
+                  },
+                  "differences": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "bond_orders_match": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "parties",
+            "reason_codes",
+            "differences",
+            "evidence"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "passed",
+                "failed",
+                "not_evaluable"
+              ]
+            },
+            "parties": {
+              "const": [
+                "sdf",
+                "mapping",
+                "rebuilt"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/reason_code"
+              }
+            },
+            "differences": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Every bond of the SDF molecule whose two atoms are both PDBQT atoms (heavy or retained hydrogen), by SDF atom pair, against the bond table of the rebuilt molecule mapped to SDF atoms. Bond types are the toolkit's bond types after sanitization: an aromatic bond is 'aromatic' on both sides, others single, double or triple. SDF bonds to merged hydrogens have no PDBQT counterpart and are only counted.",
+              "required": [
+                "comparison_form",
+                "rebuilt",
+                "sdf"
+              ],
+              "properties": {
+                "comparison_form": {
+                  "const": "sanitized_toolkit_bond_types"
+                },
+                "sdf": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "bonds",
+                    "bonds_by_sdf_index",
+                    "bonds_to_merged_hydrogens",
+                    "by_type"
+                  ],
+                  "properties": {
+                    "bonds": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "bonds_to_merged_hydrogens": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "by_type": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "aromatic",
+                        "double",
+                        "single",
+                        "triple"
+                      ],
+                      "properties": {
+                        "single": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "double": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "triple": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "aromatic": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "bonds_by_sdf_index": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "minItems": 0,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "atoms",
+                          "bond_type"
+                        ],
+                        "properties": {
+                          "atoms": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "prefixItems": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            ],
+                            "items": false
+                          },
+                          "bond_type": {
+                            "enum": [
+                              "single",
+                              "double",
+                              "triple",
+                              "aromatic"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "rebuilt": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "bonds",
+                        "bonds_by_sdf_index",
+                        "by_type"
+                      ],
+                      "properties": {
+                        "bonds": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "by_type": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "aromatic",
+                            "double",
+                            "single",
+                            "triple"
+                          ],
+                          "properties": {
+                            "single": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "double": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "triple": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "aromatic": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          }
+                        },
+                        "bonds_by_sdf_index": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "atoms",
+                              "bond_type"
+                            ],
+                            "properties": {
+                              "atoms": {
+                                "type": "array",
+                                "minItems": 2,
+                                "maxItems": 2,
+                                "prefixItems": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                ],
+                                "items": false
+                              },
+                              "bond_type": {
+                                "enum": [
+                                  "single",
+                                  "double",
+                                  "triple",
+                                  "aromatic"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "maxItems": 0
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "contains": {
+                      "const": "pdbqt_reconstruction_mismatch"
+                    }
+                  },
+                  "differences": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "aromaticity_match": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "parties",
+            "reason_codes",
+            "differences",
+            "evidence"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "passed",
+                "failed",
+                "not_evaluable"
+              ]
+            },
+            "parties": {
+              "const": [
+                "sdf",
+                "mapping",
+                "pdbqt",
+                "rebuilt"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/reason_code"
+              }
+            },
+            "differences": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Aromatic atom and bond sets of the SDF molecule and of the rebuilt molecule (mapped to SDF atoms), plus the PDBQT atoms Meeko typed A. An aromatic carbon is typed A and a type A atom is an aromatic carbon; other elements' AD4 types do not encode aromaticity.",
+              "required": [
+                "ad4_aromatic_carbons",
+                "rebuilt",
+                "sdf"
+              ],
+              "properties": {
+                "sdf": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "aromatic_atoms",
+                    "aromatic_atoms_by_sdf_index",
+                    "aromatic_bonds",
+                    "aromatic_bonds_by_sdf_index"
+                  ],
+                  "properties": {
+                    "aromatic_atoms": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "aromatic_bonds": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "aromatic_atoms_by_sdf_index": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "minItems": 0,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "aromatic_bonds_by_sdf_index": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "minItems": 0,
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "prefixItems": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        ],
+                        "items": false
+                      }
+                    }
+                  }
+                },
+                "rebuilt": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "aromatic_atoms",
+                        "aromatic_atoms_by_sdf_index",
+                        "aromatic_bonds",
+                        "aromatic_bonds_by_sdf_index"
+                      ],
+                      "properties": {
+                        "aromatic_atoms": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "aromatic_bonds": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "aromatic_atoms_by_sdf_index": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "aromatic_bonds_by_sdf_index": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "prefixItems": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            ],
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ad4_aromatic_carbons": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "PDBQT atoms of AD4 type A (aromatic carbon), mapped to SDF atoms.",
+                      "required": [
+                        "atoms_by_sdf_index"
+                      ],
+                      "properties": {
+                        "atoms_by_sdf_index": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "maxItems": 0
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "contains": {
+                      "const": "aromaticity_conflict"
+                    }
+                  },
+                  "differences": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "formal_charges_match": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "parties",
+            "reason_codes",
+            "differences",
+            "evidence"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "passed",
+                "failed",
+                "not_evaluable"
+              ]
+            },
+            "parties": {
+              "const": [
+                "source",
+                "record",
+                "sdf",
+                "mapping",
+                "rebuilt"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/reason_code"
+              }
+            },
+            "differences": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Formal charges per atom and in total: source (declared), preparation record, SDF molecule and rebuilt molecule (mapped to SDF atoms). The source is compared with the SDF only when the record does not declare a net charge change.",
+              "required": [
+                "rebuilt",
+                "record",
+                "sdf",
+                "source"
+              ],
+              "properties": {
+                "source": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Registered structure: formal charges of the parsed state SMILES (net charge and every charged atom by source position). Frozen control: the component net charge of the preparation record and null charged atoms, because per-atom charges of the component table are not bound to the preparation.",
+                  "required": [
+                    "charged_atoms_by_source_index",
+                    "net_charge"
+                  ],
+                  "properties": {
+                    "net_charge": {
+                      "oneOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "charged_atoms_by_source_index": {
+                      "oneOf": [
+                        {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "prefixItems": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ],
+                            "items": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "record": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "net_charge",
+                    "net_charge_change_declared"
+                  ],
+                  "properties": {
+                    "net_charge": {
+                      "oneOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "net_charge_change_declared": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "sdf": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "charged_atoms_by_sdf_index",
+                    "net_charge"
+                  ],
+                  "properties": {
+                    "net_charge": {
+                      "type": "integer"
+                    },
+                    "charged_atoms_by_sdf_index": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "minItems": 0,
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "prefixItems": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "integer"
+                          }
+                        ],
+                        "items": false
+                      }
+                    }
+                  }
+                },
+                "rebuilt": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "charged_atoms_by_sdf_index",
+                        "net_charge"
+                      ],
+                      "properties": {
+                        "net_charge": {
+                          "type": "integer"
+                        },
+                        "charged_atoms_by_sdf_index": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "prefixItems": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ],
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "maxItems": 0
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "contains": {
+                      "const": "pdbqt_reconstruction_mismatch"
+                    }
+                  },
+                  "differences": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "partial_charges_valid": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "parties",
+            "reason_codes",
+            "differences",
+            "evidence"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "passed",
+                "failed",
+                "not_evaluable"
+              ]
+            },
+            "parties": {
+              "const": [
+                "protocol",
+                "sdf",
+                "mapping",
+                "pdbqt"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/reason_code"
+              }
+            },
+            "differences": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Partial charges as written in the PDBQT (three decimals). A charge is valid when it is a finite number and equals the charge model's value for its SDF atoms within half a unit of the last written decimal (deviation_bound = 0.0005 plus floating-point noise). Charges are read from the ATOM records of the cross-checked bytes. The deviation of the written sum from the net formal charge is evidence only: it follows from the charge model and the rounding.",
+              "required": [
+                "charge_model",
+                "formal_charge",
+                "max_charge",
+                "min_charge",
+                "model",
+                "net_deviation_from_formal_charge",
+                "non_finite_charges",
+                "pdbqt_atoms",
+                "sum_charge"
+              ],
+              "properties": {
+                "charge_model": {
+                  "enum": [
+                    "gasteiger",
+                    "zero"
+                  ]
+                },
+                "pdbqt_atoms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "min_charge": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "max_charge": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sum_charge": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "formal_charge": {
+                  "type": "integer"
+                },
+                "net_deviation_from_formal_charge": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "non_finite_charges": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "minItems": 0,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "model": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "The charge model recomputed on the SDF molecule without Meeko: toolkit Gasteiger charges (the protocol's gasteiger model) or zeros (the zero model). A PDBQT atom's expected charge is the sum over its own SDF atom and the hydrogens merged into it. Null when the model cannot be recomputed independently (a molecule containing Mg, Ca, Mn, Fe, Zn or Se, which Meeko removes or retypes first).",
+                      "required": [
+                        "deviation_bound",
+                        "deviations",
+                        "max_abs_deviation",
+                        "method",
+                        "model_sum"
+                      ],
+                      "properties": {
+                        "method": {
+                          "enum": [
+                            "toolkit_gasteiger",
+                            "zero"
+                          ]
+                        },
+                        "model_sum": {
+                          "type": "number",
+                          "minimum": -1.7976931348623157e308,
+                          "maximum": 1.7976931348623157e308
+                        },
+                        "max_abs_deviation": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "deviation_bound": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "deviations": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "expected",
+                              "pdbqt_atom_index",
+                              "written"
+                            ],
+                            "properties": {
+                              "pdbqt_atom_index": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "written": {
+                                "type": "number"
+                              },
+                              "expected": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "maxItems": 0
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "contains": {
+                      "const": "partial_charge_invalid"
+                    }
+                  },
+                  "differences": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "stereochemistry_match": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "parties",
+            "reason_codes",
+            "differences",
+            "evidence"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "passed",
+                "failed",
+                "not_evaluable"
+              ]
+            },
+            "parties": {
+              "const": [
+                "source",
+                "record",
+                "sdf",
+                "mapping",
+                "pdbqt",
+                "rebuilt"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/reason_code"
+              }
+            },
+            "differences": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Stereo labels perceived from the SDF coordinates, perceived from the PDBQT coordinates (the rebuilt molecule) and declared by the REMARK SMILES, all in SDF atom space; for a registered structure also the labels the source SMILES declares. Source labels are compared with the SDF only when the preparation record says stereo was preserved.",
+              "required": [
+                "rebuilt",
+                "record",
+                "sdf",
+                "source",
+                "source_undeclared"
+              ],
+              "properties": {
+                "source": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "Stereo labels declared by the registered state SMILES, by source position. Null for a frozen control: the stereo of its crystal reference is not bound to the preparation as per-atom labels.",
+                      "required": [
+                        "declared_atoms_by_source_index",
+                        "declared_bonds_by_source_index"
+                      ],
+                      "properties": {
+                        "declared_atoms_by_source_index": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "prefixItems": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[A-Z]+$"
+                              }
+                            ],
+                            "items": false
+                          }
+                        },
+                        "declared_bonds_by_source_index": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "array",
+                            "minItems": 3,
+                            "maxItems": 3,
+                            "prefixItems": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[A-Z]+$"
+                              }
+                            ],
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "record": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "prepared_stereo_status",
+                    "status"
+                  ],
+                  "properties": {
+                    "prepared_stereo_status": {
+                      "enum": [
+                        "none_present",
+                        "defined",
+                        "partially_defined",
+                        "undefined",
+                        "not_assessed"
+                      ]
+                    },
+                    "status": {
+                      "enum": [
+                        "preserved",
+                        "changed",
+                        "not_assessed"
+                      ]
+                    }
+                  }
+                },
+                "sdf": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "perceived_atoms_by_sdf_index",
+                    "perceived_bonds_by_sdf_index"
+                  ],
+                  "properties": {
+                    "perceived_atoms_by_sdf_index": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "minItems": 0,
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "prefixItems": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[A-Z]+$"
+                          }
+                        ],
+                        "items": false
+                      }
+                    },
+                    "perceived_bonds_by_sdf_index": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "minItems": 0,
+                      "items": {
+                        "type": "array",
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "prefixItems": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[A-Z]+$"
+                          }
+                        ],
+                        "items": false
+                      }
+                    }
+                  }
+                },
+                "rebuilt": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "declared_atoms_by_sdf_index",
+                        "declared_bonds_by_sdf_index",
+                        "perceived_atoms_by_sdf_index",
+                        "perceived_bonds_by_sdf_index"
+                      ],
+                      "properties": {
+                        "perceived_atoms_by_sdf_index": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "prefixItems": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[A-Z]+$"
+                              }
+                            ],
+                            "items": false
+                          }
+                        },
+                        "perceived_bonds_by_sdf_index": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "array",
+                            "minItems": 3,
+                            "maxItems": 3,
+                            "prefixItems": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[A-Z]+$"
+                              }
+                            ],
+                            "items": false
+                          }
+                        },
+                        "declared_atoms_by_sdf_index": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "prefixItems": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[A-Z]+$"
+                              }
+                            ],
+                            "items": false
+                          }
+                        },
+                        "declared_bonds_by_sdf_index": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "minItems": 0,
+                          "items": {
+                            "type": "array",
+                            "minItems": 3,
+                            "maxItems": 3,
+                            "prefixItems": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[A-Z]+$"
+                              }
+                            ],
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "source_undeclared": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "minItems": 0,
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "prefixItems": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[A-Z]+$"
+                          }
+                        ],
+                        "items": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "SDF stereo elements (by SDF atom) that the registered SMILES does not declare; recorded, never a failure."
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "maxItems": 0
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "contains": {
+                      "const": "stereo_conflict"
+                    }
+                  },
+                  "differences": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "atom_counts_match": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "parties",
+            "reason_codes",
+            "differences",
+            "evidence"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "passed",
+                "failed",
+                "not_evaluable"
+              ]
+            },
+            "parties": {
+              "const": [
+                "source",
+                "record",
+                "sdf",
+                "mapping",
+                "pdbqt",
+                "rebuilt"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/reason_code"
+              }
+            },
+            "differences": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Atom counts as the source, the preparation record, the SDF molecule, the atom mapping, the PDBQT structure records and the rebuilt molecule each report them, and one line per counted identity; plus the hydrogens of every PDBQT atom as the mapping rows and the rebuild count them (mismatches only).",
+              "required": [
+                "hydrogen_bookkeeping_mismatches",
+                "identities",
+                "mapping",
+                "pdbqt",
+                "rebuilt",
+                "record",
+                "sdf",
+                "source"
+              ],
+              "properties": {
+                "source": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Registered: heavy atoms of the parsed state SMILES; hydrogens null (preparation adds them). Frozen control: heavy_atom_count and hydrogen_atom_count of native_control.",
+                  "required": [
+                    "heavy_atoms",
+                    "hydrogens"
+                  ],
+                  "properties": {
+                    "heavy_atoms": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "hydrogens": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "record": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "explicit_hydrogen_count"
+                  ],
+                  "properties": {
+                    "explicit_hydrogen_count": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "sdf": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "atoms",
+                    "heavy_atoms",
+                    "hydrogens"
+                  ],
+                  "properties": {
+                    "atoms": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "heavy_atoms": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "hydrogens": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "mapping": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "merged_hydrogens",
+                    "pdbqt_atoms",
+                    "pdbqt_heavy_atoms",
+                    "pdbqt_nonpolar_hydrogens",
+                    "pdbqt_polar_hydrogens",
+                    "rows",
+                    "sdf_atoms",
+                    "sdf_heavy_atoms",
+                    "source_heavy_atoms"
+                  ],
+                  "properties": {
+                    "rows": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "source_heavy_atoms": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "sdf_atoms": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "sdf_heavy_atoms": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "pdbqt_atoms": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "pdbqt_heavy_atoms": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "pdbqt_polar_hydrogens": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pdbqt_nonpolar_hydrogens": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "merged_hydrogens": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "pdbqt": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "atoms",
+                        "heavy_atoms",
+                        "nonpolar_hydrogens",
+                        "polar_hydrogens"
+                      ],
+                      "properties": {
+                        "atoms": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "heavy_atoms": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "polar_hydrogens": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "nonpolar_hydrogens": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "rebuilt": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "atom_count",
+                        "heavy_atoms",
+                        "hydrogen_atoms",
+                        "merged_hydrogens",
+                        "retained_nonpolar_hydrogens",
+                        "retained_polar_hydrogens"
+                      ],
+                      "properties": {
+                        "atom_count": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "heavy_atoms": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "hydrogen_atoms": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "retained_polar_hydrogens": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "retained_nonpolar_hydrogens": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "merged_hydrogens": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "identities": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One counted quantity as each party reports or derives it; equal is null when a party's value is null, otherwise whether every non-null value is the same.",
+                    "required": [
+                      "equal",
+                      "name",
+                      "parties"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "parties": {
+                        "type": "array",
+                        "uniqueItems": true,
+                        "minItems": 1,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "party",
+                            "value"
+                          ],
+                          "properties": {
+                            "party": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "value": {
+                              "oneOf": [
+                                {
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "equal": {
+                        "oneOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "hydrogen_bookkeeping_mismatches": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "minItems": 0,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "mapping_hydrogens",
+                      "pdbqt_atom_index",
+                      "rebuilt_hydrogens"
+                    ],
+                    "properties": {
+                      "pdbqt_atom_index": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "mapping_hydrogens": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "rebuilt_hydrogens": {
+                        "oneOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "maxItems": 0
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "anyOf": [
+                      {
+                        "contains": {
+                          "const": "heavy_atom_count_mismatch"
+                        }
+                      },
+                      {
+                        "contains": {
+                          "const": "pdbqt_reconstruction_mismatch"
+                        }
+                      }
+                    ]
+                  },
+                  "differences": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "coordinates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verdict",
+        "reason_codes",
+        "differences",
+        "compared_atoms",
+        "max_deviation_angstrom",
+        "max_deviation_atoms",
+        "declared_coordinate_tolerance_angstrom"
+      ],
+      "properties": {
+        "verdict": {
+          "enum": [
+            "passed",
+            "failed",
+            "not_evaluable"
+          ]
+        },
+        "reason_codes": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/reason_code"
+          }
+        },
+        "differences": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 0,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "compared_atoms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_deviation_angstrom": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_deviation_atoms": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "pdbqt_atom_index",
+                "sdf_atom_index"
+              ],
+              "properties": {
+                "pdbqt_atom_index": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "sdf_atom_index": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "declared_coordinate_tolerance_angstrom": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "description": "Coordinate comparison beside the seven checks: for every PDBQT atom the Euclidean distance between its written coordinate and the SDF coordinate of the atom it maps onto. The maximum deviation must not exceed the protocol's tolerances.prepared_coordinate_angstrom; a larger one is coordinate_mismatch. Not one of the seven checks; the mapping record's reconstruction carries both numbers.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "passed"
+              }
+            },
+            "required": [
+              "verdict"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason_codes": {
+                "maxItems": 0
+              },
+              "differences": {
+                "maxItems": 0
+              },
+              "max_deviation_angstrom": {
+                "type": "number",
+                "minimum": 0
+              },
+              "max_deviation_atoms": {
+                "type": "object"
+              },
+              "compared_atoms": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "max_deviation_angstrom",
+              "max_deviation_atoms",
+              "compared_atoms"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "failed"
+              }
+            },
+            "required": [
+              "verdict"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason_codes": {
+                "type": "array",
+                "minItems": 1,
+                "contains": {
+                  "const": "coordinate_mismatch"
+                }
+              },
+              "differences": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "not_evaluable"
+              }
+            },
+            "required": [
+              "verdict"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason_codes": {
+                "minItems": 1
+              },
+              "differences": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "notes": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 0,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "passed"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "maxItems": 0
+          },
+          "checks": {
+            "properties": {
+              "heavy_atom_graph_match": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "bond_orders_match": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "aromaticity_match": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "formal_charges_match": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "partial_charges_valid": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "stereochemistry_match": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "atom_counts_match": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              }
+            }
+          },
+          "coordinates": {
+            "properties": {
+              "verdict": {
+                "const": "passed"
+              }
+            },
+            "required": [
+              "verdict"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "failed"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "minItems": 1
+          }
+        },
+        "anyOf": [
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "heavy_atom_graph_match": {
+                    "properties": {
+                      "verdict": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "bond_orders_match": {
+                    "properties": {
+                      "verdict": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "aromaticity_match": {
+                    "properties": {
+                      "verdict": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "formal_charges_match": {
+                    "properties": {
+                      "verdict": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "partial_charges_valid": {
+                    "properties": {
+                      "verdict": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "stereochemistry_match": {
+                    "properties": {
+                      "verdict": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "atom_counts_match": {
+                    "properties": {
+                      "verdict": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "coordinates": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              }
+            },
+            "required": [
+              "coordinates"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "not_evaluable"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "minItems": 1
+          },
+          "checks": {
+            "properties": {
+              "heavy_atom_graph_match": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "passed",
+                      "not_evaluable"
+                    ]
+                  }
+                }
+              },
+              "bond_orders_match": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "passed",
+                      "not_evaluable"
+                    ]
+                  }
+                }
+              },
+              "aromaticity_match": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "passed",
+                      "not_evaluable"
+                    ]
+                  }
+                }
+              },
+              "formal_charges_match": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "passed",
+                      "not_evaluable"
+                    ]
+                  }
+                }
+              },
+              "partial_charges_valid": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "passed",
+                      "not_evaluable"
+                    ]
+                  }
+                }
+              },
+              "stereochemistry_match": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "passed",
+                      "not_evaluable"
+                    ]
+                  }
+                }
+              },
+              "atom_counts_match": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "passed",
+                      "not_evaluable"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "coordinates": {
+            "properties": {
+              "verdict": {
+                "enum": [
+                  "passed",
+                  "not_evaluable"
+                ]
+              }
+            }
+          }
+        },
+        "anyOf": [
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "heavy_atom_graph_match": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_evaluable"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "bond_orders_match": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_evaluable"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "aromaticity_match": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_evaluable"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "formal_charges_match": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_evaluable"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "partial_charges_valid": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_evaluable"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "stereochemistry_match": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_evaluable"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "atom_counts_match": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_evaluable"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "coordinates": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              }
+            },
+            "required": [
+              "coordinates"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rebuild": {
+            "properties": {
+              "status": {
+                "const": "rebuilt"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "rebuild"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rebuild": {
+            "properties": {
+              "reason_codes": {
+                "maxItems": 0
+              },
+              "molecule_present": {
+                "const": true
+              },
+              "structure_present": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rebuild": {
+            "properties": {
+              "status": {
+                "const": "failed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "rebuild"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rebuild": {
+            "properties": {
+              "reason_codes": {
+                "minItems": 1
+              },
+              "molecule_present": {
+                "const": false
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rebuild": {
+            "properties": {
+              "status": {
+                "const": "insufficient_information"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "rebuild"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rebuild": {
+            "properties": {
+              "reason_codes": {
+                "const": [
+                  "missing_pdbqt_remark"
+                ]
+              },
+              "molecule_present": {
+                "const": false
+              },
+              "structure_present": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rebuild": {
+            "properties": {
+              "molecule_present": {
+                "const": false
+              }
+            },
+            "required": [
+              "molecule_present"
+            ]
+          }
+        },
+        "required": [
+          "rebuild"
+        ]
+      },
+      "then": {
+        "properties": {
+          "checks": {
+            "properties": {
+              "heavy_atom_graph_match": {
+                "properties": {
+                  "evidence": {
+                    "properties": {
+                      "rebuilt": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "evidence"
+                ]
+              },
+              "bond_orders_match": {
+                "properties": {
+                  "evidence": {
+                    "properties": {
+                      "rebuilt": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "evidence"
+                ]
+              },
+              "aromaticity_match": {
+                "properties": {
+                  "evidence": {
+                    "properties": {
+                      "rebuilt": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "evidence"
+                ]
+              },
+              "formal_charges_match": {
+                "properties": {
+                  "evidence": {
+                    "properties": {
+                      "rebuilt": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "evidence"
+                ]
+              },
+              "stereochemistry_match": {
+                "properties": {
+                  "evidence": {
+                    "properties": {
+                      "rebuilt": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "evidence"
+                ]
+              },
+              "atom_counts_match": {
+                "properties": {
+                  "evidence": {
+                    "properties": {
+                      "rebuilt": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "evidence"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rebuild": {
+            "properties": {
+              "status": {
+                "const": "failed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "rebuild"
+        ]
+      },
+      "then": {
+        "properties": {
+          "checks": {
+            "properties": {
+              "heavy_atom_graph_match": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "bond_orders_match": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "aromaticity_match": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "formal_charges_match": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "stereochemistry_match": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "atom_counts_match": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rebuild": {
+            "properties": {
+              "status": {
+                "const": "insufficient_information"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "rebuild"
+        ]
+      },
+      "then": {
+        "properties": {
+          "checks": {
+            "properties": {
+              "heavy_atom_graph_match": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "failed",
+                      "not_evaluable"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "bond_orders_match": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "failed",
+                      "not_evaluable"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "aromaticity_match": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "failed",
+                      "not_evaluable"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "formal_charges_match": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "failed",
+                      "not_evaluable"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "stereochemistry_match": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "failed",
+                      "not_evaluable"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "atom_counts_match": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "failed",
+                      "not_evaluable"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rebuild": {
+            "properties": {
+              "structure_present": {
+                "const": false
+              }
+            },
+            "required": [
+              "structure_present"
+            ]
+          }
+        },
+        "required": [
+          "rebuild"
+        ]
+      },
+      "then": {
+        "properties": {
+          "checks": {
+            "properties": {
+              "partial_charges_valid": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  },
+                  "evidence": {
+                    "properties": {
+                      "pdbqt_atoms": {
+                        "const": 0
+                      },
+                      "min_charge": {
+                        "type": "null"
+                      },
+                      "max_charge": {
+                        "type": "null"
+                      },
+                      "sum_charge": {
+                        "type": "null"
+                      },
+                      "net_deviation_from_formal_charge": {
+                        "type": "null"
+                      },
+                      "non_finite_charges": {
+                        "maxItems": 0
+                      },
+                      "model": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "verdict",
+                  "evidence"
+                ]
+              },
+              "atom_counts_match": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  },
+                  "evidence": {
+                    "properties": {
+                      "pdbqt": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "verdict",
+                  "evidence"
+                ]
+              },
+              "heavy_atom_graph_match": {
+                "properties": {
+                  "evidence": {
+                    "properties": {
+                      "torsion_tree": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "evidence"
+                ]
+              },
+              "aromaticity_match": {
+                "properties": {
+                  "evidence": {
+                    "properties": {
+                      "ad4_aromatic_carbons": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "evidence"
+                ]
+              }
+            }
+          },
+          "coordinates": {
+            "properties": {
+              "verdict": {
+                "const": "failed"
+              },
+              "compared_atoms": {
+                "const": 0
+              },
+              "max_deviation_angstrom": {
+                "type": "null"
+              },
+              "max_deviation_atoms": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "verdict",
+              "compared_atoms",
+              "max_deviation_angstrom",
+              "max_deviation_atoms"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rebuild": {
+            "properties": {
+              "structure_present": {
+                "const": true
+              }
+            },
+            "required": [
+              "structure_present"
+            ]
+          }
+        },
+        "required": [
+          "rebuild"
+        ]
+      },
+      "then": {
+        "properties": {
+          "checks": {
+            "properties": {
+              "partial_charges_valid": {
+                "properties": {
+                  "evidence": {
+                    "properties": {
+                      "pdbqt_atoms": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "evidence"
+                ]
+              }
+            }
+          },
+          "coordinates": {
+            "properties": {
+              "compared_atoms": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "compared_atoms"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checks": {
+            "properties": {
+              "partial_charges_valid": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "checks"
+        ]
+      },
+      "then": {
+        "properties": {
+          "checks": {
+            "properties": {
+              "partial_charges_valid": {
+                "properties": {
+                  "evidence": {
+                    "properties": {
+                      "non_finite_charges": {
+                        "maxItems": 0
+                      },
+                      "model": {
+                        "properties": {
+                          "deviations": {
+                            "maxItems": 0
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "evidence"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "charge_model": {
+            "const": "gasteiger"
+          }
+        },
+        "required": [
+          "charge_model"
+        ]
+      },
+      "then": {
+        "properties": {
+          "checks": {
+            "properties": {
+              "partial_charges_valid": {
+                "properties": {
+                  "evidence": {
+                    "properties": {
+                      "charge_model": {
+                        "const": "gasteiger"
+                      },
+                      "model": {
+                        "properties": {
+                          "method": {
+                            "const": "toolkit_gasteiger"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "evidence"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "charge_model": {
+            "const": "zero"
+          }
+        },
+        "required": [
+          "charge_model"
+        ]
+      },
+      "then": {
+        "properties": {
+          "checks": {
+            "properties": {
+              "partial_charges_valid": {
+                "properties": {
+                  "evidence": {
+                    "properties": {
+                      "charge_model": {
+                        "const": "zero"
+                      },
+                      "model": {
+                        "properties": {
+                          "method": {
+                            "const": "zero"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "evidence"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "checks": {
+            "properties": {
+              "partial_charges_valid": {
+                "properties": {
+                  "evidence": {
+                    "properties": {
+                      "model": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "model"
+                    ]
+                  }
+                },
+                "required": [
+                  "evidence"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "checks"
+        ]
+      },
+      "then": {
+        "properties": {
+          "checks": {
+            "properties": {
+              "partial_charges_valid": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "failed",
+                      "not_evaluable"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "reason_code": {
+      "enum": [
+        "aromaticity_conflict",
+        "coordinate_mismatch",
+        "heavy_atom_count_mismatch",
+        "mapping_incomplete",
+        "missing_pdbqt_remark",
+        "multiple_molecule_setups",
+        "output_missing",
+        "partial_charge_invalid",
+        "pdbqt_reconstruction_mismatch",
+        "preparation_failed",
+        "stereo_conflict",
+        "unsupported_pseudoatom"
+      ],
+      "description": "Reason codes of the atom mapping record. Within one check the code names the class of the failed comparison (pdbqt_reconstruction_mismatch for a heavy-atom graph, bond order, formal charge or count disagreement) and the differences say which parties disagree; a not_evaluable check carries the code of the party that is missing."
+    },
+    "ligand_source": {
+      "description": "Identity of a ligand by its source. registered_structure is a candidate from the structure registry. frozen_control is the G10 native reference, read from the frozen mmCIF of its receptor and identified by entry, component, label chain instance and file hash. A native_reference task must use frozen_control and a candidate task registered_structure; the two sources are not interchangeable.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/registered_ligand"
+        },
+        {
+          "$ref": "#/$defs/frozen_control_ligand"
+        }
+      ]
+    },
+    "registered_ligand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "structure_id"
+      ],
+      "properties": {
+        "kind": {
+          "const": "registered_structure"
+        },
+        "structure_id": {
+          "description": "Existing structure registry contract: STR followed by at least four digits.",
+          "type": "string",
+          "pattern": "^STR[0-9]{4,}$"
+        }
+      }
+    },
+    "frozen_control_ligand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "pdb_id",
+        "control_comp_id",
+        "control_label_asym_id",
+        "structure_file_sha256"
+      ],
+      "properties": {
+        "kind": {
+          "const": "frozen_control"
+        },
+        "pdb_id": {
+          "description": "PDB entry of the frozen structure, as recorded by the receptor record.",
+          "type": "string",
+          "pattern": "^[0-9][A-Z0-9]{3}$"
+        },
+        "control_comp_id": {
+          "description": "Label component identifier of the G10 native reference inside that entry.",
+          "type": "string",
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "control_label_asym_id": {
+          "description": "Label chain instance of the native reference inside that entry.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "structure_file_sha256": {
+          "description": "SHA-256 of the frozen mmCIF bytes the control was read from; the receptor preparation record of the same receptor names the same hash.",
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "relative_path": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+    },
+    "file_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relative_path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    }
+  }
+}

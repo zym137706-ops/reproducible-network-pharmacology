@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from rnp.config import load_config
+from rnp.config import load_config, validate_document
 from rnp.errors import ConfigError
 
 
@@ -90,3 +90,34 @@ def test_non_mapping_config_is_rejected(tmp_path: Path) -> None:
 def test_missing_file_is_rejected(tmp_path: Path) -> None:
     with pytest.raises(ConfigError):
         load_config(tmp_path / "nope.yaml")
+
+_RANGE = "integer exceeds the finite floating-point range"
+
+
+@pytest.mark.parametrize(
+    "document, expected",
+    [
+        ({"project": 10**5000}, f"project: {_RANGE}"),
+        ({10**5000: "x"}, "<root>: JSON object keys must be strings"),
+        ({"project": "x", "inputs": {"compounds": [10**5000]}}, f"inputs.compounds[0]: {_RANGE}"),
+    ],
+)
+def test_unrenderable_values_are_reported_as_config_errors(document, expected):
+    """jsonschema phrases messages with repr; rnp reports the path instead of crashing."""
+    with pytest.raises(ConfigError) as caught:
+        validate_document(document, "run", "cfg")
+    assert any(expected in detail for detail in caught.value.details)
+    "\n".join(caught.value.details).encode("utf-8")
+
+
+def test_config_file_with_an_unprintable_integer_is_reported_at_its_path(tmp_path: Path) -> None:
+    payload = _valid_payload(tmp_path)
+    text = json.dumps(payload).replace('"unit-test"', "9" * 5000)
+    path = tmp_path / "run.yaml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ConfigError) as caught:
+        load_config(path)
+    # The YAML constructor refuses the integer itself (Python's digit limit) before
+    # the schema runs; rnp reports it as a config error instead of a bare ValueError.
+    assert "cannot parse config run.yaml" in caught.value.message
+    assert "integer string conversion" in caught.value.message

@@ -1,0 +1,274 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_component_rule.schema.json",
+  "title": "Dock component disposition rule document",
+  "description": "Offline per-instance disposition rule document decoded strictly from the exact rule_bytes bound by a protocol component_rules reference for an explicit_per_component class (water, metal, cofactor or other_ligand). rule_id, rule_version and category must match that binding at runtime and content_sha256 must equal the SHA-256 of the exact bytes. instance_rules override comp_id_rules for one exact component occurrence (label_asym_id, auth_asym_id, auth_seq_num, ins_code, comp_id); duplicate comp_id in comp_id_rules or duplicate occurrence locator in instance_rules are refused by runtime checks. Cofactor entries declare critical and a nullable offline template; a critical cofactor whose matched entry has a null template is blocked by runtime checks.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "rule_id",
+    "rule_version",
+    "category",
+    "comp_id_rules",
+    "instance_rules"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "rule_id": {
+      "description": "Stable identifier of the rule record; explicit, never a placeholder such as latest or unknown.",
+      "type": "string",
+      "pattern": "^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$",
+      "not": {
+        "enum": [
+          "latest",
+          "any",
+          "unknown",
+          "unspecified"
+        ]
+      }
+    },
+    "rule_version": {
+      "type": "string",
+      "pattern": "^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$",
+      "not": {
+        "enum": [
+          "latest",
+          "any",
+          "unknown",
+          "unspecified"
+        ]
+      }
+    },
+    "category": {
+      "enum": [
+        "water",
+        "metal",
+        "cofactor",
+        "other_ligand"
+      ]
+    },
+    "comp_id_rules": {
+      "type": "array",
+      "uniqueItems": true
+    },
+    "instance_rules": {
+      "type": "array",
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "category": {
+            "const": "cofactor"
+          }
+        },
+        "required": [
+          "category"
+        ]
+      },
+      "then": {
+        "properties": {
+          "comp_id_rules": {
+            "items": {
+              "$ref": "#/$defs/cofactor_comp_id_rule"
+            }
+          },
+          "instance_rules": {
+            "items": {
+              "$ref": "#/$defs/cofactor_instance_rule"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "comp_id_rules": {
+            "items": {
+              "$ref": "#/$defs/general_comp_id_rule"
+            }
+          },
+          "instance_rules": {
+            "items": {
+              "$ref": "#/$defs/general_instance_rule"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "text": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "nullable_text": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/text"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "general_comp_id_rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comp_id",
+        "decision",
+        "reason"
+      ],
+      "properties": {
+        "comp_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "decision": {
+          "enum": [
+            "kept",
+            "removed",
+            "blocked"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "cofactor_comp_id_rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comp_id",
+        "decision",
+        "reason",
+        "critical",
+        "template"
+      ],
+      "properties": {
+        "comp_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "decision": {
+          "enum": [
+            "kept",
+            "removed",
+            "blocked"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/text"
+        },
+        "critical": {
+          "type": "boolean"
+        },
+        "template": {
+          "$ref": "#/$defs/nullable_text"
+        }
+      }
+    },
+    "general_instance_rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comp_id",
+        "decision",
+        "reason",
+        "label_asym_id",
+        "auth_asym_id",
+        "auth_seq_num",
+        "ins_code"
+      ],
+      "properties": {
+        "comp_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "label_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_seq_num": {
+          "type": "integer"
+        },
+        "ins_code": {
+          "type": "string",
+          "pattern": "^[A-Za-z]?$"
+        },
+        "decision": {
+          "enum": [
+            "kept",
+            "removed",
+            "blocked"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "cofactor_instance_rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comp_id",
+        "decision",
+        "reason",
+        "label_asym_id",
+        "auth_asym_id",
+        "auth_seq_num",
+        "ins_code",
+        "critical",
+        "template"
+      ],
+      "properties": {
+        "comp_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "label_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_seq_num": {
+          "type": "integer"
+        },
+        "ins_code": {
+          "type": "string",
+          "pattern": "^[A-Za-z]?$"
+        },
+        "decision": {
+          "enum": [
+            "kept",
+            "removed",
+            "blocked"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/text"
+        },
+        "critical": {
+          "type": "boolean"
+        },
+        "template": {
+          "$ref": "#/$defs/nullable_text"
+        }
+      }
+    }
+  }
+}

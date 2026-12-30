@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
 from ..config import validate_document
 from ..errors import InputError
 from ..provenance import sha256_file
+from ..strict_json import decode_object
 
 COMPLETE_STATES = {"complete"}
 
@@ -20,7 +20,12 @@ def load_parent_audit(
     stage_name: str,
     allow_partial: bool,
 ) -> tuple[dict[str, Any], bool]:
-    """Load and validate a parent audit; return ``(audit, override_used)``."""
+    """Load and validate a parent audit; return ``(audit, override_used)``.
+
+    Top-level and parent-stage manifests and audits share one strict decoder: duplicate keys,
+    non-finite or inexact numbers, invalid UTF-8 and non-object roots are refused even when the
+    recorded hashes were updated to match.
+    """
     path = Path(audit_path)
     if not path.is_file():
         raise InputError(
@@ -28,9 +33,16 @@ def load_parent_audit(
             details=["re-run the upstream stage so its status can be verified"],
         )
     try:
-        audit = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        raw = path.read_bytes()
+    except OSError as exc:
         raise InputError(f"cannot read {stage_name} audit {path.name}: {exc}") from exc
+    try:
+        audit = decode_object(raw, f"{stage_name} audit {path}")
+    except InputError as exc:
+        raise InputError(
+            f"cannot read {stage_name} audit {path.name}: {exc.message}",
+            details=exc.details,
+        ) from exc
     validate_document(audit, schema_name, f"{stage_name} audit")
     status = audit.get("stage_status", "unknown")
     override = False

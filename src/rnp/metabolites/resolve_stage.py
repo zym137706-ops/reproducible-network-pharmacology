@@ -19,10 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import jsonschema
-
 from ..acquire.transport import DEFAULT_TIMEOUT, FetchRequest, FetchResponse, urllib_fetcher
-from ..config import RunConfig, load_schema, validate_document
+from ..config import RunConfig, load_schema, schema_validator, validate_document
 from ..errors import InputError, RnpError, SchemaViolation
 from ..io.tables import read_table, write_table
 from ..output import staged_output
@@ -120,7 +118,7 @@ def validate_rows(
     rows: list[dict[str, str]], schema_name: str, table: str
 ) -> list[str]:
     """Validate every row against its row schema; return problem strings."""
-    validator = jsonschema.Draft202012Validator(load_schema(schema_name))
+    validator = schema_validator(load_schema(schema_name))
     problems: list[str] = []
     for index, row in enumerate(rows, start=1):
         label = row.get("feature_id", row.get("metabolite_id", str(index)))

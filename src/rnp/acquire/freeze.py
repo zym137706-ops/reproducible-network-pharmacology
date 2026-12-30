@@ -10,9 +10,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
-
-from ..config import load_schema, validate_document
+from ..config import load_schema, schema_validator, validate_document
 from ..errors import ConfigError, InputError, SchemaViolation
 from ..provenance import DIST_NAME, package_version, sha256_file, utc_now_iso, write_json
 from .endpoints import (
@@ -199,7 +197,7 @@ def verify_acquisition(directory) -> list[str]:
     except (OSError, UnicodeDecodeError, ValueError) as error:
         return [f"{RECORD_FILENAME}: cannot be read as JSON: {error}"]
 
-    validator = Draft202012Validator(load_schema("acquisition_record"))
+    validator = schema_validator(load_schema("acquisition_record"))
     problems = sorted(
         validator.iter_errors(record),
         key=lambda error: ([str(part) for part in error.absolute_path], error.message),

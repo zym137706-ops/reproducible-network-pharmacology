@@ -1,0 +1,300 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_assembly_enumeration.schema.json",
+  "title": "Dock assembly enumeration record",
+  "description": "One deterministic enumeration record for a (pdb_id, accession, assembly_id, protocol_id) key. It binds a verified frozen acquisition and structure file, records the explicit chain instances of the selected assembly, and separates complete enumeration from blocked outcomes. oper_expressions, assembly_instances, protein_chains, retained_protein_chains, other_instances, and other_instances[].comp_ids are unique and sorted lexicographically; ordering is checked by future runtime checks. This schema validates record shape only and does not establish binding evidence or authorize preparation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "pdb_id",
+    "accession",
+    "assembly_id",
+    "protocol_id",
+    "protein_chain_policy",
+    "acquisition_id",
+    "acquisition_record_sha256",
+    "structure_file",
+    "model_count",
+    "requires_symmetry_expansion",
+    "oper_expressions",
+    "assembly_instances",
+    "protein_chains",
+    "retained_protein_chains",
+    "other_instances",
+    "status",
+    "reason_codes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "pdb_id": {
+      "description": "Four-character PDB-style structure identifier.",
+      "type": "string",
+      "pattern": "^[0-9A-Za-z]{4}$"
+    },
+    "accession": {
+      "description": "Canonical UniProt accession, without an isoform suffix.",
+      "type": "string",
+      "pattern": "^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})$"
+    },
+    "assembly_id": {
+      "description": "Assembly identifier selected for enumeration; non-empty single-line text.",
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "protocol_id": {
+      "description": "Content-derived identifier of the locked G11 preparation protocol: PROT- plus the full 64 lower-case hex digits of its SHA-256.",
+      "type": "string",
+      "pattern": "^PROT-[0-9a-f]{64}$"
+    },
+    "protein_chain_policy": {
+      "enum": [
+        "declared_receptor_chain_only",
+        "all_assembly_protein_chains"
+      ]
+    },
+    "acquisition_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "acquisition_record_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "structure_file": {
+      "$ref": "#/$defs/acquisition_file_ref"
+    },
+    "model_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "requires_symmetry_expansion": {
+      "type": "boolean"
+    },
+    "oper_expressions": {
+      "description": "Operation expressions declared for the selected assembly, sorted lexicographically and deduplicated. Each expression is a non-empty string without whitespace.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^\\S+$"
+      }
+    },
+    "assembly_instances": {
+      "description": "Explicit chain/entity instances of the selected assembly, sorted by label_asym_id. Different label_asym_id values identify distinct instances even when entity_id is the same.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label_asym_id",
+          "entity_id"
+        ],
+        "properties": {
+          "label_asym_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "entity_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        }
+      }
+    },
+    "protein_chains": {
+      "description": "Protein chain instances present in the selected assembly, sorted by label_asym_id.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entity_id",
+          "label_asym_id",
+          "auth_asym_id"
+        ],
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "label_asym_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "auth_asym_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          }
+        }
+      }
+    },
+    "retained_protein_chains": {
+      "description": "Protein chain instances retained under protein_chain_policy, sorted by label_asym_id.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entity_id",
+          "label_asym_id",
+          "auth_asym_id"
+        ],
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "label_asym_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "auth_asym_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          }
+        }
+      }
+    },
+    "other_instances": {
+      "description": "Non-protein chain instances of the selected assembly, sorted by label_asym_id. Each comp_ids list is non-empty, unique, and sorted lexicographically.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entity_id",
+          "label_asym_id",
+          "comp_ids"
+        ],
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "label_asym_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "comp_ids": {
+            "description": "Component identifiers for this chain instance, sorted lexicographically and deduplicated.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "status": {
+      "enum": [
+        "enumerated",
+        "blocked"
+      ]
+    },
+    "reason_codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/reason_code"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "enumerated"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "maxItems": 0
+          },
+          "retained_protein_chains": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "minItems": 1
+          },
+          "protein_chains": {
+            "maxItems": 0
+          },
+          "retained_protein_chains": {
+            "maxItems": 0
+          },
+          "other_instances": {
+            "maxItems": 0
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "acquisition_file_ref": {
+      "description": "A frozen acquisition file relative to the acquisition directory and the SHA-256 of its exact bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "description": "Path relative to the acquisition directory, POSIX separators.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "reason_code": {
+      "enum": [
+        "assembly_drift",
+        "assembly_instance_without_coordinates",
+        "declared_chain_absent",
+        "instance_identity_conflict",
+        "multiple_models",
+        "no_retained_protein_chain",
+        "symmetry_expansion_required",
+        "unknown_assembly_instance"
+      ]
+    }
+  }
+}

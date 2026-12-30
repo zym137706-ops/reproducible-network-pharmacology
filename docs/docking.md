@@ -1,7 +1,7 @@
 # 候选对选择与最小对接闭环（设计契约）
 
 截至 2026-12-25，M1–M2（候选对提名、评审与阶段审计，受体检查与 G10 受体评审）已随 v0.4.0-alpha.1 预发布，不含对接。
-M2 首切片（`rnp.receptors`：受体记录与残基映射 Schema、UniProt–PDB 映射及构建体一致性检查库，见 3.1）和 M2.2 离线命令 `rnp receptors check`（见 3.2）已实现；M2.3.2 接入 `rnp receptors review`。当前检查规则为 `v0.4.0-receptor-check.3`，包含保守尾段恢复和构建体风险记录；旧规则检查目录不在原位重放，须重跑到新目录。`g10-local-3` 的证据追溯、序列冲突评估与局部几何契约见 3.3。M3–M6 仍在规划中；M3 的切片、验收标准与待研究者确认事项见[总规划](project-plan.zh-CN.md)第 7.3 节，尚未实现。
+M2 首切片（`rnp.receptors`：受体记录与残基映射 Schema、UniProt–PDB 映射及构建体一致性检查库，见 3.1）和 M2.2 离线命令 `rnp receptors check`（见 3.2）已实现；M2.3.2 接入 `rnp receptors review`。当前检查规则为 `v0.4.0-receptor-check.3`，包含保守尾段恢复和构建体风险记录；旧规则检查目录不在原位重放，须重跑到新目录。`g10-local-3` 的证据追溯、序列冲突评估与局部几何契约见 3.3。开发树已增加 M3.1 协议与准入复核库（见 3.4）与 M3.2 配体状态与构象库（见 3.5）；M3.3.1 已加固协议和原子映射契约（见 3.6），M3.3.2 配体 PDBQT 生成适配已在开发树实现（见 3.7），其一致性缺口由 M3.3.2.1 加固并已验收（见 3.8），M3.3.3 双索引与原子映射已在开发树实现（见 3.9），M3.3.4 独立重建已在开发树实现并通过验收（见 3.10，未发布），M3.3.5 七项互证已在开发树实现并通过验收（见 3.11，未发布），M3.3.6 配体准备记录整合已在开发树实现并通过验收（见 3.12，未发布），详见[总规划](project-plan.zh-CN.md#73-m3-受体与配体准备)。
 关联：[总规划](project-plan.zh-CN.md)、[上游身份](upstream.md)、[ADR-0004](adr/0004-staged-upstream-and-docking.md)、[ADR-0005](adr/0005-structure-acquisition-boundary.md)。
 
 ## 1. 首版支持与不适用状态
@@ -407,6 +407,741 @@ uv run rnp receptors review --config run.yaml --receptors results/run1/receptors
 仍有待审记录时为 `partial`、退出 3。上游部分结果须显式 `--allow-partial`，状态传播为 `partial_override`、退出 3。
 所有已检查记录均有明确处理或不适用时退出 0，仍须按记录逐条判断。冲突的纳入决定、重复键、历史规则版本或哈希不符退出 2，不发布结果目录。
 检查阶段未请求的候选仍可在父审计查阅，不能据此视作已完成评审。
+
+### 3.4 M3.1 协议与准入复核
+
+开发树提供两个独立的离线检查。G10 回答哪些组合获准进入准备评估，G11 由研究者决定如何准备、采样和判定结果。
+检查协议不修改 G10 决定，检查 G10 也不会生成协议。两项检查均不生成任务，没有 `rnp dock` 命令。
+2026-12-26 的独立一致性审查发现九处缺口后，开发树按 M3.1.1 加固了下列契约；问题清单、修复范围和验收记录见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)。
+
+| Schema | 用途 |
+|---|---|
+| [docking_protocol](../schemas/docking_protocol.schema.json) | 显式提供的版本化协议。内容校验和标识派生见下文 |
+| [dock_receptor_preparation](../schemas/dock_receptor_preparation.schema.json) | 组装体链实例、组分取舍、残基处置、质子化和受体文件 |
+| [dock_ligand_preparation](../schemas/dock_ligand_preparation.schema.json) | 登记候选或冻结对照的配体状态、立体和电荷检查、构象、SDF 与 PDBQT；M3.2 库在内存中生成中间记录（`ligand_pdbqt` 为 `null`），M3.3.6 整合填入 PDBQT 引用并按完整契约给出 `prepared`/`blocked` 最终记录 |
+| [dock_atom_mapping](../schemas/dock_atom_mapping.schema.json) | 来源原子、SDF 与 PDBQT 的映射及合并氢 |
+| [dock_pdbqt_rebuild](../schemas/dock_pdbqt_rebuild.schema.json) | 仅从 PDBQT 字节及其 REMARK 独立重建配体分子的报告：重建成功、失败与信息不足三种结果（见 3.10） |
+| [dock_cross_check](../schemas/dock_cross_check.schema.json) | 来源结构、SDF、PDBQT、原子映射与独立重建的七项互证报告：逐项判定、原因码、差异与证据（见 3.11） |
+| [dock_box](../schemas/dock_box.schema.json) | 位点依据、中心、尺寸、超限摘要与配体容纳检查 |
+| [dock_task](../schemas/dock_task.schema.json) | 准备任务、生效采样预算、提醒及阻止原因 |
+| [dock_prepare_audit](../schemas/dock_prepare_audit.schema.json) | 阶段来源、输入输出摘要和任务状态 |
+
+**协议输入。** `rnp.docking.load_protocol(path)` 读取严格 UTF-8 JSON，拒绝重复键、非有限值、不能精确表示的数及协议错误，返回不含派生字段的字典。
+`validate_protocol(document)` 和 `protocol_id(document)` 都先校验，再返回同一个标识，文件加载与直接传入字典使用同一套数值规则。协议不可自带 `protocol_id`。
+标识为 `PROT-` 加 64 位小写 SHA-256，摘要输入为整个协议（含版本、变更理由、确认来源和全部规则引用）经
+`json.dumps(document, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":"))` 编码的 UTF-8 字节。
+文件排版与对象键顺序不会影响标识，数组顺序保留。原文件哈希单独记录。
+
+**数值规则。** 带小数或指数的数先按精确十进制解析，只有恰好等于它所对应的 64 位浮点数时才接受；溢出、下溢为 0 和有精度损失的写法（如 `14.0000000000000001`、`1e-400`、`0.12500000000000000001`）均被拒绝并指出字段，范围与整数性检查不会被舍入绕过。
+接受后按最短表示写入规范 JSON，`0.125`、`0.1250` 与 `1.25e-1` 是同一个值；整数 `2` 与小数 `2.0` 仍是不同的协议文档，不做整数与浮点之间的归一化。
+协议 `preparation.ligand.embedding_seeds` 的元素只接受 JSON 整数写法；浮点写法（包括数值恰为整数的 `101.0`）与科学计数法（包括等值的 `1.01e2`）均拒绝并定位字段，直接传入协议字典时也拒绝对应的浮点值。
+直接传入协议字典时只接受 JSON 整数和有限浮点数，`Decimal` 等其他数值类型被拒绝。`rnp.docking.check_links` 接收准备记录字典时，还须对每条记录调用 `rnp.strict_json.number_problems`，在 Schema 与关联检查之前按字段路径拒绝非有限浮点数、其他非 JSON 数值类型和非字符串对象键。该规则（`rnp.strict_json`）由协议、顶层与父阶段的 Manifest 和审计共用，并用于准备记录字典。
+Schema 的 `pattern` 按完整字符串匹配，标识符末尾的换行不再被接受。
+
+协议必须显式给出准备策略、工具版本、按位点依据区分的盒子规则、采样预算、排序判据、容差、QC 与汇总规则。
+嵌入 seed 数须与构象数一致，两个 seed 列表分别去重，采样 seed 限为正整数以避免自动选种。前 k 个姿势不能超过声明的输出数。必需 QC 和 top-1 判据必须排在最佳采样姿势及评分之前，汇总优先级中通过排在最后。
+
+**规则绑定。** 含义依赖协议之外内容的策略，必须在协议中绑定该内容：`rule_reference` 记录规则集、模型、模板映射或显式决定记录的 `rule_id`、`rule_version` 和 `content_sha256`。自描述的策略（`preserve_registered`、`block`、`remove_all`、`retain_all`、`highest_occupancy`、`first_altloc` 等）对应的引用字段为 `null`。
+
+| 策略字段 | 绑定字段 | 引用须非空的条件 |
+|---|---|---|
+| `preparation.ligand.protonation_policy` | `protonation_rule` | `explicit_ph_model` 或 `explicit_rule_set` |
+| `preparation.ligand.tautomer_policy` | `tautomer_rule` | `enumerate_explicit` |
+| `preparation.ligand.fragment_policy` | `fragment_selection_rule` | `select_explicit_fragment` |
+| `preparation.ligand.charge_difference_policy` | `charge_difference_rule` | `allow_declared_difference` |
+| `preparation.receptor` 的水、金属、辅因子、其他配体策略 | `component_rules` 中对应的一项 | `explicit_per_component` |
+| `preparation.receptor.alternate_location_policy` | `alternate_location_rule` | `explicit_per_residue` |
+| `preparation.receptor.missing_atom_policy` | `missing_atom_rule` | `explicit_deletion_only` |
+| `preparation.receptor.protonation_policy` | `protonation_rule` | 始终：`explicit_per_residue` 与 `locked_template_map` 都依赖外部内容 |
+| `preparation.receptor.modified_residue_policy` | `modified_residue_rule` | `explicit_template_only` |
+
+规则引用属于协议内容，所绑定规则的标识、版本或内容哈希变化都会改变 `protocol_id`。所引用的记录是否存在、哈希是否相符，留待准备运行时检查。
+这些检查不核实确认来源的真实性，也不授权真实准备。`synthetic_fixture` 仅用于合成测试。
+
+**盒子限制与生效预算。** `max_side_angstrom` 是研究者确认的单边硬上限，超过它在任何策略下都阻止任务。
+`advisory_threshold_angstrom` 是项目既定的 30 Å 提醒（依据见“已知的外部约束”），不是 G11 取值，协议须原样写出。
+超过提醒的边按 `oversize_policy` 处理：`block_over_threshold` 阻止任务；`increase_exhaustiveness` 按 `oversize_exhaustiveness_multiplier` 和 `oversize_exhaustiveness_rounding`（`ceiling` 或 `floor`）提高采样。
+`oversize_budget(protocol, largest_side_angstrom)` 以精确十进制算术给出一条边长的结论：`box_exceeds_max_side`、`box_oversize_blocked`，或生效的 exhaustiveness 与提醒 `box_side_over_advisory`。`floor` 下取整后不增加的倍率被拒绝。
+每个盒子算法还须声明 `padding_definition`，目前只有 `expand_each_face_by_padding`，即基准包围盒的各面向外扩 padding；这是“加 padding 的包围盒”的结构定义。
+盒子记录的 `oversize` 记下提醒阈值、硬上限、最大边长和是否超过提醒，任务记录的 `sampling_budget` 记下基础与生效预算。超过提醒但允许准备的任务把提醒写入 `notices`，与阻断性的 `reason_codes` 分开。
+
+**配体身份与残基定位。** 任务、配体准备、原子映射和搜索盒容纳检查共用 `ligand_source`：候选配体是 `registered_structure`，即登记的 `STR…` 标识；共晶对照是 `frozen_control`，即 PDB 条目、`control_comp_id`、`control_label_asym_id` 和冻结 mmCIF 的 SHA-256。
+`candidate` 任务与 `native_reference` 任务各用一种来源，不能互换，对照不借用登记结构标识。这里只记录对照来自哪里，其化学结构取自何处仍由研究者确认（G11 Q5）。
+受体准备记录中的替代构象、缺原子残基、非标准残基和质子化赋值四组残基行，都以 `label_asym_id` 加 `entity_seq_id` 定位，与 M2 残基映射一致；链实例须属于保留链，同一列表内定位唯一，冲突处置由后续运行期检查拒绝。
+冻结结构文件以 `file` 引用，相对于获取目录，与 M2 受体记录相同；准备输出以 `path` 引用，相对于准备目录。
+
+**G10 输入。** `rnp.docking.inspect_g10(config, review_dir)` 接受运行配置或其路径及 §3.3 评审目录。
+复核清单、父阶段链及冻结输入，重放检查与评审，比较决定、证据、统计和受体输出。结果的 `status` 保留阶段状态；
+`admitted` 列出已纳入的组合及位点和对照，`rejected` 保留其他组合的原状态及理由。
+以 `result.require_included(pair_id, receptor_id)` 查询完整组合键，未准入或未知组合均报错。返回值是检查时的快照。
+默认只接受完整评审；显式 `allow_partial=True` 可查看仍有待审记录的评审，不把待审转为纳入。拒绝 `partial_override` 和不完整的上游检查。
+即使已纳入，也不自动选择 G11 体系。
+父阶段的 Manifest 和审计与顶层记录使用同一严格解码器：相关哈希即使已同步更新，重复键、非有限或不精确的数和非法 UTF-8 仍被拒绝。
+传入 `RunConfig` 对象时会从其路径重新加载，并比较路径、原始字节和解析结果；内存中被修改过的对象被拒绝。
+
+**跨记录关联检查。** `rnp.docking.check_links(protocol, records)` 只读地比较一组准备记录：先校验协议和每条记录自身的 Schema，再核对它们声称描述同一对象时是否一致，全部问题汇总后按排序一次报出。
+`records` 以 Schema 名为键，可只给其中几种；缺省的类别视为空。`RECORD_SCHEMAS` 保持五种制备记录类别不变；M3.3.6 起 `check_links` 另接受可选的 `dock_pdbqt_rebuild` 与 `dock_cross_check` 两个证据报告类别（合计键集见 `LINK_RECORD_SCHEMAS`，共 7 个）。只给原五种时行为与 M3.3.5.1 相同。检查的关系如下。
+
+| 关系 | 检查内容 |
+|---|---|
+| 协议 | 每条记录的 `protocol_id` 等于协议派生的标识 |
+| 受体 | `(receptor_id, assembly_id)` 唯一；保留链唯一；四组残基行的链属于保留链，`(label_asym_id, entity_seq_id)` 在列表内唯一 |
+| 配体 | 配体键唯一；协议 `preparation.ligand.embedding_seeds` 与非空记录 `embedding_seed` 统一只接受整数写法，拒绝浮点写法（含 `101.0`）和科学计数法（含等值的 `1.01e2`）；嵌入 seed 与力场参数取自协议，seed 非空时按记录的 seed 与嵌入参数重新推导 `conformer_id` 并核对（缺嵌入参数即在 `embedding_parameters` 拒绝）；是否声明电荷差异与协议一致，`net_charge` 与参照电荷任一侧为 `null` 时免比较，其余按数值比较——登记候选用 `source_structure.net_charge`，冻结对照用 `native_control.component_net_charge`；未声明的数值差异只在带 `net_charge_mismatch` 的 `blocked` 记录上接受，否则在 `net_charge` 拒绝；冻结对照能对应到某条受体记录的同哈希结构文件和原位对照组分 |
+| 原子映射 | 映射键唯一且对应唯一一条配体记录；SDF 与 PDBQT 的路径和哈希等于配体记录的输出；M3.3.3 起每行恰有五类角色之一（`heavy`、`retained_polar_hydrogen`、`retained_nonpolar_hydrogen`、`merged_polar_hydrogen`、`merged_nonpolar_hydrogen`），对 `prepared` 映射，`atom_counts` 须与 `mappings` 的行、`role` 和索引集合一致：`source_heavy_atoms` 对应来源 heavy 索引数，`sdf_atoms` 对应映射行与 SDF 索引数，`sdf_heavy_atoms` 只计 `role=heavy` 行，`pdbqt_atoms` 对应去重后的 PDBQT 索引数，`pdbqt_heavy_atoms` 只计 heavy 行，`pdbqt_polar_hydrogens`、`pdbqt_nonpolar_hydrogens` 与 `merged_hydrogens` 分别对应保留极性氢、保留非极性氢与合并氢行；合并氢复用的所有者 PDBQT 索引不重复计数，索引范围和所有者引用须一致；`sdf_to_pdbqt` 正向索引每 SDF 原子一项且等于映射行，`pdbqt_to_sdf` 反向索引每 PDBQT 原子一项，携带角色、SDF 原子与递增的合并氢列表；登记配体的重原子行须用 `idx:<source_atom_index>`，冻结对照的 `source_heavy_atoms` 须等于 `native_control.heavy_atom_count` 且来源氢行不得超过 `native_control.hydrogen_atom_count`。配体与映射均为 `prepared` 时，配体的 `explicit_hydrogen_count` 必须等于 SDF 映射中的氢行数，包括在 PDBQT 中合并的氢；提供互证报告时，映射 `atom_counts` 八项计数与行数还须与互证 `atom_counts_match` 证据逐项一致 |
+| 独立重建报告（M3.3.6 可选类别 `dock_pdbqt_rebuild`） | 通过 Schema、`rebuild_record_problems` 内部一致性、协议 RDKit 版本、记录内无重复 `pdbqt_sha256`，并在给了配体记录时匹配至少一条配体的 `outputs.ligand_pdbqt.sha256`；与互证摘要的 `status`、理由码、版本、分子/结构存在标志一致 |
+| 七项互证报告（M3.3.6 可选类别 `dock_cross_check`） | 通过 Schema 与 `cross_check_record_problems` 自检；键唯一且恰好对应一条配体与一条映射记录；`protocol_id`、`charge_model` 与坐标声明容差等于协议值；SDF/PDBQT 文件引用与配体 `outputs` 一致且 `rebuild.pdbqt_sha256` 等于 PDBQT 哈希；配到配对重建报告；映射 `reconstruction` 九键等于互证推导值；`passed` 要求配体与映射均 `prepared`，`failed`/`not_evaluable` 要求均 `blocked` 且互证理由码为两者理由码子集；坐标比较原子数与映射 PDBQT 原子数一致 |
+| 搜索盒 | `(receptor_id, pocket_id)` 唯一；算法、padding 定义、padding 和余量等于 `site_evidence_type` 对应的协议规则；超限摘要的阈值、上限、最大边长和是否超过提醒与协议及自身尺寸一致；依据原子对应受体的原位对照或保留链；容纳检查引用唯一一条配体记录 |
+| 任务 | 任务标识唯一；受体、配体、原子映射和搜索盒各对应唯一一条记录；共晶对照任务的结构文件哈希和对照组分与受体记录一致；采样预算与 `oversize_budget` 对该盒子最大边长的结论一致；`prepared` 任务须以 `(ligand_source, ligand_state_id, conformer_id)` 唯一匹配一条 `prepared` 配体记录、同键原子映射，以及该盒 `ligand_accommodation_checks` 中同键且 `status=within_box` 的唯一检查，所依赖记录也须为 `prepared`；输入文件的路径和哈希等于对应记录的输出 |
+
+通过关联检查只说明记录之间一致，不证明文件存在、内容与哈希相符或准备完成。对 `prepared` 原子映射，`check_links` 核对声明计数、角色、映射行、索引、所有者引用以及（给了互证报告时）与互证证据的跨记录一致；对文件字节的真实核对由 `cross_check_ligand` 与 M3.3.6 整合/重放库（见 3.12）完成，而磁盘文件的读取核对仍属 M3.6。注意 M3.1 规则要求冻结对照配体在同一次 `check_links` 中匹配到受体记录的 `native_control` 行，因此单独只给配体侧四记录调 `check_links` 时，冻结对照会因未提供受体记录而报出该项关联问题（整合库内部自检使用受体无关的共享规则函数，不豁免任何问题）。任务的 `atom_map` 文件没有记录内的对应项，`box_sha256` 对应的实际文件、审计汇总与磁盘文件都留待 M3.6 核验。
+
+后六份 Schema 中的配体准备记录已由 M3.2 库在内存中以中间形态生成，并由 M3.3.6 整合补齐 PDBQT 引用与最终状态（见 3.12）；重建与互证报告由 M3.3.4/M3.3.5 生成并可通过 `check_links` 关联。符合结构契约不能证明文件存在、内容与哈希一致、原子对应正确或准备完成。
+M3.2 不写磁盘，由调用者保存返回的字节；M3.3–M3.6 在实际写出前还须执行相应的跨文件检查，并复用上述关联检查。M4 才按执行 seed 分配 `docking_run_id`。科学参数、许可与环境问题见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)。
+
+### 3.5 M3.2 配体状态与构象（库）
+
+截至 2026-12-26，M3.2 已在开发树实现，并经独立一致性审查后按 M3.2.1 加固（见本节末），未发布。本切片只有库：`rnp.docking.ligand`（由 `rnp.docking` 导出），以及 `rnp.structures.chem` 的 16 个新工具原语；`rnp.structures.chem` 仍是唯一导入 RDKit 的模块（延迟导入，可选 extra `chem`）。没有新依赖，没有命令，不写磁盘：调用者收到记录和 SD 文件的精确字节。PDBQT（M3.3）、受体与搜索盒（M3.4–M3.5）、`rnp dock prepare` 命令（M3.6）和真实体系准备都不在 M3.2 内。
+
+**API。**
+
+- `resolve_ligand_state(protocol, ligand_source, *, registry=(), frozen_structure=None, selected_fragment_index=None) -> LigandState`：校验协议与 `ligand_source`，检查支持的策略和 RDKit 版本，解析登记记录行或冻结对照组分，决定所有可在嵌入前确定的阻断原因。
+- `prepare_conformer(state, protocol, embedding_seed, *, directory="ligands", repeat=1) -> LigandPreparation`：准备一个构象及记录；`prepare_ligand(...)` 依次调用以上两者。
+- `conformer_id(ligand_state_id, embedding_parameters, embedding_seed)`：由内容派生构象标识。
+- `FrozenStructure(label, content)`：一份冻结 mmCIF 的精确字节与来源标签。
+- `LigandPreparation.record/files/molecule/notes` 保存记录、输出字节、分子和说明；`.with_pdbqt(pdbqt)` 在 M3.3 提供 PDBQT 引用后返回通过 Schema 校验的最终记录。
+- 输入、协议或登记问题抛出 `InputError` 并指出位置；单个配体的条件返回 `blocked` 记录；所有函数不修改输入。
+
+**身份派生。** `ligand_state_id` 为 `LSTATE-` 加 SHA-256 的前 12 位小写十六进制，摘要输入为
+`{derivation: "ligand_state/1", ligand_source, source_structure, state_smiles, selected_fragment_index, protonation_policy, protonation_rule, tautomer_policy, tautomer_rule, net_charge}`
+的规范 JSON 字节。`source_structure` 是登记结构快照（冻结对照为 `null`），`state_smiles` 是状态图的标准异构 SMILES；规范 JSON 与 `protocol_id` 使用同一编码
+`json.dumps(..., ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":"))`。
+`conformer_id` 为 `CONF-` 加 SHA-256 的前 12 位小写十六进制，摘要输入为
+`{derivation: "conformer/1", ligand_state_id, embedding_parameters: {force_field_optimize, force_field}, embedding_seed}`
+的规范 JSON 字节。描述同一分子的登记候选与冻结对照因来源被哈希而得到不同的状态标识；`stereo_policy` 不参与哈希（它决定阻止还是准备，不决定状态化学），所选片段索引参与哈希。相同 seed 得到相同 `conformer_id` 与逐字节相同的 SDF；不同 seed 得到不同 `conformer_id` 与不同 SDF 字节。
+
+**策略。** 所有策略值取自已校验的协议，没有默认值。拒绝只说明本版不能执行该选项，不等于排除该选项，也不作静默回退。
+
+| 协议字段 | 本版实现 | 显式拒绝（未实现；`InputError` 指出字段和值） |
+|---|---|---|
+| `protonation_policy` | `preserve_registered` | `explicit_ph_model`、`explicit_rule_set` |
+| `tautomer_policy` | `preserve_registered` | `enumerate_explicit` |
+| `stereo_policy` | `block_if_unspecified`、`preserve_registered` | — |
+| `fragment_policy` | `block`、`select_explicit_fragment`（调用者显式传入从 0 起的 `selected_fragment_index`，核对范围与策略） | — |
+| `charge_difference_policy` | `block`、`allow_declared_difference` | — |
+| 可选力场优化 | `mmff94`、`mmff94s`、`uff`，使用工具包默认迭代预算 | — |
+| `native_control_source`（仅冻结对照） | `frozen_mmcif_chem_comp_atom_site` | `frozen_mmcif_atom_site` |
+| RDKit 版本 | 已安装版本须等于 `tool_versions.rdkit.version` | 不一致时拒绝 |
+
+**登记候选的准备。** 须有 `current` 状态的登记结构行（缺失或只有已替代行是输入错误）；以锁定的工具包重新推导 SMILES，核对行内的 `inchikey`、`net_charge`、`fragment_count` 与 `stereo_status`，不符则记 `preparation_failed` 并列出字段。随后依次做片段选择、立体策略、电荷规则、加显式氢、用协议 seed 做距离几何嵌入、可选的力场优化、立体检查并写 SD 文件。立体检查只把来源中已指定的立体元素与三维构象感知到的构型比较，任何差异记 `stereo_mismatch`；来源未指定的立体元素由嵌入按 seed 给出构型，记录报告三维感知的 `prepared_stereo_status`（通常为 `defined`）并注明受影响元素数；在 `block_if_unspecified` 下，状态为 `undefined` 或 `partially_defined` 的来源改为以 `stereo_unspecified` 阻止。M3.2.1 起，协议选择片段时立体策略作用于所选片段感知的立体状态而不是整结构；完整登记快照仍记录在 `source_structure`，并注明片段的立体状态。`rotatable_bond_count` 在状态图上、不含显式氢、按 RDKit 默认定义计算（带显式氢时默认计数会变，例如乙醇为 0 与 1）。
+
+**冻结对照的准备。** 所提供冻结 mmCIF 字节的 SHA-256 须等于 `ligand_source.structure_file_sha256`；读取 `_chem_comp_atom`、`_chem_comp_bond` 以及 `control_comp_id` / `control_label_asym_id` 对应的 `_atom_site`。晶体坐标须是单模型、无替代位置、占据度为 1、原子名唯一，且组分每个重原子都有坐标。由有坐标的原子及其键构建参照分子，从晶体坐标感知立体，作为 `crystal_reference` 的 SD 文件返回。对接起始构象由组分图独立嵌入，晶体坐标从不带入嵌入；记录起始构象与晶体坐标在不叠加下的重原子 RMSD，须大于 0。晶体未建模的组分氢由工具包补入，其数须等于组分的氢原子数。
+
+**原因码。**
+
+| 条件 | 原因码 |
+|---|---|
+| 工具包无法读取 SMILES；组分无法构建或净化；组分含多个连通片段；任何晶体坐标问题；力场对分子无参数；对照氢原子数不符 | `unsupported_ligand` |
+| 组分原子表缺失或不可读；键表缺失或不完整，包括芳香性标记 `pdbx_aromatic_flag` 缺列、`?`、`.` 或非 `Y`/`N`；某个原子没有任何键（协议的 `block_if_incomplete`） | `control_bonds_incomplete` |
+| 登记行在锁定工具包下无法复现；起始构象与晶体坐标重合 | `preparation_failed` |
+| 多片段来源未指定片段 | `fragment_not_selected` |
+| 状态电荷与登记电荷或 `_chem_comp_atom` 电荷和按数值比较不等（任一侧为 `null` 时免比较），且 `charge_difference_policy = block` | `net_charge_mismatch` |
+| `block_if_unspecified` 下来源立体未完全指定 | `stereo_unspecified` |
+| 嵌入未产生构象；力场优化在工具包预算内未收敛 | `embedding_failed` |
+| 已准备构象在已指定立体元素处与来源不同 | `stereo_mismatch` |
+| 保留给后续文件检查，本版不产生 | `output_missing` |
+
+`blocked` 记录不带输出文件。
+
+**记录变化。** [`dock_ligand_preparation.schema.json`](../schemas/dock_ligand_preparation.schema.json) 仍为 `schema_version` 1.0（尚未发布）。新增 `outputs.crystal_reference`（已准备冻结对照的文件引用，登记候选为 `null`）和 `native_control` 对象（登记候选为 `null`）：`heavy_atom_count`、`hydrogen_atom_count`（从组分原子表读取的整数，原子表缺失或不可读时两者均为 `null`）、`component_net_charge`（M3.2.1 起必填：`_chem_comp_atom.charge` 之和，整数或 `null`；与两项计数同为整数或同为 `null`）、`reference_stereo_status`（从晶体参照感知，无法构建参照时为 `not_assessed`）、`start_conformer_rmsd_angstrom`（大于 0 的数或 `null`）。跨字段规则：登记候选的 `native_control` 与 `crystal_reference` 均为 `null`；冻结对照有 `native_control` 对象；已准备的冻结对照须有晶体参照文件、已评估的立体状态、整数计数、整数 `component_net_charge` 和 RMSD；已评估立体状态的冻结对照的三项组分事实同为整数；RMSD 要求存在嵌入 seed；`control_bonds_incomplete` 只用于冻结对照；`stereo_unspecified` 只与立体 `not_assessed` 同现。新增原因码 `control_bonds_incomplete`、`stereo_unspecified`。M3.2 审查时更正了一条 M3.1 规则：`net_charge_change_declared = true` 不再要求 `blocked` 记录必须给出整数 `net_charge`（无法读取的结构没有电荷）。
+
+**验收（2026-12-26）。** 以下记录在 Windows 开发树（Python 3.12、RDKit 2026.09.1）完成；同一测试集在 WSL（Python 3.12.16、同一 RDKit 版本）930 项通过，10 项重放得到的标识、SDF 与晶体参照哈希及 RMSD 与 Windows 相同。`uv run ruff check .` 通过。对接与构象测试集（`tests/unit/test_dock*.py`、`tests/unit/test_docking*.py` 与 `tests/unit/test_chem_conformer.py`）930 项通过（819 + 111）；新增 `test_docking_ligand.py` 80 项、`test_chem_conformer.py` 111 项；变更 `test_dock_preparation_schemas.py` 297 → 344、`test_docking_links.py` 105 → 125、`test_dock_link_guards.py` 22 → 31。统一合成数据源 `dock_linked_fixture.py` 通过全部七份契约与 `check_links`，单字段变更表由 44 增至 54 项（43 项单独仍满足自身 Schema 但被关联检查拒绝，11 项被 Schema 本身拒绝）。主审另复现 10 项独立检查，包括：仅重原子的晶体坐标可准备（补入的氢数与组分表一致，立体由重原子感知）；组分原子表缺失或不可读时返回计数为 `null` 的 `blocked` 记录（审查发现并修复的缺陷）；部分指定立体在 `preserve_registered` 下准备并附注；M3.2 派生的标识与 SDF 哈希跨全部契约通过 `check_links`，篡改的映射哈希被拒绝；两个独立进程得到相同的状态 ID、构象 ID、SDF 与晶体参照哈希及相同的起始构象 RMSD。全量回归数字见[项目规划](project-plan.zh-CN.md#73-m3-受体与配体准备)。
+
+**边界。** 已准备的记录只表示文件与事实在协议下生成，不表示配体结合或得到验证。确定性在同一 RDKit 版本下展示；本轮三个合成样例在 Windows 与 WSL 上的输出逐字节相同，但这只是这些样例上的观察，不构成跨平台逐字节一致的承诺。力场迭代预算是工具包默认值，不是协议参数；不收敛即阻止。`preserve_registered` 之外的质子化与互变异构规则未实现，Q2 不变；Q3（立体与盐）仅机械实现两种协议选项；Q4 参数来自协议；Q5（对照化学结构来源）只实现 `frozen_mmcif_chem_comp_atom_site` 一种选项。M3.2 实施时 Q1–Q11 均未决定。Q11 后续决议见 3.6。
+
+**M3.2.1 一致性加固与收尾验收（2026-12-26）。** 独立一致性审查确认 M3.2 主功能已实现、回归测试通过，但指出六处一致性缺口，M3.2 的一致性验收当时未达成；此外，嵌入前被阻止的记录曾带构象标识而 seed 与参数为空，标识无法从记录重新推导。初次修复范围和本轮收尾契约如下。实现记录不代替独立验收；本节不预填测试数量、复验结果或关闭结论，由主审补充验收。
+
+| 编号 | 问题 | 修复 |
+|---|---|---|
+| F01 | 两阶段 API 可绕过协议规则，状态可在另一协议下准备 | `LigandState` 携带 `resolved_protocol_id`；`prepare_conformer` 校验协议，以 `InputError` 拒绝在任何其他协议下解析的状态（指出两个协议 ID 并要求重新解析），并重跑支持策略与 RDKit 版本检查；缺少解析快照或仅替换协议标识的状态会被拒绝；协议内容相同、仅键序不同则接受；`prepare_ligand` 不变 |
+| F02 | 状态的分子可在标识不变的情况下被替换 | 状态描述由解析与准备共用的同一函数构建；嵌入或记录前，`prepare_conformer` 从实际分子重算标准异构 SMILES 与净电荷，按状态内嵌记录与协议的质子化/互变异构规则重建描述符并重新推导 `ligand_state_id`，不一致即以 `InputError` 拒绝（“与其身份不符”）；冻结对照在解析时对晶体参照记 `reference_sha256`（标准 SMILES、形式电荷与按原子序的全部坐标的 SHA-256）并在准备时重算，参照被移动或改动、或状态丢失参照均拒绝；这些检查防意外就地修改，不防对抗性代码 |
+| F03 | 冻结对照身份与未知电荷、键信息 | mmCIF 数据块名须与声明的 `pdb_id` 一致（不区分大小写），否则 `InputError` 并指出两者；`_chem_comp_atom.charge` 只接受带符号整数，`?`、`.`、缺 `charge` 列或其他文本使该行不可读，按 `control_bonds_incomplete` 阻止且组分事实为 `null`，注明行与字段；`_chem_comp_bond.pdbx_aromatic_flag` 缺列、`?`、`.` 或非 `Y`/`N` 同样使键表不完整并记 `control_bonds_incomplete` |
+| F04 | 构象标识无法从记录重新推导，seed 数值写法未被统一约束 | 库产出的每条记录（含嵌入前被阻止的记录）都带计划中的 `embedding_seed` 与协议 `embedding_parameters`；协议 `preparation.ligand.embedding_seeds` 与非空记录 `embedding_seed` 统一只接受整数写法，浮点写法（含 `101.0`）和科学计数法（含等值的 `1.01e2`）均拒绝；`check_links` 对非空 seed 重新推导 `conformer_id`，不符即拒绝（缺参数在 `embedding_parameters` 拒绝）；统一合成夹具改用派生构象标识（状态 ID 仍为合成常量 `LSTATE-0123456789ab`；默认合成协议下候选 seed 101 为 `CONF-e947d11afa21`，对照 seed 202 为 `CONF-4c85aba3ddc3`） |
+| F05 | 净电荷阻断策略未跨记录复核 | `check_links` 对 `net_charge` 与参照电荷按数值比较，仅任一侧为 `null` 时免比较；登记候选参照 `source_structure.net_charge`，冻结对照参照新增的 `native_control.component_net_charge`。未声明的数值差异只在带 `net_charge_mismatch` 的 `blocked` 记录上接受，否则在 `net_charge` 拒绝 |
+| F06 | 选片段后立体策略仍按整结构判断 | 协议选择片段时，立体策略按所选片段感知的立体状态执行；完整登记快照仍保留在 `source_structure`，并注明片段的立体状态 |
+| F07（收尾） | 解析后的状态对象可被意外就地修改，内部关联未覆盖全部派生事实 | 状态内部完整性校验同时绑定 `resolved_protocol_id`、阻断原因及 `native_control` 嵌套元数据，并在准备前核对；不一致即拒绝。该检查用于发现意外修改，不防对抗性代码 |
+
+**M3.2.1 的 Schema 与 API 变化。** [`dock_ligand_preparation.schema.json`](../schemas/dock_ligand_preparation.schema.json) 仍为 `schema_version` 1.0（尚未发布）：新增必填 `native_control.component_net_charge`（整数或 `null`：`_chem_comp_atom.charge` 之和；恰在其余组分事实为 `null` 时为 `null`），已评估立体状态或已准备的冻结对照要求其为整数，三项组分事实同为 `null` 或同为整数；`embedding_seeds` 与非空 `embedding_seed` 统一拒绝浮点及科学计数法写法，`embedding_parameters` 与 `stereo_preservation` 的描述按上述语义更新；`check_links` 对非 `null` 电荷按数值比较，不对非空数值因解析类型而跳过比较。`LigandState` 携带 `resolved_protocol_id: str` 与 `reference_sha256: str | None`，其内部完整性校验还绑定阻断原因和 `native_control` 嵌套元数据；`prepare_conformer` 按校验协议 → 协议绑定 → 策略与工具包版本复核 → 参照身份 → 状态身份 → 内部快照核对 → 参数校验 → 嵌入的顺序执行；没有分子且无阻断原因的状态抛出 `InputError`。
+
+**原验收记录（历史保留；已更正，不作为当前验收结论）。** 以下记录在 Windows 开发树（Python 3.12、RDKit 2026.09.1）完成。`uv run ruff check .` 通过。对接与构象测试集（`tests/unit/test_dock*.py`、`tests/unit/test_docking*.py` 与 `tests/unit/test_chem_conformer.py`）996 项通过（M3.2 时为 930 项）：`test_docking_ligand.py` 80 → 110、`test_dock_preparation_schemas.py` 344 → 357、`test_docking_links.py` 125 → 143、`test_dock_link_guards.py` 31 → 36。统一合成夹具仍通过全部七份契约与 `check_links`，单字段变更表由 54 项增至 58 项（46 项单独仍满足自身 Schema 但被关联检查拒绝，12 项被 Schema 本身拒绝）。主审复现 29 项独立检查，每个发现与每条新规则至少一项：各绕过路径均抛出 `InputError` 或返回 `blocked` 记录；夹具构象标识确为 `conformer_id` 派生值；过期的构象标识与未声明的电荷差异被 `check_links` 拒绝；选片段立体用例按修复后的行为执行。有效输入的行为不变：三个合成样例的状态标识、构象标识、SDF 与晶体参照哈希及起始构象 RMSD 与 M3.2 记录完全相同。全量回归数字见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)。
+
+**收尾验收（2026-12-26）。** 合成回归与独立反例复核通过，详见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)。本轮合成乳酸对照在 Windows 与 WSL 上的起始构象坐标有差异。构象 ID 绑定生成参数，文件内容另以 SHA-256 核对。
+
+**M3.2.1 边界。** `check_links` 仍不能重新推导 `ligand_state_id`（那需要 RDKit 与来源数据），准备目录的写出者在生成记录时负责核验该标识；seed 为空的记录无法核验构象标识。状态、参照与内部元数据复核防意外就地修改，不防对抗性代码。本轮仅用合成样例，不新增依赖，不填写或预设 G11，当时尚待确认的 Q11 已在 M3.3.1 前确认。
+
+### 3.6 M3.3.1 依赖、协议与原子映射契约
+
+Q11-A–E 已确认。正式目标为 Linux/WSL2 x86_64 CPython 3.12。使用
+`uv sync --locked --extra dev --extra dock` 安装测试环境，单独安装 `dock` 也包含 RDKit。
+Python 低于 3.12 时标记会跳过这些依赖，安装命令成功不能作为兼容性证据。
+[软件许可](software-licenses.md)与数据许可分开记录。Q1–Q10 及其余 G11 事项仍待研究者确认。
+
+- **协议。** `tool_versions.meeko` 限定为 Python 包 0.9.0。必须显式提供
+  `preparation.meeko` 的 17 个字段，包括电荷模型、合并氢类型、水合、酰胺、刚性键及宏环设置。
+  刚性键 SMARTS 与局部索引对逐项对应，索引从 0 开始且同一对不能重复，环尺寸下界不得大于上界。
+  写出约束固定为 `add_index_map=true`、`remove_smiles=false`、`bad_charge_ok=false`。
+  旧开发协议缺字段时拒绝，补齐后重新派生 `protocol_id`，不得套用合成夹具的科学取值。
+- **原子来源。** 区分来源重原子、来源氢、新增氢与等价氢。已知来源标识须唯一。
+  无法唯一归属的等价氢保留候选标识集合与母重原子，不强行指定单个来源。
+  RNP 的来源、SDF 和 PDBQT 索引从 0 开始，Meeko REMARK 中的序号从 1 开始。
+  已准备记录要求 SMILES、SMILES IDX 与 INDEX MAP。保留氢时还需 H PARENT
+  （M3.3.2.1 起，保留氢指任何以 `H` 开头的 AD4 类型，不限于极性氢，见 3.8；
+  M3.3.3 起改为五类角色，见 3.9）。
+  已合并的非极性氢只关联母重原子，不占 PDBQT 序号。
+- **重建证据。** 已准备记录要求重原子图、键级、芳香性、形式电荷、部分电荷有效性、
+  立体化学和原子计数七项均通过。`check_links` 核对共晶对照重原子数和等价氢归属，
+  声明的坐标容差须与 `tolerances.prepared_coordinate_angstrom` 一致，已准备记录的最大偏差
+  不得超过该值。阻断记录须给出原因，可保留部分证据。
+- **验收边界。** 本阶段检查声明的一致性。仅可选依赖测试在内存中调用上游 API 写出并重建合成分子。
+  实际文件解析、双向映射与逐项互证仍属后续切片。未引入 Vina 或对接命令。
+
+### 3.7 M3.3.2 配体 PDBQT 生成适配（库）
+
+截至 2026-12-27，M3.3.2 已在开发树实现并通过验收（验收记录见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)），未发布。本切片只有库：`rnp.docking.pdbqt`，是包内唯一导入 Meeko 的模块，且延迟导入——导入 `rnp.docking` 本身不导入 Meeko（有测试）；Meeko 缺失时抛出 `DockUnavailable`（`InputError` 子类），提示 `uv sync --extra dock`。适配器把一个已准备配体构象（`rnp.docking.ligand` 的 `LigandPreparation.molecule`）转换成内存中的精确 PDBQT 字节：没有 receptor、搜索盒、任务或命令，不引入 Vina，不写磁盘。`rnp.structures.chem`（仍是唯一导入 RDKit 的模块）为适配器新增两个小原语：`smarts_atom_count` 与 `quiet_toolkit()` 日志上下文。双索引与原子映射（M3.3.3–M3.3.5）、配体准备记录整合（M3.3.6）、磁盘写出（M3.6）与真实体系不在本切片；Windows 仅作探索（Q11-B），正式目标仍是 Linux/WSL2 x86_64 CPython 3.12。M3.3.2.1 加固见 3.8；本节的氢分类、REMARK 规则与哈希以 3.8 为准。
+
+**API。** `write_ligand_pdbqt(protocol, preparation, *, repeat=1) -> LigandPdbqt`，与 `DockUnavailable` 一并由 `rnp.docking` 导出。`LigandPdbqt` 的字段：
+
+- `status`（`written` 或 `blocked`）、`pdbqt`（字节或 `None`）与 `sha256`；
+- `remarks`：解析出的 `smiles` 值与 `smiles_idx`、`index_map`、`h_parent` 序号对，以及原子映射记录使用的四个 `*_present` 标志（阻断结果只带阻断前已取得的事实）；
+- `atom_counts`：`sdf_atoms`、`sdf_heavy_atoms`、`pdbqt_atoms`、`pdbqt_heavy_atoms`、`pdbqt_polar_hydrogens`、`merged_hydrogens`；
+- `torsdof`、`atom_types`、`meeko_settings`（协议的 17 个取值）、`meeko_version`、`reason_codes` 与 `notes`。
+
+模块常量：`WRITER_CONSTANTS`、`PREPARATION_FIELDS`（14 个 preparation 设置名）、
+`REQUIRED_REMARKS = ("SMILES", "SMILES IDX", "INDEX MAP")`、`PSEUDO_ATOM_TYPE_PREFIXES = ("G", "CG")`、
+`PSEUDO_ATOM_TYPES = ("W",)` 与 `PDBQT_COORDINATE_ABS_LIMIT = 999.9995`。
+
+**协议驱动的调用。** 协议 `preparation.meeko` 的 14 个 preparation 设置原样传给 `meeko.MoleculePreparation`；
+三个固定的写出常量（`add_index_map=true`、`remove_smiles=false`、`bad_charge_ok=false`）传给
+`PDBQTWriterLegacy.write_string`。协议未列出的 Meeko 选项沿用 Meeko 0.9.0 默认值，并受锁定的
+`tool_versions.meeko` 约束。已安装的 Meeko 与 RDKit 版本都必须等于 `tool_versions`。
+
+**检查顺序。** 依次执行，任一步不满足即中止：
+
+1. 校验协议；准备记录须携带同一 `protocol_id`，状态为 `prepared`、带 `ligand_sdf` 输出且含分子；
+2. 分子绑定：分子仍须逐字节复现记录的 SD 文件（SHA-256），准备后被改动过的分子拒绝；
+3. Meeko 可导入，且 Meeko 与 RDKit 版本都等于协议 `tool_versions`；
+4. 刚性 SMARTS 可解析，且每个索引对都落在其匹配范围内；
+5. 分子前置条件：恰好一个构象、无隐式氢、单一片段、全部坐标有限且在 ±999.9995 Å 内
+   （超出后 PDBQT 的 8 字符坐标列放不下符号与数值）；
+6. 在分子副本上运行 Meeko 并捕获其输出；
+7. 恰好一个分子设置；
+8. 无伪原子；
+9. 写入器报告成功；
+10. 文本结构校验：记录类型在允许范围内，ATOM 行恰 79 列且各列位置符合文档，serial 等于行位，
+    坐标/占据度/温度因子/电荷有限且与其列文本一致，结尾为 `TORSDOF <整数>`；
+11. REMARK 检查；
+12. `repeat=2` 时重新生成并逐字节比较，不可复现即拒绝；
+13. 返回已写出的结果。
+
+**原因码**（`dock_atom_mapping` 记录的词表）：
+
+| 条件 | 原因码 |
+|---|---|
+| Meeko 抛出异常；未返回分子设置；报告失败（如无法为某个原子定类型）；写出文本未通过结构校验 | `preparation_failed` |
+| 返回多于一个分子设置 | `multiple_molecule_setups`（从不静默挑选其中一个） |
+| 出现大环胶水伪原子（类型 `G*`/`CG*`）或水（`W`） | `unsupported_pseudoatom` |
+| 必需 REMARK 缺失、为空或与 ATOM 记录不一致 | `missing_pdbqt_remark` |
+
+环境与输入问题一律抛 `InputError`，不转为 `blocked` 结果：另一协议下的准备记录、被阻止的准备、
+准备后被改动的分子、Meeko 缺失（`DockUnavailable`）、Meeko 或 RDKit 版本与协议不符、
+不可用的刚性设置、不满足前置条件的分子，以及 `repeat` 不可复现。
+`repeat` 只接受 1 或 2，其他取值抛 `ValueError`（调用错误，与 `prepare_conformer` 一致）。
+
+**REMARK 规则。** Meeko 把每条 REMARK 在 79 字符处折行，续行重复前缀。
+
+- `REMARK SMILES` 恰好出现一次且值非空；
+- `REMARK SMILES IDX` 携带整数对（SMILES 原子序号，PDBQT serial），其 serial 恰为 1..n 中
+  去掉保留极性氢 serial 后的全部序号；
+- `REMARK INDEX MAP` 携带整数对（输入分子原子序号，PDBQT serial），恰好覆盖 1..n 各一次，
+  输入序号都在分子内；
+- PDBQT 保留极性氢（类型 `HD`/`HS`）时，`REMARK H PARENT` 对每个极性氢恰有一对
+  （母 SMILES 序号，氢 serial）；无保留极性氢时不要求任何对（Meeko 写出裸表头），
+  `h_parent_present` 仅在至少有一对时为 True；无保留极性氢却出现对则拒绝。
+  （此条的极性氢限定已由 3.8 的 M3.3.2.1 更正：保留氢指任何以 `H` 开头的 AD4 类型，
+  不限于极性氢，现行规则见 3.8。）
+
+REMARK 中的序号按 Meeko 的写法从 1 起；RNP 记录使用从 0 起的索引，换算已由 3.9 的 M3.3.3 建立。
+
+**首版结构限制。** 伪原子与越界坐标被阻止或拒绝，不静默产出。这些是首版的结构限制，不是科学判断；
+设置仍由协议决定。
+
+**测试。** `tests/unit/test_docking_pdbqt.py` 57 项，全部要求 Meeko：Windows 上整文件以
+"Meeko is not installed (optional extra 'dock')" 跳过，锁定 WSL 环境全部通过。
+`tests/unit/test_chem_conformer.py` 增至 114 项（两个新原语在无 RDKit 与有 RDKit 下各覆盖）。
+覆盖：`CCO`、`C[C@H](F)O`、`c1ccccc1O`、`C/C=C/C` 的正常路径（字节、SHA-256、计数、REMARK 事实，
+以及标注为上游健全性检查的 Meeko 自带读取器重建）；确定性；冻结对照路径；协议绑定与分子完整性；
+Meeko 与 RDKit 版本缺失或不符；刚性设置；分子前置条件；Meeko 异常；零个与两个分子设置；
+大环胶水与水伪原子；每类 REMARK 缺陷；结构缺陷；`repeat`；不写任何文件；
+以及导入 `rnp.docking` 不导入 Meeko。
+
+**验证（2026-12-27，锁定 WSL：Python 3.12.16、Meeko 0.9.0、RDKit 2026.9.1）。**
+主审独立重放 65 项检查，在两个独立进程中两次通过且 PDBQT 哈希相同：六个登记配体
+（含 `INDEX MAP` 跨多行的长链与刚性大环）和冻结对照乳酸；适配器字节与相同设置下上游 Meeko
+的原始输出逐字节一致；Meeko 自带读取器从字节重建相同规范 SMILES；计数与 ATOM 记录一致；
+输入分子未被修改；上述各阻断与拒绝分支均直接或经替换写入器触发；含 `nan` 坐标、溢出列、
+未知记录或缺结尾 `TORSDOF` 的被篡改文本均被阻止。Windows 上新测试文件跳过，导入隔离测试仍通过。
+六个配体 PDBQT 的 SHA-256 前缀：乙醇 `4f6d7aad8c760387`、氟乙醇 `ab39759ae238864c`、
+苯酚 `0760a212baffe0a6`、丁烯 `0f3906ddae745c6c`、长链 `e8e401727b5c02d7`、
+刚性大环 `1f8e62adcd8371d5`；对照乳酸 `0a01d22d93478829`。（其中刚性大环与对照乳酸的哈希已因 3.8 的证据路径改变而更新为 `87c13a2198715583` 与 `6cc0e56828fb100f`。）
+
+**边界。** 适配器只产出并检查字节：不从 PDBQT 重建分子，不构建原子映射（M3.3.3–M3.3.5），
+也不接入配体或映射记录（M3.3.6）。写出 PDBQT 只表示字节在锁定协议下生成并通过结构与 REMARK
+检查，不表示配体结合或得到验证。真实体系与 M3.7 仍等待研究者确认的完整 G11 协议。
+
+### 3.8 M3.3.2.1 配体 PDBQT 生成一致性加固
+
+截至 2026-12-27，M3.3.2 验收之后的独立审查确认五处一致性缺口，开发树按 M3.3.2.1 修复并补反例回归，未发布。加固不改变 M3.3.2 的范围：仍只有库（`rnp.docking.pdbqt` 与 `rnp.structures.chem` 的原语），不写磁盘，没有命令，不引入 Vina，Windows 仅作探索（Q11-B），正式目标仍是 Linux/WSL2 x86_64 CPython 3.12；未确认任何 G11 科学参数（Q1–Q10 仍开放），M3.3.3 尚未开始。写出 PDBQT 只表示字节在锁定协议下生成并通过下述检查，不表示配体结合或得到验证。
+
+**收尾修订。** REMARK 关键字按完整关键字和分隔符匹配；仅当 Meeko 返回的 `setup.flexibility_model` 提供 `torsions_org` 时接受恰好一次 `REMARK Flexibility Score`，其格式和值与 `score` 一致且 `TORSDOF` 等于 `torsions_org`；`BRANCH` 的父 serial 仅允许属于当前直接所属刚性组。新增反例和七个合成样例的复验结果见[项目规划](project-plan.zh-CN.md#73-m3-受体与配体准备)。
+
+| 编号 | 现象 | 修复 | 反例测试 |
+|---|---|---|---|
+| F01 | 保留的非极性氢被错误阻断。Meeko 0.9.0 对 PDBQT 中保留的每一个氢（无论 AD4 类型是非极性 `H` 还是极性 `HD`/`HS`）都写一对 `REMARK H PARENT`（母 SMILES 序号，氢 serial），而 `REMARK SMILES IDX` 只覆盖该 SMILES 的重原子 | 保留氢定义为任何类型以 `H` 开头的 PDBQT 原子；`LigandPdbqt.atom_counts` 新增 `pdbqt_nonpolar_hydrogens`，`h_parent` 对数等于 `pdbqt_polar_hydrogens` 加 `pdbqt_nonpolar_hydrogens`；四种 `merge_these_atom_types` 取值都能写出，乙醇分别为 `["H"]` → 4 个 PDBQT 原子（极性氢 1、非极性氢 0、合并 5）、`["H","HD"]` → 3（0、0、6）、`[]` → 9（1、5、0）、`["HD"]` → 8（0、5、1） | 丢弃保留氢的 H PARENT 对、非氢子项、多余对、母序号不在 SMILES IDX 第一列内等负例均按 `missing_pdbqt_remark` 阻断；四种合并设置的计数与 H PARENT 对数逐一断言 |
+| F04 | `REMARK SMILES IDX` 第一列未核对，0 或重复序号曾被接受 | 见下方 REMARK 规则；SMILES 与原子对应关系的化学正确性已由 3.9 的 M3.3.3 与 3.10 的 M3.3.4 处理，与原 SDF 的逐项互证已由 3.11 的 M3.3.5 实现（未发布） | 首列为 0、重复序号等负例按 `missing_pdbqt_remark` 阻断 |
+| F05 | 文本结构按前缀匹配：`ROOTJUNK`、被删除的 `ROOT`/`ENDROOT`、被改动的 `ENDBRANCH` 端点和空白原子类型都曾被记为 `written` | `_parse_structure` 按记录精确匹配并走一遍扭转树（见下方结构规则）；违反给出 `blocked` + `preparation_failed`，说明中注明行号 | 插入杂记录、删除行、改动端点、空白类型等负例均阻断且无原始异常逃逸 |
+| F02 | 相同的 SDF 证据可能得到不同的 PDBQT 字节。SD 文件保留四位小数，适配器此前把全精度的内存分子交给 Meeko，坐标的舍入内编辑不改变记录的 SDF 字节却改变 PDBQT（三位小数） | `write_ligand_pdbqt` 要求 `preparation.files["ligand_sdf"]` 的字节 SHA-256 等于记录的 `outputs.ligand_sdf.sha256`，保留原有的分子逐字节复现检查，从记录字节用新原语 `chem.molecule_from_sdf` 读回分子（严格：恰好一条记录、氢保持显式），要求其重新序列化得到相同字节（否则 `InputError` 指名 `tool_versions.rdkit.version`，即环境不可复现），并把该分子交给 Meeko。PDBQT 因此只是记录 SD 字节与协议的函数 | 舍入内的坐标编辑不再改变字节（对四个分子枚举 80 处此类编辑逐一核对） |
+| F03 | 准备记录绑定不完整：清空 `files`、把 `embedding_seed` 改成 999、连同记录 `protocol_id` 一起换协议的 `charge_model` 都曾照常写出；删除 `conformer_id` 曾以原始 `KeyError` 逃逸 | `LigandPreparation` 新增 `record_snapshot_sha256`（构建准备时对记录规范 JSON 算出的 SHA-256，既有构造无需改动）；入口按下方顺序检查，每个问题都是指名字段的 `InputError` | 就地篡改记录、改 seed、换协议、删除 `conformer_id` 等负例均被拒绝并指名字段 |
+
+**REMARK 规则（M3.3.2.1 全量，取代 3.7 的极性氢限定）。** 违反任一条给出 `blocked` + `missing_pdbqt_remark`，说明中注明涉及哪条 REMARK；REMARK 中的整数至多 15 位，branch/TORSDOF 整数至多 9 位，超长数字成为注明原因的阻断结果而不是原始 `ValueError`。Meeko 把每条 REMARK 在 79 字符处折行，续行重复前缀。关键字按完整关键字及分隔符匹配，关键字后只能出现字段分隔符或到达行尾，不能把粘连了其他后缀的行当作目标 REMARK。
+
+- `REMARK SMILES` 恰好出现一次，值非空且工具包可解析；
+- `REMARK SMILES IDX` 携带整数对（SMILES 原子序号，PDBQT serial），第一列恰好是 1..N 各一次（N 为该 SMILES 按写法的原子数，显式氢计入），其 PDBQT serial 都在 1..n 内且不重复；
+- `REMARK INDEX MAP` 规则不变：携带整数对（输入分子原子序号，PDBQT serial），PDBQT serial 恰为 1..n 各一次，输入序号唯一且都在分子内；
+- `REMARK H PARENT`：子项连同 SMILES IDX 的 PDBQT serial 一起划分全部 PDBQT 原子（每个原子恰在其中之一）；每个子项都是氢类型原子；每个保留氢恰有一对；每个母序号都是某个 SMILES IDX 第一列的值；无保留氢时 Meeko 写出裸表头，`h_parent_present` 仅在至少有一对时为 True。
+
+**扭转树结构规则（F05）。** 全部 REMARK 行在结构之前；结构以整行 `ROOT` 开始、至少一个 `ATOM`、以整行 `ENDROOT` 结束；`BRANCH`/`ENDBRANCH` 按 Meeko 的 `%3d %3d` 间距书写；`ATOM` 按既有 79 列格式核对，原子类型列左对齐且非空；`BRANCH a b` 的 `b` 必须是下一个 serial（等于已写原子数加 1）、`a` 必须是当前直接所属刚性组（最内层 `ROOT` 或未闭合 `BRANCH` 所辖原子集合）中已经写出的 serial，且其后紧跟 serial 为 `b` 的 `ATOM`；`ENDBRANCH` 必须等于最内层未闭合的 `BRANCH`；`ENDROOT` 之后的 `ATOM` 只能出现在未闭合的 branch 内；到 `TORSDOF` 时不得有未闭合 branch。仅当 Meeko 返回的 `setup.flexibility_model` 提供 `torsions_org` 时，才允许恰好一次 `REMARK Flexibility Score`，其格式和值必须与同一模型的 `score` 一致，且 `TORSDOF` 必须等于该 `torsions_org`；无此证据时，`TORSDOF` 必须等于 `BRANCH` 行数，且不接受 `REMARK Flexibility Score`。实测 `untyped_macrocycles=true` 时 `C1CCCCCCCCCCC1` 可合法走该路径且没有伪原子，是否接受仍以上述 `torsions_org` 证据为准。空行、`TORSDOF` 之后的文本与未知记录一律拒绝。畸形 Meeko 输出不再让原始异常逃逸。
+
+**入口检查顺序（F03）。** `write_ligand_pdbqt` 依次执行，任一步不满足即以 `InputError` 拒绝并指出字段（如 `ligand_preparation.record`、`conformer_id`、`ligand_state_id`、`net_charge`、`ligand_preparation.files.ligand_sdf`、`outputs.ligand_sdf.sha256`）：记录须是 mapping；其规范 JSON 的 SHA-256 须等于 `record_snapshot_sha256`（就地篡改的记录拒绝）；新公开助手 `preparation_record_problems(protocol, record)` 须为空——它运行 M3.2 的中间 Schema 校验，从 `ligand_state_id`、`embedding_parameters` 与 `embedding_seed` 经新的公开 `conformer_identity_problems` 重推 `conformer_id`（文本不变，并与 `check_links` 共用），证据分子存在后再从记录与该分子重推 `ligand_state_id` 和 `net_charge`；然后是既有的协议 ID、状态与输出检查；最后是 F02 的证据检查。已记录的边界：在另一个协议下完全自洽、快照也匹配的手工记录无法与该协议下的真实准备区分——转换从不重跑嵌入，PDBQT 仍是记录 SD 字节与协议的函数；seed 是否被接纳仍由 link check 的协议-seed 规则决定。
+
+**新工具原语。** `rnp.structures.chem`（仍是唯一导入 RDKit 的模块，延迟导入）新增 `molecule_from_sdf(data)` 与 `smiles_atom_count(smiles)`（SMILES 按写法的原子数，显式氢计入）。
+
+**可重放验收夹具。** `tests/unit/dock_pdbqt_samples.py` 把 M3.3.2 验收的七个样例连同完整合成输入（SMILES、结构 ID、seed、配体与 Meeko 设置）和完整 SHA-256 字面量固化为数据，`render_table()` 给出确定性表格；`tests/unit/test_docking_pdbqt_samples.py`（10 项）以 `repeat=2` 重放全部七个样例并核对哈希、torsdof 与计数。Meeko 测试只在锁定 WSL 环境运行，Windows 按设计跳过。
+
+| 样例 | 类型 | SMILES | seed | 配体设置 | Meeko 设置 | torsdof | PDBQT 原子数 | SHA-256 前 16 位 |
+|---|---|---|---|---|---|---|---|---|
+| 乙醇 | registered | `CCO` | 101 | — | — | 1 | 4 | `4f6d7aad8c760387` |
+| 氟乙醇 | registered | `C[C@H](F)O` | 101 | — | — | 1 | 5 | `ab39759ae238864c` |
+| 苯酚 | registered | `c1ccccc1O` | 101 | — | — | 1 | 8 | `0760a212baffe0a6` |
+| 丁烯 | registered | `C/C=C/C` | 101 | — | — | 0 | 4 | `0f3906ddae745c6c` |
+| 长链 | registered | `CCCCCCCCCCCC(=O)OCCCCCC` | 101 | `force_field_optimize=false` | — | 16 | 20 | `e8e401727b5c02d7` |
+| 刚性大环 | registered | `C1CCCCCCCCCCC1` | 101 | `force_field_optimize=false` | `rigid_macrocycles=true` | 0 | 12 | `87c13a2198715583` |
+| 对照乳酸 | frozen_control | —（冻结组分 `LIG`） | 202 | `force_field_optimize=false` | — | 2 | 7 | `6cc0e56828fb100f` |
+
+**验证（2026-12-27，锁定 WSL：Python 3.12.16、Meeko 0.9.0、RDKit 2026.9.1）。** 主审独立重放 93 项检查，在两个独立进程中两次通过且七个样例的哈希相同；五个发现的全部复现用例关闭：四种合并设置的乙醇均写出，舍入内的坐标编辑不改变字节（对四个分子枚举 80 处此类编辑），篡改记录抛出指名字段的 `InputError`，SMILES IDX 与文本结构缺陷被阻止且无原始异常逃逸；适配器字节等于从记录 SDF 读回分子的原始 Meeko 输出；Meeko 自带读取器从字节重建相同规范 SMILES（仅作标注的健全性检查）。测试：`tests/unit/test_docking_pdbqt.py` 88 项（其中 31 项为 F01/F04/F05 的新反例）；新增 `tests/unit/test_docking_pdbqt_evidence.py` 20 项（F02/F03）；`tests/unit/test_docking_ligand.py` 新增快照与记录内容助手的 5 项（现 115 项）；两个新原语的用例在 `tests/unit/test_chem_conformer.py`。全量回归计数见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)。
+
+**边界。** 加固仍是字节级检查：加固自身不从 PDBQT 重建分子，也不接入配体或映射记录——“不构建原子映射”的限制已由 3.9 的 M3.3.3 解除，独立重建已由 3.10 的 M3.3.4 实现，与原 SDF 的逐项互证仍属 M3.3.5，记录整合属 M3.3.6；写出 PDBQT 不表示配体结合或得到验证；刚性大环与对照乳酸两个样例哈希的变化是预期的双重舍入（新旧值都能在两个独立进程中复现），不是非确定性。
+
+### 3.9 M3.3.3 双索引与原子映射
+
+截至 2026-12-27，M3.3.3 已在开发树实现并通过验收（验收记录见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)），未发布。本切片把 M3.3.2 写出的 PDBQT 字节与记录的 SDF 对应起来：`dock_atom_mapping` 契约在任何代码之前按五类原子角色修订，新库 `rnp.docking.mapping` 建立每 SDF 原子一行、带正向与反向索引的映射。仍是只有库：不写磁盘，没有命令，不引入 Vina，Windows 仅作探索（Q11-B），正式目标仍是 Linux/WSL2 x86_64 CPython 3.12；未选择任何 G11 科学取值（Q1–Q10 仍开放）。独立重建已由 3.10 的 M3.3.4 实现（未发布），七项互证已由 3.11 的 M3.3.5 实现（未发布），配体准备记录整合（M3.3.6）仍属规划。Schema 修订仍在 `schema_version` 1.0（尚未发布）内完成；首份草稿的三处缺陷（一个无法满足的角色、一处 `oneOf` 误放在 `properties` 内、一条不可达的原因码分支）在实现期被发现并在验收前修复，修订后的 Schema 通过 `check_schema`、角色/类型矩阵与阻断记录的理由码用例。
+
+**五类角色。** [`schemas/dock_atom_mapping.schema.json`](../schemas/dock_atom_mapping.schema.json) 的每行恰有五类角色之一，取代此前的三类词表（`polar_hydrogen` 已从 Schema 移除）。
+
+| 角色 | 含义 |
+|---|---|
+| `heavy` | 重原子：是 PDBQT 原子，有自己的 `pdbqt_atom_index` |
+| `retained_polar_hydrogen` | 保留的极性氢：是 PDBQT 原子，AD4 类型以 `HD`/`HS` 开头 |
+| `retained_nonpolar_hydrogen` | 保留的非极性氢：是 PDBQT 原子，AD4 类型以 `H` 开头但不以 `HD`/`HS` 开头 |
+| `merged_polar_hydrogen` | 被合并进母重原子的极性氢：不是 PDBQT 原子，复用母原子的 `pdbqt_atom_index`；Meeko 0.9.0 在其 setup 中保留该氢自身的类型 |
+| `merged_nonpolar_hydrogen` | 被合并进母重原子的非极性氢：同上 |
+
+**来源原子与等价氢。** 来源原子由研究者于 2026-12-27 确认：登记配体的来源原子是登记状态 SMILES 按写法解析出的原子——重原子加上 SMILES 显式写出的氢，`source_atom_index` 为位置，`source_atom_id` 为 `idx:<index>`；冻结对照的来源原子是组分 `_chem_comp_atom` 表的各行，`source_atom_id` 为该行的 atom_id。等价氢只在来源氢之间判定：同一母重原子且在制备分子上具有相同对称秩（`chem.symmetry_ranks`）；k>1 的等价类使该类每行为 `equivalent_hydrogen`，整类列在 `equivalent_source_atom_ids`。新增必填行字段 `ad4_atom_type` 记 Meeko 指派的 AD4 类型。行规则：重原子的 `mapping_origin` 为 `source_heavy_atom`、无 owner、AD4 类型不以 `H` 开头；氢行的元素为 `H`、owner 为整数、AD4 类型以 `H` 开头；极性角色当且仅当类型匹配 `^H[DS]$`；`added_hydrogen` 的来源索引与标识均为 `null`；`source_hydrogen` 的来源索引与标识均存在且类为空；`equivalent_hydrogen` 的类非空且来源索引与标识同有或同无。
+
+**计数、REMARK 事实与双索引。** `atom_counts` 新增三个必填字段 `pdbqt_polar_hydrogens`、`pdbqt_nonpolar_hydrogens` 与 `merged_hydrogens`，含义与 `rnp.docking.pdbqt.LigandPdbqt.atom_counts` 的同名段一致。`pdbqt_remarks` 保留四个 `*_present` 标志，新增四个必填事实 `smiles`、`smiles_idx`、`index_map` 与 `h_parent`，逐字记录 Meeko 写出的 1 基序号（阻断记录允许为 `null`）；`REMARK INDEX MAP` 的数对是（输入原子序号，PDBQT serial）。顶层新增必填 `sdf_to_pdbqt`（正向索引：每个 SDF 原子一项，`{sdf_atom_index, pdbqt_atom_index, role}`）与 `pdbqt_to_sdf`（反向索引：每个 PDBQT 原子一项，`{pdbqt_atom_index, sdf_atom_index, role, merged_hydrogen_sdf_indices}`，制备记录上为数组）；映射行每 SDF 原子一行，行 i 的 `sdf_atom_index` 为 i。理由码证词收紧：保留氢行要求 `h_parent_present: true`；`missing_pdbqt_remark` 要求至少缺一项 REMARK 事实。
+
+**记录接缝。** Schema 要求 `prepared` 映射记录带七项通过的重建检查；独立重建已由 3.10 的 M3.3.4 实现，七项互证已由 3.11 的 M3.3.5 实现（其 `CrossCheck.reconstruction()` 给出 `record_with` 所需的九个键），`build_atom_mapping` 本身仍不重建、不互证，仍返回 `record` 为 `None` 的 `AtomMapping`；`AtomMapping.record_with(reconstruction)` 接受外部产出的重建证据，要求七项布尔全真、两个数值齐备，经 Schema 与计数检查通过后才返回 `prepared` 记录。构建器不伪造重建证据，也不产出 `blocked` 记录。
+
+**实现。** 新库 `src/rnp/docking/mapping.py`（由 `rnp.docking` 导出）提供 `build_atom_mapping(protocol, preparation, pdbqt, *, source_atoms=None, directory="mappings", pdbqt_path=None) -> AtomMapping` 及 `ROLES`、`MAPPING_ORIGINS`、`SOURCE_HYDROGEN_ORIGINS`、`AtomMapping`。入口先绑定准备记录（记录快照摘要、协议标识、记录的 SD 字节哈希与分子往返），要求同一 Meeko 设置下 `written` 的 `LigandPdbqt`；再经新的 `rnp.docking.pdbqt.read_setup_facts(protocol, preparation) -> SetupFacts` 重新推导 Meeko setup 事实——这是包内调用 Meeko 的唯一位置，每个输入原子给出 `index`、`is_hydrogen`、`ad4_atom_type`、`is_merged`、`parent_index`、`atomic_num`，另有 `smiles_order`——并在建立任何对应之前按原子逐项核对 REMARK 事实与 setup 事实（INDEX MAP 的覆盖与合并原子在其中的缺席、每个重原子的 SMILES IDX serial、保留氢的子 serial 与母 SMILES 序号、原子类型）；然后建立每 SDF 原子一行、计数与正反索引。`rnp.structures.chem`（仍是唯一导入 RDKit 的模块）为此新增 `symmetry_ranks` 与 `canonical_ranks` 两个原语。
+
+**M3.3.3.1 来源身份。** 登记结构按完整 SMILES 原始位置编号。沿用已选片段，例如 `O.CCO` 选 1 时乙醇重原子仍为 1、2、3。制备保留片段内重原子次序，按该顺序追溯对称重原子。规范 SMILES 用于比对分子，规范秩不能证明对称原子的来源身份。
+
+单独写出的 `[H]` 有自己的来源位置。按母重原子将其依序分配到 SDF 氢行，余下的氢为新增氢。等价来源氢保留整组标识。此约定只用于确定性记账，无法证明物理上等价氢的个体身份。冻结对照在解析时保存组件表的有序标识和元素，外部 `source_atoms` 须逐行匹配。仍要求对照表与 SDF 一一对应。
+
+**M3.3.3.1 证据绑定。** `LigandPdbqt` 携带协议、配体状态、构象标识和输入 SDF 的 SHA-256。旧开发对象缺少绑定时须重新生成。构建器核对实际字节和摘要、版本及设置，按记录的 SDF 重放写出，逐字段比对结果。SDF 与 PDBQT 不能共用路径。畸形 REMARK 数对按字段报告 `InputError`。重放依赖原 SDF，不能代替 M3.3.4 的独立重建；独立重建现已实现（见 3.10），七项互证也已实现（见 3.11）；记录整合其后已由 3.12 的 M3.3.6 实现；`build_atom_mapping` 本身仍返回 `AtomMapping.record` 为 `None`（不伪造互证证据），完整映射记录由 M3.3.6 整合库产出。
+
+INDEX MAP 必须对应全部未合并行，SMILES IDX 覆盖重原子，H PARENT 的母子序号经 SMILES IDX 和实际 owner 互核。`record_with` 要求偏差和容差均有限，声明容差等于协议值，偏差在零与该上限之间（含两端）。
+
+**跨表检查。** `src/rnp/docking/_atom_counts.py` 的 `atom_count_problems` 从行派生全部计数并核对：行位、角色与 AD4 极性一致、来源索引与标识唯一、owner 引用、合并行复用母原子的 PDBQT 索引、重原子与保留行上 PDBQT 索引的唯一性与范围、三条 REMARK 事实的长度（`smiles_idx` 对重原子行、`h_parent` 对保留行、`index_map` 对 PDBQT 原子）及 INDEX MAP 的 PDBQT serial（第二列）恰为 1..pdbqt_atoms 各一次、正向索引等于行、反向索引覆盖每个 PDBQT 原子且其角色、SDF 原子与递增的合并列表正确。`links.py` 新增：登记配体的重原子行必须用 `idx:<source_atom_index>`；冻结对照的 `source_heavy_atoms` 必须等于 `native_control.heavy_atom_count`，来源氢行不得超过 `native_control.hydrogen_atom_count`。配体准备记录尚不携带 PDBQT 侧计数（M3.3.6），因此不存在更进一步的跨记录计数比较。一条消息文本随本次修订由“合并非极性氢必须等于其母原子的 PDBQT 索引”改为“合并氢必须等于其母原子的 PDBQT 索引”。
+
+**联合验收。** `tests/unit/dock_mapping_acceptance.py` 把七个合成样例 × 四种 `merge_these_atom_types` 设置 = 28 格的观测字面量（PDBQT 哈希、八项计数、每个 SDF 原子的角色与 PDBQT 索引、每个 PDBQT 原子的反向条目、来源标识、AD4 类型）固化为数据，在两个 WSL 进程中各观测一次；`tests/unit/test_docking_mapping_acceptance.py`（31 项）逐格重放。RP/RN/MP/MN 分别是保留极性氢、保留非极性氢、合并极性氢、合并非极性氢的计数；merge 列的 `none` 表示合并设置为 `[]`。
+
+| 样例 | merge | SDF 原子 | PDBQT 原子 | heavy | RP | RN | MP | MN | 来源氢 | 等价氢 | 新增氢 | SHA-256 前 16 位 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 乙醇 | `["H"]` | 9 | 4 | 3 | 1 | 0 | 0 | 5 | 0 | 0 | 6 | `4f6d7aad8c760387` |
+| 乙醇 | `["H","HD"]` | 9 | 3 | 3 | 0 | 0 | 1 | 5 | 0 | 0 | 6 | `649108e82e4adc0e` |
+| 乙醇 | `none` | 9 | 9 | 3 | 1 | 5 | 0 | 0 | 0 | 0 | 6 | `9db85d607315e47d` |
+| 乙醇 | `["HD"]` | 9 | 8 | 3 | 0 | 5 | 1 | 0 | 0 | 0 | 6 | `69963321a711d861` |
+| 氟乙醇 | `["H"]` | 9 | 5 | 4 | 1 | 0 | 0 | 4 | 0 | 0 | 5 | `ab39759ae238864c` |
+| 氟乙醇 | `["H","HD"]` | 9 | 4 | 4 | 0 | 0 | 1 | 4 | 0 | 0 | 5 | `a001e0ae7f7901cb` |
+| 氟乙醇 | `none` | 9 | 9 | 4 | 1 | 4 | 0 | 0 | 0 | 0 | 5 | `dac5ae083c943756` |
+| 氟乙醇 | `["HD"]` | 9 | 8 | 4 | 0 | 4 | 1 | 0 | 0 | 0 | 5 | `6c1cbe1a3cbe410e` |
+| 苯酚 | `["H"]` | 13 | 8 | 7 | 1 | 0 | 0 | 5 | 0 | 0 | 6 | `0760a212baffe0a6` |
+| 苯酚 | `["H","HD"]` | 13 | 7 | 7 | 0 | 0 | 1 | 5 | 0 | 0 | 6 | `24863e50773a0148` |
+| 苯酚 | `none` | 13 | 13 | 7 | 1 | 5 | 0 | 0 | 0 | 0 | 6 | `daa1c1f5352062ed` |
+| 苯酚 | `["HD"]` | 13 | 12 | 7 | 0 | 5 | 1 | 0 | 0 | 0 | 6 | `bb48fc1ff85e7cc6` |
+| 丁烯 | `["H"]` | 12 | 4 | 4 | 0 | 0 | 0 | 8 | 0 | 0 | 8 | `0f3906ddae745c6c` |
+| 丁烯 | `["H","HD"]` | 12 | 4 | 4 | 0 | 0 | 0 | 8 | 0 | 0 | 8 | `0f3906ddae745c6c` |
+| 丁烯 | `none` | 12 | 12 | 4 | 0 | 8 | 0 | 0 | 0 | 0 | 8 | `d0769ce97490842c` |
+| 丁烯 | `["HD"]` | 12 | 12 | 4 | 0 | 8 | 0 | 0 | 0 | 0 | 8 | `d0769ce97490842c` |
+| 长链 | `["H"]` | 56 | 20 | 20 | 0 | 0 | 0 | 36 | 0 | 0 | 36 | `e8e401727b5c02d7` |
+| 长链 | `["H","HD"]` | 56 | 20 | 20 | 0 | 0 | 0 | 36 | 0 | 0 | 36 | `e8e401727b5c02d7` |
+| 长链 | `none` | 56 | 56 | 20 | 0 | 36 | 0 | 0 | 0 | 0 | 36 | `57043777a4c63833` |
+| 长链 | `["HD"]` | 56 | 56 | 20 | 0 | 36 | 0 | 0 | 0 | 0 | 36 | `57043777a4c63833` |
+| 刚性大环 | `["H"]` | 36 | 12 | 12 | 0 | 0 | 0 | 24 | 0 | 0 | 24 | `87c13a2198715583` |
+| 刚性大环 | `["H","HD"]` | 36 | 12 | 12 | 0 | 0 | 0 | 24 | 0 | 0 | 24 | `87c13a2198715583` |
+| 刚性大环 | `none` | 36 | 36 | 12 | 0 | 24 | 0 | 0 | 0 | 0 | 24 | `48878ff64ebd0b53` |
+| 刚性大环 | `["HD"]` | 36 | 36 | 12 | 0 | 24 | 0 | 0 | 0 | 0 | 24 | `48878ff64ebd0b53` |
+| 对照乳酸 | `["H"]` | 11 | 7 | 6 | 1 | 0 | 0 | 4 | 2 | 3 | 0 | `6cc0e56828fb100f` |
+| 对照乳酸 | `["H","HD"]` | 11 | 6 | 6 | 0 | 0 | 1 | 4 | 2 | 3 | 0 | `d2427581d7a95150` |
+| 对照乳酸 | `none` | 11 | 11 | 6 | 1 | 4 | 0 | 0 | 2 | 3 | 0 | `671a79e45cb933a3` |
+| 对照乳酸 | `["HD"]` | 11 | 10 | 6 | 0 | 4 | 1 | 0 | 2 | 3 | 0 | `d2861c0078e798a6` |
+
+表中的关键观察：不含极性氢的样例（丁烯、长链、刚性大环）在 `["H"]` 与 `["H","HD"]` 下、以及在 `[]` 与 `["HD"]` 下给出逐字节相同的 PDBQT，表中每两行哈希相同；七个 `merge=["H"]` 格复现 M3.3.2.1 的样例哈希；登记样例只有 `added_hydrogen` 行；对照乳酸有一个等价氢类（甲基三重氢）与两行普通 `source_hydrogen`；重原子的 `pdbqt_atom_index` 随合并设置变化，因为 Meeko 沿其扭转树为 PDBQT 原子编号，而重原子行的其余字段保持不变。
+
+**验证（2026-12-27，锁定 WSL：Python 3.12.16、Meeko 0.9.0、RDKit 2026.9.1）。** 主审独立重放 206 项检查，在两个独立进程中两次通过且 28 格摘要相同。参照映射不经被测库计算——直接取 Meeko setup 的 `is_ignore`/`atom_type`/`graph` 与 REMARK 行——并逐行比较：28 格中角色、PDBQT 索引、owner 与 AD4 类型全部一致；计数与参照及 `LigandPdbqt.atom_counts` 一致；正向索引等于行，反向索引是其逆；每条拒绝路径抛出 `InputError`；两次构建相等；夹具的 28 格字面量与独立摘要逐格相等。测试：`tests/unit/test_dock_preparation_schemas.py` 的夹具按五类角色重建并为每条新规则配反例；`tests/unit/dock_linked_fixture.py` 新增两个变异；`tests/unit/test_dock_atom_counts.py` 42 项；`tests/unit/test_dock_link_guards.py` 新增 3 项；新增 `tests/unit/test_docking_mapping.py` 25 项（7×4 网格、对照标识、等价类、来自记录字节的 setup 事实、拒绝路径、确定性、不写文件）；新增 `tests/unit/dock_mapping_acceptance.py` 与 `tests/unit/test_docking_mapping_acceptance.py` 31 项。Meeko 测试只在锁定 WSL 环境运行，Windows 按设计跳过；全量回归计数见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)。
+
+**边界。** 本切片不实现独立重建、七项互证与配体准备记录整合（独立重建已由 3.10 的 M3.3.4 补上，七项互证已由 3.11 的 M3.3.5 补上，记录整合已由 3.12 的 M3.3.6 实现；本切片的 `AtomMapping.record` 本身仍为 `None`）。已建立的映射只表示在记录的 SDF 字节、锁定协议与写出的 PDBQT 之间经逐项核对派生的对应关系，不是结合证据，也不表示配体结合或得到验证。不引入 Vina，不写磁盘，没有命令；真实体系仍等待研究者确认的完整 G11 协议。
+
+### 3.10 M3.3.4 独立重建（库）
+
+截至 2026-12-28，M3.3.4 已在开发树实现并通过验收（验收记录见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)），未发布。本切片只有库：不写磁盘，没有命令，不引入 Vina，Windows 仅作探索（Q11-B），正式目标仍是 Linux/WSL2 x86_64 CPython 3.12；未选择任何 G11 科学取值（Q1–Q10 仍开放）。新库 `rnp.docking.rebuild` 仅凭写出的 PDBQT 字节及其 REMARK 独立重建配体分子，为后续七项互证（M3.3.5）与配体准备记录整合（M3.3.6）提供独立证据；验收前的主审评审发现首份实现的八处缺陷并已在本切片内修复（见"主审修订"，不另设加固切片）。
+
+**输入与独立性。** `rebuild_ligand_from_pdbqt(pdbqt)` 只接受 `bytes`（其余抛 `InputError`），从精确的 PDBQT 字节重建一个配体分子：结构记录（带 serial、坐标与部分电荷的 ATOM 行，ROOT/BRANCH/ENDBRANCH 扭转树，TORSDOF）加 Meeko 风格的 `REMARK SMILES`、`REMARK SMILES IDX`、`REMARK H PARENT`（`REMARK INDEX MAP` 指向输入分子，只记其是否存在）。它有自己的读取器，刻意独立于 `rnp.docking.pdbqt` 的写出侧解析器（有测试钉住两者对合法文本一致、对同样的畸形 ATOM 行拒绝）；从不读取制备 SDF、Meeko setup 事实或原子映射——原始 SDF 留给 M3.3.5 的比较，测试中只作为测试对照（oracle）出现。RDKit 仅经 `rnp.structures.chem` 调用；从不导入 Meeko；不写任何文件。
+
+**三种结果。** [`schemas/dock_pdbqt_rebuild.schema.json`](../schemas/dock_pdbqt_rebuild.schema.json) 在任何代码之前写就（`schema_version` 1.0，未发布），把三种结果分开记录：
+
+| 状态 | 含义 | `reason_codes` | `molecule` |
+|---|---|---|---|
+| `rebuilt` | 构建出分子且全部内部检查通过 | 空 | 存在：恰好一条 3D 构象，立体由坐标感知 |
+| `failed` | 字节被读取但自相矛盾或无法解析 | `pdbqt_reconstruction_mismatch`、`stereo_conflict`、`unsupported_pseudoatom` 之一或多个 | `null` |
+| `insufficient_information` | 结构记录完好但缺重建图所需的 REMARK 记录 | 恰为 `["missing_pdbqt_remark"]` | `null` |
+
+未执行的重建产不出报告：没跑过的重建与失败的重建都不会被记为 `rebuilt`。理由码是原子映射记录词表限于这四码的子集（跨 Schema 测试钉住子集关系）。
+
+**报告契约。** 报告必含 `pdbqt_sha256`（输入字节的精确哈希）、`toolkit_version`、`structure`（原子带 AD4 类型、坐标与部分电荷；扭转树带 root、按 BRANCH 行序排列的 branches 与 torsdof；结构读不出来时为 `null`）、`remarks`（四条 REMARK 各自是否被找到——注意此处 `h_parent_present` 指 `REMARK H PARENT` 记录被找到，有无数对皆可，与原子映射记录中"至少存在一对"的含义不同——以及 REMARK SMILES 文本与原子数、数对数目）、`molecule`（PDBQT 序的原子带元素、AD4 类型、形式电荷、芳香标志、保留与合并氢计数；按 (atom_1, atom_2) 排序的完整键表，键型为 single/double/triple/aromatic；重建分子的规范异构 SMILES；净形式电荷；部分电荷和；立体元素带 REMARK SMILES 声明的标签与坐标感知的标签）与 `notes`（点名行或原子的确定性诊断）。`rebuild_record_problems(record, location)` 返回报告超出 Schema 的问题（严格 JSON、结构索引、扭转树、REMARK 计数、分子与结构一致、元素与氢记账、键、电荷和、立体元素）；空列表表示报告内部一致。确认来源还需对原始字节复算哈希并重新执行重建。报告通不过自身检查属库缺陷，抛 `RuntimeError`；缺 RDKit 抛 `ChemUnavailable`。
+
+**M3.3.4.1 报告复核。** 未发布的 Schema 1.0 在扭转树中增加必填的 `flexibility_score`，缺少对应 REMARK 时为 `null`。成功报告的 `molecule.smiles_idx` 与 `molecule.h_parent` 保留原始顺序的一基整数对，分别表示 SMILES 原子与 PDBQT 序号、SMILES 母原子与 PDBQT 氢序号。没有额外氢时后者为 `[]`。结构、键和立体元素表仍用零基索引。旧开发报告需从原始字节重建。
+
+复核器先检查整数类型、原子覆盖、父组顺序与分支端点，再用报告中的 REMARK、ATOM 和扭转树重放构图及坐标立体感知，逐项核对计数、原子、键、规范异构 SMILES 和立体元素。成功报告的语义复核需要 RDKit，无需 Meeko、SDF 或上游映射。仅凭报告无法排除输入和派生字段被一起替换。
+
+**读取顺序与内部检查。** 分五个阶段，首个失败决定状态：
+
+- **S 结构记录。** 仅可打印 ASCII 与 LF，ATOM 恰 79 列且固定空白列不得占用。TORSDOF 位于末行，须等于 BRANCH 数。仅当存在唯一、有限且符合 `REMARK Flexibility Score: %8.3f` 的记录时允许不同，并记录无法从字节验证原始扭转数的说明。
+- **T 原子类型。** Meeko 胶水原子 `G*`/`CG*` 与水 `W` 记 `unsupported_pseudoatom`；Meeko 0.9.0 类型表之外的类型是 `pdbqt_reconstruction_mismatch`。写出适配器本就拒绝胶水原子，此类字节只能来自别处。
+- **R REMARK 记录。** 受损的数对关键字（存在但后面没有空格也没到行尾）记 `failed`，绝不算存在的记录；缺 `REMARK SMILES`、缺 `REMARK SMILES IDX` 或其无数对、或 PDBQT 原子未被 SMILES IDX 覆盖而缺 `REMARK H PARENT` 记 `insufficient_information`；畸形数对 token（奇数个、非整数、超过 15 位）、重复或不可解析的 SMILES 优先记 `failed`，即使另有记录缺失。
+- **G 图。** 每条 REMARK SMILES 原子在 SMILES IDX 中恰出现一次、索引在 1..N 内、serial 在范围内，先验证再查任何原子；每个 SMILES 原子的元素等于其 AD4 类型的元素，芳香碳为类型 `A`、其他碳为 `C`；H PARENT 子项是氢类型且不在 SMILES IDX 中的原子，母项是不为氢的 SMILES 原子，一个母项的子项数不超过其在 SMILES 中的氢数；SMILES IDX serial 与 H PARENT 子项恰划分全部 PDBQT 原子；分子按 REMARK SMILES 图的 Kekulé 式以 PDBQT 序构建，形式电荷与同位素取自 SMILES；扭转树每条 BRANCH 连接两个成键原子；重建分子的每个氢恰在与 N、O、F、P、S 成键时类型为 HD/HS；分子是单一连通片段。
+- **X 立体化学。** 由 PDBQT 坐标感知的手性中心与双键立体须等于 REMARK SMILES 的声明；不一致记 `failed` 加 `stereo_conflict`；REMARK 未声明的立体元素记录声明标签为 `null`，不是失败。
+
+**Meeko 事实。** 从已安装的 0.9.0 源码探得：`REMARK SMILES` 是一条不折行的行，氢为隐式；`REMARK SMILES IDX` 的数对是（SMILES 原子序号，PDBQT serial），serial 在第二列；Meeko 为立体亚胺与同位素氢在该 SMILES 中保留显式 `[H]` 原子，重建因此按保留显式氢解析；H PARENT 对每个不是 SMILES 原子的 PDBQT 氢带一对，没有时写裸表头；被合并的氢不是 PDBQT 原子，只作为计数返回（SMILES 氢数减保留子项数），没有坐标。
+
+**记录接缝。** 重建报告本身仍不是 `RECORD_SCHEMAS` 五种制备记录之一；M3.3.6（见 3.12）起它与七项互证报告作为 `LINK_RECORD_SCHEMAS` 的两个可选类别接入 `check_links`，并与配体准备及映射记录关联。
+
+**实现。** 新库 `src/rnp/docking/rebuild.py`，由 `rnp.docking` 导出 `LigandRebuild`、`rebuild_ligand_from_pdbqt`、`REBUILD_REASON_CODES` 与 `REBUILD_STATUSES`。`LigandRebuild(status, reason_codes, record, molecule, notes, sha256)` 的 `record` 是通过新 Schema 校验的报告；`molecule` 是恰好一条 3D 构象、立体由坐标感知的 RDKit 分子，仅 `rebuilt` 时非 `None`；`sha256` 是输入字节的哈希。`rnp.structures.chem`（仍是唯一导入 RDKit 的模块）为此新增 `kekulized_copy`、`molecule_from_graph`、`smiles_stereo_copy`、`stereo_from_3d_copy`、`molecule_from_smiles_with_hydrogens` 与 `component_count` 六个原语。
+
+**联合验收。** `tests/unit/dock_rebuild_acceptance.py` 把七个样例 × 四种 `merge_these_atom_types` 设置 = 28 格的重建报告字面量（哈希、计数、逐原子的类型/电荷/芳香性/合并氢、键表、立体元素、扭转树）固化为数据，在两个独立 WSL 进程中各观测一次；`tests/unit/test_docking_rebuild_acceptance.py` 逐格重放。每格都重建成功；PDBQT 字节与哈希不变（重建读取的就是 3.9 表中的同一批字节）。merge 列的 `none` 表示合并设置为 `[]`。
+
+| 样例 | merge | PDBQT 原子 | 键 | 合并氢 | 形式电荷 | 立体元素数 | 规范 SMILES |
+|---|---|---|---|---|---|---|---|
+| 乙醇 | `["H"]` | 4 | 3 | 5 | 0 | 0 | `CCO` |
+| 乙醇 | `["H","HD"]` | 3 | 2 | 6 | 0 | 0 | `CCO` |
+| 乙醇 | `none` | 9 | 8 | 0 | 0 | 0 | `CCO` |
+| 乙醇 | `["HD"]` | 8 | 7 | 1 | 0 | 0 | `CCO` |
+| 氟乙醇 | `["H"]` | 5 | 4 | 4 | 0 | 1 | `C[C@@H](O)F` |
+| 氟乙醇 | `["H","HD"]` | 4 | 3 | 5 | 0 | 1 | `C[C@@H](O)F` |
+| 氟乙醇 | `none` | 9 | 8 | 0 | 0 | 1 | `C[C@@H](O)F` |
+| 氟乙醇 | `["HD"]` | 8 | 7 | 1 | 0 | 1 | `C[C@@H](O)F` |
+| 苯酚 | `["H"]` | 8 | 8 | 5 | 0 | 0 | `Oc1ccccc1` |
+| 苯酚 | `["H","HD"]` | 7 | 7 | 6 | 0 | 0 | `Oc1ccccc1` |
+| 苯酚 | `none` | 13 | 13 | 0 | 0 | 0 | `Oc1ccccc1` |
+| 苯酚 | `["HD"]` | 12 | 12 | 1 | 0 | 0 | `Oc1ccccc1` |
+| 丁烯 | `["H"]` | 4 | 3 | 8 | 0 | 1 | `C/C=C/C` |
+| 丁烯 | `["H","HD"]` | 4 | 3 | 8 | 0 | 1 | `C/C=C/C` |
+| 丁烯 | `none` | 12 | 11 | 0 | 0 | 1 | `C/C=C/C` |
+| 丁烯 | `["HD"]` | 12 | 11 | 0 | 0 | 1 | `C/C=C/C` |
+| 长链 | `["H"]` | 20 | 19 | 36 | 0 | 0 | `CCCCCCCCCCCC(=O)OCCCCCC` |
+| 长链 | `["H","HD"]` | 20 | 19 | 36 | 0 | 0 | `CCCCCCCCCCCC(=O)OCCCCCC` |
+| 长链 | `none` | 56 | 55 | 0 | 0 | 0 | `CCCCCCCCCCCC(=O)OCCCCCC` |
+| 长链 | `["HD"]` | 56 | 55 | 0 | 0 | 0 | `CCCCCCCCCCCC(=O)OCCCCCC` |
+| 刚性大环 | `["H"]` | 12 | 12 | 24 | 0 | 0 | `C1CCCCCCCCCCC1` |
+| 刚性大环 | `["H","HD"]` | 12 | 12 | 24 | 0 | 0 | `C1CCCCCCCCCCC1` |
+| 刚性大环 | `none` | 36 | 36 | 0 | 0 | 0 | `C1CCCCCCCCCCC1` |
+| 刚性大环 | `["HD"]` | 36 | 36 | 0 | 0 | 0 | `C1CCCCCCCCCCC1` |
+| 对照乳酸 | `["H"]` | 7 | 6 | 4 | −1 | 1 | `C[C@H](O)C(=O)[O-]` |
+| 对照乳酸 | `["H","HD"]` | 6 | 5 | 5 | −1 | 1 | `C[C@H](O)C(=O)[O-]` |
+| 对照乳酸 | `none` | 11 | 10 | 0 | −1 | 1 | `C[C@H](O)C(=O)[O-]` |
+| 对照乳酸 | `["HD"]` | 10 | 9 | 1 | −1 | 1 | `C[C@H](O)C(=O)[O-]` |
+
+十四个合成分子类（肟、吡啶、吡咯、乙酰胺、硫醇、氯乙烷、溴苯、乙基铵、磷酸、硝基、砜、羧酸、胍基，以及带 Flexibility Score REMARK 的无类型大环——七个样例不会产生的情形）也逐一重建成功，并以制备 SDF 分子作为测试对照比对。
+
+**主审修订。** 验收前的主审评审发现首份实现的八处缺陷，均在本切片内修复，每处有回归测试：越界或负的 REMARK SMILES IDX 序号曾让原始 RDKit 异常逃逸；带显式 `[H]` 原子的合法 REMARK SMILES 曾因默认解析丢弃氢而失败；受损的 `REMARK SMILES IDX` 关键字曾被计为存在的记录并产出违反 Schema 的报告（字节翻转模糊测试发现了同一路径）；SMILES IDX 第一列重复的原子序号曾不被判为违规；branch 曾按 ENDBRANCH 闭合序而非 BRANCH 行序记录；HD/H 分型规则只覆盖 H PARENT 子项；多片段图未被拒绝；报告检查器未要求保留氢数等于键表中的氢邻居数。Schema 草稿在实现前经主审自检通过（三种状态各一个完整样例、35 组坏变异全部拒绝）。
+
+**验证（2026-12-28，锁定 WSL：Python 3.12.16、Meeko 0.9.0、RDKit 2026.9.1）。** 主审独立核验：实现开始前写就的参照重建（与库无共享代码）在全部 28 格上与库报告一致（坐标、键级与芳香性、形式电荷、保留与合并氢、立体元素、扭转树）；制备 SDF 分子与每个重建分子一致（每个 PDBQT 原子即其 SDF 原子、在三位小数舍入内，相同的键、电荷与氢，相同规范 SMILES）；损坏文本语料（缺失或受损的 REMARK 记录、越界与重复序号、错误 SMILES、交换立体、伪原子与未知类型、畸形行、CRLF、非 ASCII、空与随机字节）恰好得到记载的状态与理由码；全部 28 份文本的字节翻转与截断从不抛异常、也从不产出无效的 `rebuilt` 报告；把 `molecule_from_sdf`、`sdf_bytes`、`read_setup_facts`、`write_ligand_pdbqt` 与 `build_atom_mapping` 补丁为抛异常后重建仍成功（不依赖任何制备侧调用）；两次重建给出相等的记录与分子。481 项检查在两个独立 WSL 进程中通过。测试：`tests/unit/test_docking_rebuild.py` 93 项（字面 PDBQT 文本，Windows 与 WSL 均运行）；`tests/unit/test_docking_rebuild_cells.py` 28 项（M3.3.3 网格的 28 格，仅 WSL）；验收夹具重放 35 项；十四个分子类 14 项（仅 WSL）；`tests/unit/test_dock_schema_agreement.py` 新增两项跨 Schema 测试（重建理由码是映射理由码的子集；`sha256` 的定义一致）。Meeko 测试按设计在 Windows 跳过、在锁定 WSL 环境运行；全量回归计数见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)。
+
+**边界。** 本节验收时七项互证（M3.3.5）与配体准备记录整合（M3.3.6）尚未开始：重建结果尚未与原 SDF 逐项比较，`AtomMapping.record` 仍为 `None`。（七项互证其后已由 3.11 的 M3.3.5 实现（未发布）；记录整合仍属 M3.3.6。）胶水原子（`G*`/`CG*`）与水模型（`W`）不受支持；`remarks.h_parent_present` 的含义（REMARK H PARENT 记录被找到，有无数对皆可）与原子映射记录的同名字段（存在数对）不同。重建出的分子只表示 PDBQT 字节本身足以在工具包内重组出内部证据一致的分子，不是结合证据，也不表示配体结合或得到验证。未确认任何 G11 科学取值（Q1–Q10 仍开放）；真实体系仍等待研究者确认的完整 G11 协议。
+
+### 3.11 M3.3.5 七项互证（库）
+
+截至 2026-12-28，M3.3.5 已在开发树实现并通过验收（验收记录见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)），未发布。本切片把已写出的准备记录、SDF 字节、PDBQT 字节、原子映射与独立重建结果逐项互相核对，每项保留自己的判定、原因码、差异与证据，不压成单一布尔值。仍是只有库：不写磁盘，没有命令，不引入 Vina，Windows 仅作探索（Q11-B），正式目标仍是 Linux/WSL2 x86_64 CPython 3.12；未选择任何 G11 科学取值（Q1–Q10 仍开放）。配体准备记录整合其后已由 3.12 的 M3.3.6 实现（本句为 M3.3.5 验收时点记录）。
+
+**输入与绑定。** `cross_check_ligand(protocol, preparation, pdbqt, *, source_atoms=None, directory="cross_checks", pdbqt_path=None)` 先绑定再比较：经 `build_atom_mapping` 重推原子映射（准备记录快照、记录 SDF 字节与其哈希、写出 PDBQT 字节与 Meeko setup 事实的全部既有检查在此生效；冻结对照未给 `source_atoms` 时使用准备绑定的组分原子表），再对同一批 PDBQT 字节重新执行 `rebuild_ligand_from_pdbqt`，然后比较五方：来源结构（登记状态的 SMILES，或冻结对照的组分计数与净电荷）、制备记录中的事实、SDF 分子、PDBQT 的 ATOM 记录与独立重建报告。`evaluate_cross_check(protocol, preparation, mapping, rebuild)` 复核重建报告和外层状态、原因码、摘要，并将 SDF 实际哈希与重建报告中的 PDBQT 摘要分别对照映射文件引用；此接口不持有原始 PDBQT 字节，无法验证其来源。报告记录的是比较结果，不是绑定证明；再次核验须用记录的字节重新调用。
+
+**三种判定。** [`schemas/dock_cross_check.schema.json`](../schemas/dock_cross_check.schema.json) 在任何代码之前写就（`schema_version` 1.0，未发布）。每个检查项、坐标比较与顶层 `status` 都分开记录 `passed`、`failed`、`not_evaluable`：`passed` 表示该项比较到的每一方都一致，且没有原因码与差异；`failed` 表示至少一项已评估的比较不一致（或独立重建自相矛盾、结构记录不可读），必须带本类原因码与非空差异；`not_evaluable` 表示需要的一方缺失（重建 REMARK 不足、电荷模型无法独立重算）且没有已评估的不一致，必须带原因码且无差异。顶层 `status` 仅在七项检查与坐标比较全部 `passed` 时为 `passed`，任一项 `failed` 为 `failed`，否则 `not_evaluable`；顶层 `reason_codes` 是各项与坐标比较原因码按 `dock_atom_mapping` 枚举顺序排序的去重并集。
+
+**七项检查。** 检查名与 `dock_atom_mapping` 记录 `reconstruction` 的七个布尔同名对应（`stereo_match` 在此拼作 `stereochemistry_match`），每项的 `parties` 列出它比较的各方的固定顺序：
+
+| 检查 | 比较 | 失败原因码 |
+|---|---|---|
+| `heavy_atom_graph_match` | 来源、SDF 与重建分子（经映射换成 SDF 原子空间）的重原子键图，及来源重原子的元素；映射行与 SDF 元素、PDBQT AD4 类型、重建原子元素一致；每个氢行的母原子在 SDF 中与它成键；扭转树每条 BRANCH 边都是 SDF 中两个 PDBQT 原子间的键 | `pdbqt_reconstruction_mismatch` |
+| `bond_orders_match` | SDF 分子中两端都是 PDBQT 原子（重原子或保留氢）的每条键，按净化后的工具包键型与重建分子的键表逐对比较；连到合并氢的 SDF 键只计数 | `pdbqt_reconstruction_mismatch` |
+| `aromaticity_match` | SDF 与重建分子的芳香原子、芳香键（换成 SDF 原子空间），以及 AD4 类型 `A` 的原子与 SDF 芳香碳原子 | `aromaticity_conflict` |
+| `formal_charges_match` | 来源、制备记录、SDF 与重建分子的逐原子形式电荷与净电荷；仅当制备记录未声明允许净电荷变化时比较来源与 SDF | `pdbqt_reconstruction_mismatch` |
+| `partial_charges_valid` | 写出电荷是否等于在 SDF 分子上重算的电荷模型值：协议 `gasteiger` 时用工具包 Gasteiger 电荷（PDBQT 原子的期望值为其 SDF 原子与并入氢的模型电荷之和），`zero` 时为 0；偏差上限为三位小数的半单位加浮点噪声（0.0005 + 1e-9）。Meeko 0.9.0 在算 Gasteiger 前会移除或改写 Mg、Ca、Mn、Fe、Zn、Se，含这些元素的配体无独立可重算的模型，记 `not_evaluable` 并附注 | `partial_charge_invalid` |
+| `stereochemistry_match` | 从 SDF 坐标与从 PDBQT 坐标（重建分子）感知的立体标签、`REMARK SMILES` 声明的标签，均换成 SDF 原子空间；登记结构在制备记录 `stereo_preservation.status = preserved` 时还比较来源 SMILES 声明的标签，SDF 中来源未声明的立体原子记入 `source_undeclared`（只记录，不是失败）；记录写 `changed` 记失败，`not_assessed` 记不可评估 | `stereo_conflict` |
+| `atom_counts_match` | 五方报告的计数汇总为十条固定恒等式（`sdf_atoms`、`heavy_atoms`、`sdf_hydrogens`、`source_hydrogens`、`pdbqt_atoms`、`pdbqt_polar_hydrogens`、`pdbqt_nonpolar_hydrogens`、`pdbqt_retained_hydrogens`、`merged_hydrogens`、`hydrogen_accounting`），逐条记录各方数值与 `equal`；另逐 PDBQT 原子比较映射氢行数与重建分子的保留＋合并氢数，不一致列入 `hydrogen_bookkeeping_mismatches` | `heavy_atom_count_mismatch`（重建失败或结构不可读时为 `pdbqt_reconstruction_mismatch`） |
+
+**坐标比较。** 七项之外的 `coordinates` 对每个 PDBQT 原子比较写出坐标与它映射到的 SDF 原子的坐标（欧氏距离），最大值不得超过协议声明的 `tolerances.prepared_coordinate_angstrom`；超出记 `failed` 加 `coordinate_mismatch`，结构记录不可读记 `failed`（`compared_atoms` 为 0，偏差为空）。它不是七项之一，但参与顶层 `status` 与 `reason_codes`；其两个数值正是映射记录 `reconstruction` 的坐标字段。
+
+**重建状态与不可评估的传播。** 独立重建 `failed`（字节自相矛盾或结构不可读）时，需要重建分子的六项检查记 `failed`（原因码并入重建的原因码与各自该类码），电荷与坐标仍按已读出的数据评估；重建 `insufficient_information` 时这六项记 `not_evaluable`（`missing_pdbqt_remark`），除非其余各方已有一致性差异则记 `failed`；结构记录不可读时电荷、坐标与原子计数记 `failed`，扭转树、AD4 芳香碳与 PDBQT 计数证据为空；`gasteiger` 模型无法重算时电荷项记 `not_evaluable`（`partial_charge_invalid`）并在报告 `notes` 写明原因。
+
+**报告契约。** 报告必含 `files`（`ligand_sdf` 与 `ligand_pdbqt` 的路径与哈希，与重推映射一致）、`rebuild` 摘要（重建状态、原因码、字节哈希、工具包版本、结构与分子是否存在）、`charge_model`、七项 `checks`（各自 `verdict`、`parties`、`reason_codes`、`differences`、`evidence`）、`coordinates` 与 `notes`。`cross_check_record_problems(record, location)` 在 Schema 之外检查：整数位置的浮点、原因码枚举顺序与顶层并集、差异与注释的排序去重、计数与列表长度、键型直方图、恒等式数值与 `equal`、偏差与上限的算术、`files` 与 `rebuild` 哈希一致、坐标判定与容差；空列表表示报告内部一致。确认证据仍需对记录字节重跑。
+
+**记录接缝。** `CrossCheck.reconstruction()` 返回映射记录 `reconstruction` 的九个键：七个布尔在对应检查 `passed` 时为真（`stereo_match` 取自 `stereochemistry_match`；`failed` 或 `not_evaluable` 一律为假，未评估从不记为通过），两个数值取自 `coordinates`。因此 `mapping.record_with(crosscheck.reconstruction())` 恰在全部检查与坐标比较通过时给出 Schema 合法的 `prepared` 映射记录。`build_atom_mapping` 仍不自行互证，`build_atom_mapping` 返回的 `AtomMapping.record` 仍为 `None`；完整映射记录与配体最终记录由 3.12 的 M3.3.6 整合库产出，重建与互证报告也已作为 `LINK_RECORD_SCHEMAS` 的可选类别接入 `check_links`。
+
+**M3.3.5.1 一致性复核。** 复核器用报告中已有的证据核对图、键表、芳香性、形式电荷与部分电荷、立体标签、计数和坐标。索引按所属来源、SDF 或 PDBQT 空间解释。检查通过时，各方在可直接比较的字段上必须一致。失败报告允许保留造成该项失败的真实差异，缺失证据不得推断为通过。未发布的 Schema 1.0 收紧偏差非负及模型和的数值范围，无法转换为有限浮点数的整数在进入算术运算前按字段拒绝。
+
+重建报告不自洽时，`evaluate_cross_check` 抛出 `InputError`。有效的失败或信息不足报告仍进入判定。测试刻意向内部比较函数注入单项差异，以独立核对每项判定。对报告本身的复核不能证明它和原始文件来自同一次运行，接入记录时仍需从原件重放。
+
+**实现。** 新库 `src/rnp/docking/crosscheck.py`，由 `rnp.docking` 导出 `CHECK_NAMES`、`CHECK_VERDICTS`、`CrossCheck`、`cross_check_ligand` 与 `cross_check_record_problems`；`evaluate_cross_check` 在 `rnp.docking.crosscheck` 中供测试直接对比各方。`CrossCheck(record, mapping, rebuild, notes)` 的 `record` 是通过新 Schema 校验的报告，`mapping` 与 `rebuild` 是同一次调用的映射与独立重建结果。`rnp.structures.chem`（仍是唯一导入 RDKit 的模块）为此新增 `gasteiger_charges(molecule)` 一个原语（在副本上计算，不改输入）。本模块不导入 Meeko（有测试在子进程中确认）。输入结构问题（协议不符、状态或构象标识格式、缺少 SDF 字节、映射计数与行不一致、重建报告字段畸形、立体检查状态不合法等）抛 `InputError` 并指出字段；各方分歧只产出 `failed` 报告；自身报告通不过检查属库缺陷，抛 `RuntimeError`。
+
+**Meeko 事实。** 0.9.0 的 ATOM 电荷列按 `%6.3f` 写出三位小数：28 格中写出电荷与在 SDF 分子上重算的模型电荷之差最大 4.996×10⁻⁴，恰在半单位舍入内；模型电荷之和等于净形式电荷（乳酸 −1，阳离子为 1，其余 0）。`charge_model = zero` 时 Meeko 直接给全部原子 0，不经 Gasteiger；`gasteiger` 时 Meeko 先经 `compute_gasteiger_charges` 的 `remove_elements`（移除 Mg、Ca、Mn、Fe、Zn，Se 改为 S）再计算，本库不复刻该内部处理，含这些元素的配体电荷项不可评估。逐原子电荷与键、立体标志一样，是工具包在 SDF 分子上重算得到的模型值，不来自 Meeko 内部对象。
+
+**联合验收。** `tests/unit/dock_crosscheck_acceptance.py` 把七个样例 × 四种合并设置 = 28 格互证报告的规范 JSON（`json.dumps(report, sort_keys=True, separators=(",", ":"), ensure_ascii=False)` 编码为 UTF-8）的 SHA-256 与摘要字面量固化，在两个独立 WSL 进程中各观测一次、输出逐字节相同；`tests/unit/test_docking_crosscheck_acceptance.py`（33 项）逐格重放，核对完整报告摘要、摘要字面量、哈希绑定、重推映射、`record_with` 接缝、确定性、整体摘要与既有夹具哈希一致。28 格全部 `passed`，每项检查与坐标比较均 `passed`，`notes` 为空。
+
+| 样例 | merge | 状态 | PDBQT 原子 | 重原子键 | 芳香原子/键 | 立体原子/键 | 合并氢 | 最大坐标偏差（Å） | 报告 SHA-256 前 16 位 |
+|---|---|---|---|---|---|---|---|---|---|
+| ethanol | `H` | passed | 4 | 2 | 0/0 | 0/0 | 5 | 0.000648 | `94c17943b7c4f717` |
+| ethanol | `H+HD` | passed | 3 | 2 | 0/0 | 0/0 | 6 | 0.000648 | `e1fd716e8492af81` |
+| ethanol | `none` | passed | 9 | 2 | 0/0 | 0/0 | 0 | 0.000648 | `2c265fd9c096cddc` |
+| ethanol | `HD` | passed | 8 | 2 | 0/0 | 0/0 | 1 | 0.000648 | `5311e15c2a445a2c` |
+| fluoroethanol | `H` | passed | 5 | 3 | 0/0 | 1/0 | 4 | 0.000600 | `9bdb1fcad3247d52` |
+| fluoroethanol | `H+HD` | passed | 4 | 3 | 0/0 | 1/0 | 5 | 0.000600 | `22fe105d8e87f998` |
+| fluoroethanol | `none` | passed | 9 | 3 | 0/0 | 1/0 | 0 | 0.000755 | `af7c6ad957c5259b` |
+| fluoroethanol | `HD` | passed | 8 | 3 | 0/0 | 1/0 | 1 | 0.000755 | `83f44e499fe6e5fd` |
+| phenol | `H` | passed | 8 | 7 | 6/6 | 0/0 | 5 | 0.000707 | `aecb20c6c865819b` |
+| phenol | `H+HD` | passed | 7 | 7 | 6/6 | 0/0 | 6 | 0.000707 | `5acbd41a586e0ebb` |
+| phenol | `none` | passed | 13 | 7 | 6/6 | 0/0 | 0 | 0.000755 | `6d0148a51380ba1a` |
+| phenol | `HD` | passed | 12 | 7 | 6/6 | 0/0 | 1 | 0.000755 | `a84c11fc1ec5caa8` |
+| butene | `H` | passed | 4 | 3 | 0/0 | 0/1 | 8 | 0.000424 | `e8f023c3751d66a4` |
+| butene | `H+HD` | passed | 4 | 3 | 0/0 | 0/1 | 8 | 0.000424 | `2dfe5195b14cdafe` |
+| butene | `none` | passed | 12 | 3 | 0/0 | 0/1 | 0 | 0.000671 | `a5bb2b5961ea556c` |
+| butene | `HD` | passed | 12 | 3 | 0/0 | 0/1 | 0 | 0.000671 | `aec9c27cd4f9602d` |
+| long chain | `H` | passed | 20 | 19 | 0/0 | 0/0 | 36 | 0.000735 | `6dd918a4d95b94f7` |
+| long chain | `H+HD` | passed | 20 | 19 | 0/0 | 0/0 | 36 | 0.000735 | `06302b7235154166` |
+| long chain | `none` | passed | 56 | 19 | 0/0 | 0/0 | 0 | 0.000866 | `a2f9bcb107ea2447` |
+| long chain | `HD` | passed | 56 | 19 | 0/0 | 0/0 | 0 | 0.000866 | `c9e3cb0474689f02` |
+| rigid macrocycle | `H` | passed | 12 | 12 | 0/0 | 0/0 | 24 | 0.000648 | `ebb4d89b013265c7` |
+| rigid macrocycle | `H+HD` | passed | 12 | 12 | 0/0 | 0/0 | 24 | 0.000648 | `a613f919ccf10350` |
+| rigid macrocycle | `none` | passed | 36 | 12 | 0/0 | 0/0 | 0 | 0.000707 | `962565b1319c7eef` |
+| rigid macrocycle | `HD` | passed | 36 | 12 | 0/0 | 0/0 | 0 | 0.000707 | `ef15e8e6b0840310` |
+| control lactate | `H` | passed | 7 | 5 | 0/0 | 1/0 | 4 | 0.000693 | `c2966decc033e58b` |
+| control lactate | `H+HD` | passed | 6 | 5 | 0/0 | 1/0 | 5 | 0.000693 | `2646820291a389eb` |
+| control lactate | `none` | passed | 11 | 5 | 0/0 | 1/0 | 0 | 0.000693 | `8dc3121c0903a150` |
+| control lactate | `HD` | passed | 10 | 5 | 0/0 | 1/0 | 1 | 0.000693 | `e9454972c888106a` |
+
+十四个合成分子类（与 3.10 相同：肟、吡啶、吡咯、乙酰胺、硫醇、氯乙烷、溴苯、乙基铵、磷酸、硝基、砜、羧酸、胍基与无类型大环）也逐一互证通过（`test_docking_crosscheck_classes.py` 15 项），并核对类相关证据：吡啶 6 个芳香原子、6 条芳香键、5 个 `A` 型碳，吡咯 5/5/4，溴苯 6/6/6；乙基铵与胍基净电荷 1、带电原子 `[[2, 1]]`，硝基乙烷 `[[2, 1], [4, -1]]`，磷酸净电荷 0；无类型大环带 Flexibility Score 仍通过。
+
+**正反例回归。** `tests/unit/test_crosscheck.py`（30 项，Windows 与 WSL 均运行）以 RDKit 构造的合成分子（乙烷、苯、手性氟乙醇、含 Mg 单原子）与手写重建报告及映射替身测试比较逻辑：通过例与逐项单一变异（重原子元素、扭转树边、键型、芳香标志、净电荷、写出电荷偏差、重建立体标签、来源立体声明、记录立体状态、显式氢计数、氢记账、坐标偏差），重建不足与失败的传播，`gasteiger` 不可重算，零模型，记录检查器与 Schema 坏例，`reconstruction()` 与 `gasteiger_charges`。`tests/unit/test_docking_crosscheck.py`（10 项，仅 WSL）在真实写出的乙醇四格、冻结对照乳酸、绑定拒绝（记录、SDF、字节、阻断结果）与独立重建篡改上验证。`tests/unit/test_docking_crosscheck_paths.py`（14 项，仅 WSL）对真实格逐项篡改并核对失败传播、重建失败/不足路径与绑定拒绝。`tests/unit/test_dock_schema_agreement.py` 新增 4 项跨 Schema 测试（理由码子集、检查名与 `reconstruction` 布尔、共享定义、重建枚举）。
+
+**主审修订。** 实现阶段主审自查并加固六处，均有回归测试：来源重原子元素此前只比对了与 SDF 的键图和计数、未比对元素，现按映射比较来源原子符号；氢行的母原子此前未核对是否真与 SDF 中的氢成键，现逐氢行核对；映射计数与映射行不一致时此前可能产出无效报告，现为 `InputError`；重建报告字段畸形（缺版本、原子字段缺失、分支越界、立体元素指向未知原子）此前可能抛 `KeyError`，现为指出字段的 `InputError`；立体检查状态枚举与状态/构象标识格式现于比较前校验。Schema 自检：九个好例全部接受，195 组坏变异拒绝 194 组（其余 1 组为特意保留的未触发变异）。
+
+**验证（2026-12-28，锁定 WSL：Python 3.12.16、Meeko 0.9.0、RDKit 2026.9.1）。** 主审写就的独立参照互证脚本（不复用 `rnp.docking.crosscheck`：直接以原始 RDKit 在 SDF 分子上重算 Gasteiger 电荷、逐项取 SDF、映射、重建与来源事实）在全部 28 格上逐字段比较库报告：状态、原因码、文件引用、重建摘要、坐标比较、七项检查的判定、`parties`、原因码、证据与全部 10 条恒等式；0 处不一致；28 格摘要（每格规范 JSON 哈希及整体摘要 `689c7079…`）在两个独立 WSL 进程中相同；每格 `mapping.record_with(crosscheck.reconstruction())` 给出通过 Schema 的 `prepared` 映射记录。WSL 互证测试 120 项通过：`test_crosscheck.py` 30、`test_docking_crosscheck.py` 10、`test_docking_crosscheck_acceptance.py` 33、`test_docking_crosscheck_classes.py` 15、`test_docking_crosscheck_paths.py` 14 与 `test_dock_schema_agreement.py` 18（其中新增 4 项）；Windows 可运行的 `test_crosscheck.py` 与 `test_dock_schema_agreement.py` 在 Windows 上 48 项通过。全量回归计数见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)。
+
+**边界。** 互证只证明所检查的结构与映射关系在所给字节与记录之间成立：报告是这些字节与记录的函数，不是绑定证明，也不表示配体结合、有活性或得到验证。M3.3.6 记录整合其后已由 3.12 实现：`check_links` 通过 `LINK_RECORD_SCHEMAS` 接受七个可选记录类别（原五类 + 可选重建与互证报告），完整映射记录由整合库给出（`build_atom_mapping` 返回的 `AtomMapping.record` 仍为 `None`）。冻结对照的来源只绑定了组分原子表的 `(atom_id, element)` 行、原子计数与净电荷，逐原子形式电荷、键表与立体声明不在制备记录中，故来源比较只有净电荷与计数（逐原子电荷列表与来源立体证据为空）。含 Mg、Ca、Mn、Fe、Zn、Se 的配体在 `gasteiger` 下电荷项不可评估，`zero` 模型可评估。立体来源比较只在制备记录写 `preserved` 时进行；未声明的 SDF 立体只记录不失败。来源结构取自制备记录（而非独立解析原始结构文件），其一致性由映射构建绑定；报告内部一致不等于对原始字节的核验，复核须重新调用 `cross_check_ligand`。未进行真实体系准备；不引入 Vina；未确认任何 G11 科学取值（Q1–Q10 仍开放）。
+
+### 3.12 M3.3.6 配体准备记录整合（库）
+
+截至 2026-12-28，M3.3.6 已在开发树实现并通过验收（验收记录见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)），未发布。本切片仍是只有库：不写磁盘，没有命令，不引入 Vina，Windows 仅作探索（Q11-B），正式目标仍是 Linux/WSL2 x86_64 CPython 3.12；未选择任何 G11 科学取值（Q1–Q10 仍开放），未进行真实体系准备。新模块 `src/rnp/docking/integration.py`（由 `rnp.docking` 导出 `LigandIntegration`、`integrate_ligand_preparation`、`replay_ligand_integration` 与 `LINK_RECORD_SCHEMAS`）把配体准备、双索引原子映射、独立重建与七项互证整合成一致的 `prepared`/`blocked` 记录，并对绑定原件做哈希复核与完整证据重放。
+
+**Schema 与 `check_links` 类别。** 修订均在未发布的 `schema_version` 1.0 内完成，Schema 先行于代码：
+
+- `dock_ligand_preparation` 的 `$defs.reason_code.enum` 由 9 码扩为字母序的 19 码：原 9 个 M3.2 准备码加上原子映射/重建/互证词表中的另外 10 码（`output_missing` 与 `preparation_failed` 为两词表共享）。这样整合后的 `blocked` 配体记录能原样携带互证原因码，而不必压成笼统的 `preparation_failed`。`prepared` 仍要求 `reason_codes` 为空且 `outputs.ligand_pdbqt` 为非空文件引用（M3.2 的中间 `prepared` 记录仍由 `ligand.py` 的中间校验器允许 `ligand_pdbqt` 为 `null`），`blocked` 仍要求至少一个原因码且允许保留诊断输出（含已写出的 `outputs.ligand_pdbqt`）。
+- `dock_atom_mapping` 的 12 码 `reason_code` 不变；`dock_cross_check` 的 `reason_code` 仍与之完全相等；重建报告 4 码与互证 12 码均为其真子集。四份 Schema 的 `description` 同步更新边界措辞（`check_links` 的跨记录比较、整合库的字节重放与后续磁盘文件核对分开表述，继续通过“不得把未来检查写成已实现”测试与元 Schema 校验）。
+- `links.py` 新增 `LINK_RECORD_SCHEMAS`（原 `RECORD_SCHEMAS` 五种加上可选的 `dock_pdbqt_rebuild` 与 `dock_cross_check`，共 7 个可给键）。`RECORD_SCHEMAS` 保持原五元组不变，因此既有按 `RECORD_SCHEMAS` 遍历的调用与统一合成夹具不受影响；`check_links` 对未给的类别视为空序列，只给原五类时的行为与 M3.3.5.1 完全一致。`_protocol_problems` 跳过无 `protocol_id` 的重建报告，核对包括互证报告在内的其余记录。
+
+**API 与记录形态。**
+
+- `integrate_ligand_preparation(protocol, preparation, pdbqt, *, source_atoms=None, directory="mappings", pdbqt_path=None) -> LigandIntegration`：从绑定原件执行完整链路并返回整合结果。`preparation` 必须是该协议下 `prepare_conformer` 的原样返回（`prepared` 记录；M3.2 已 `blocked` 的记录拒绝整合，抛 `InputError`），`pdbqt` 必须是 `write_ligand_pdbqt` 对该准备的返回（`written` 或工具失败的 `blocked` 均支持）。
+- `LigandIntegration`（frozen dataclass）字段：`ligand_record`（最终 `dock_ligand_preparation` 记录）、`mapping_record`（最终 `dock_atom_mapping` 记录）、`rebuild_record` 与 `cross_check_record`（`dock_pdbqt_rebuild` 与 `dock_cross_check` 报告；PDBQT 写出被阻断时二者均为 `None`）、`status`（`"prepared"` 或 `"blocked"`，与两份记录一致）、`cross_check_status`（`"passed"`/`"failed"`/`"not_evaluable"`，无 PDBQT 证据时为 `None`）、`rebuild_status`（`"rebuilt"`/`"failed"`/`"insufficient_information"`，无 PDBQT 证据时为 `None`）、`reason_codes`（与 `ligand_record["reason_codes"]` 相同的排序元组）与确定性 `notes`。方法 `.link_records()` 深拷贝返回 `check_links` 记录字典（含配体与映射两键，有报告时再加重建与互证两键）。
+- `replay_ligand_integration(protocol, preparation, pdbqt, candidate, *, source_atoms=None, directory="mappings", pdbqt_path=None) -> LigandIntegration`：完整证据重放与防篡改核对（见下）。`candidate` 可为 `LigandIntegration` 实例，或恰好含 `ligand_record`、`mapping_record`、`rebuild_record`、`cross_check_record` 四键的映射；成功时返回新算出的干净 `LigandIntegration`。
+- `AtomMapping` 的 `build_atom_mapping` 仍返回 `record=None`（构建器不伪造重建互证证据）；整合产出的完整映射记录在 `LigandIntegration.mapping_record`。`mapping.py` 新增公开方法 `AtomMapping.blocked_record(reconstruction, reason_codes)`，与 `record_with` 并列：产出 `status="blocked"` 记录，保留真实的行、正反向索引、计数、文件引用与 REMARK 事实（仅当理由码含 `missing_pdbqt_remark` 时把 `pdbqt_remarks` 记为 `None` 以满足 AM Schema 的反向条件规则）；`reconstruction` 为 `None` 或恰好九键且七项为严格 `bool`，最大偏差可为 `None` 或任意有限非负数（失败互证的偏差不受协议容差上限约束），声明容差非空时必须等于协议容差；`reason_codes` 去重后非空且属于 AM 12 码，按字母序排列。
+
+**状态传递与阻断规则。** 配体准备与原子映射记录的 `status` 词表只有 `prepared`/`blocked`，互证的 `passed`/`failed`/`not_evaluable` 与重建的 `rebuilt`/`failed`/`insufficient_information` 则原样保留在各自报告中，并由 `LigandIntegration.cross_check_status`、`rebuild_status` 直接暴露，绝不因落到 `blocked` 而丢失三态语义：
+
+| 上游结果 | 整合配体记录 | 整合映射记录 | `LigandIntegration` 状态字段 |
+|---|---|---|---|
+| PDBQT `written`，互证 `passed`（重建必为 `rebuilt`） | `prepared`；`outputs.ligand_pdbqt` 填入（与映射 `files`、互证 `files` 的 `path` 和 `sha256` 完全一致）；`reason_codes=[]` | `prepared`（`record_with` 生成，七布尔全真、两数值齐备）；`reason_codes=[]` | `status="prepared"`、`cross_check_status="passed"`、`rebuild_status="rebuilt"` |
+| PDBQT `written`，互证 `failed` | `blocked`；`outputs.ligand_pdbqt` 作为诊断输出保留；`reason_codes=sorted(set(cc.reason_codes))` | `blocked`（`blocked_record` 生成；`reconstruction` 按各检查实际 verdict 保留 true/false 与坐标数值）；`reason_codes` 同上 | `status="blocked"`、`cross_check_status="failed"`、`rebuild_status` 为重建实际状态 |
+| PDBQT `written`，互证 `not_evaluable` | `blocked`（未评估绝不升级为通过，也不伪造成匹配）；`reason_codes` 同上 | `blocked`；未评估项布尔为 `false` | `status="blocked"`、`cross_check_status="not_evaluable"`（与 `failed` 明确区分） |
+| PDBQT 写出 `blocked`（Meeko 工具失败；重放状态与理由码均核对一致） | `blocked`（`outputs.ligand_pdbqt` 保持 `null`）；`reason_codes` 为 PDBQT 阻断码 | 最小合法 `blocked` 记录（`atom_counts=null`、`mappings=[]`、正反向索引/`pdbqt_remarks`/`reconstruction` 均为 `null`，`files.ligand_sdf` 保留原引用） | `status="blocked"`、`cross_check_status=None`、`rebuild_status=None`、`rebuild_record=None`、`cross_check_record=None` |
+
+理由码不丢失且全部可跨 Schema 通过：互证非 `passed` 时其报告 `reason_codes` 必非空且属于 AM 12 码（亦属于扩展后的 LP 19 码）。阻断继续向下游传播：`check_links` 既有规则要求 `status="prepared"` 的任务必须关联到 `prepared` 的配体准备记录和原子映射记录，因此整合为 `blocked` 的配体或映射记录会被 `check_links` 拒绝用于 `prepared` 任务（有专门测试）。输入或环境问题（协议不符、记录快照不符、哈希不符、自洽性不符）一律抛 `InputError`，不转成 `blocked` 记录。
+
+**原始文件哈希复核与完整证据重放。** `integrate_ligand_preparation` 的执行顺序为：
+
+1. `validate_protocol` 校验协议并得 `protocol_id`；核对 `preparation.record_snapshot_sha256` 等于当前记录规范 JSON 摘要（就地修改过的记录拒绝），再跑 `preparation_record_problems(protocol, record, preparation.molecule)`（中间 Schema、`conformer_id` 重推、`ligand_state_id` 与 `net_charge` 按分子重推）并核对 `protocol_id` 与 `status == "prepared"`。
+2. **字节哈希实算**：用 `hashlib.sha256` 对 `preparation.files["ligand_sdf"]` 实算摘要，必须等于 `outputs.ligand_sdf.sha256`；若 `outputs.crystal_reference` 非空（冻结对照），还须对 `preparation.files["crystal_reference"]` 字节实算并匹配其记录哈希。
+3. **PDBQT 写出重放**：调用 `write_ligand_pdbqt(protocol, preparation)` 重跑写出；若结果为 `blocked`，要求状态、原因码、协议、配体状态、构象、SDF 摘要、Meeko 设置与版本以及残留的 REMARK、计数、原子类型和扭转数均与重放一致，PDBQT 字节及其摘要必须为空。无 PDBQT 文件引用的映射必须为 `blocked` 且 `reconstruction=null`；若为 `written`，要求 `pdbqt.pdbqt` 为 `bytes` 且与重放字节逐字节相等，实算字节 SHA-256 等于 `pdbqt.sha256` 与 `replayed.sha256`，并核对 `pdbqt` 的 `protocol_id`、`ligand_state_id`、`conformer_id`、`sdf_sha256` 绑定字段。
+4. **互证与组装**：调用 `cross_check_ligand(protocol, preparation, pdbqt, source_atoms=..., directory=..., pdbqt_path=...)`——它内部再经 `build_atom_mapping` 重推映射（核对 Meeko setup 事实与 REMARK，并重放写出拒绝字节不符的 PDBQT）和 `rebuild_ligand_from_pdbqt` 从同一 PDBQT 字节独立重建；整合使用这次新算出的 `cc.mapping`、`cc.rebuild.record` 与 `cc.record` 组装记录（统一以 `cross_check_report["files"]["ligand_pdbqt"]` 填 `outputs.ligand_pdbqt`，三方引用天然一致；`directory`/`pdbqt_path` 的格式与路径冲突由 `build_atom_mapping` 以 `InputError` 校验）。公开入口不接受外部传入的互证报告覆盖（避免两阶段信任绕过）；内部纯组装函数 `_records_from_cross_check(protocol, prep_record, mapping, cross_check_report)` 仅供测试直接驱动真实的 `failed`/`not_evaluable` 报告验证状态传递。组装后的记录必须通过完整 Schema、`atom_count_problems` 与 `links._ligand_evidence_problems`（共享跨记录规则，见下；无任何字符串豁免或问题过滤），否则按库 bug 抛 `RuntimeError`。
+
+`replay_ligand_integration` 不信候选对象的快照身份或报告自检（即使传入的 `LigandIntegration` 实例内部 dict 被就地改过一个文本字段也会被抓出）：它先完整重跑上述 `integrate_ligand_preparation`，再把四份候选记录与刚算出的记录逐叶比较。相等判定基于规范 JSON（`sort_keys=True`、`allow_nan=False`），因此 `True` 与 `1`、`1` 与 `1.0`、`-0.0` 与 `0.0` 均不相等；缺键、多键、长度差异逐字段报告，NaN 或不可 JSON 编码的值转为差异字符串而不逃逸原始异常；每份记录最多报告 50 条叶差异并附精确剩余条数，全部问题排序一次抛 `InputError`。这直接落实 M3.3.5.1 的准入条件——报告来源序号是否真属原件、填写容差是否确为协议值、报告是否被替换为另一份内部自洽的版本，都不能靠报告自检回答，而由绑定原件的完整重放核对。
+
+**M3.3.6.1 重放边界。** 对象形式的候选还须核对 `status`、`cross_check_status`、`rebuild_status`、`reason_codes` 与 `notes`。四记录字典没有这些外层字段，仍逐叶复核四份记录。超出有限浮点范围的整数在 Schema 诊断或差异格式化之前按字段拒绝，调用者收到 `InputError`。
+
+**`check_links` 跨记录规则（含重建与互证报告）。** 对提供了 `dock_pdbqt_rebuild` / `dock_cross_check` 的记录集，`check_links` 在原有五类规则之外检查（共用内部函数 `_ligand_evidence_problems`）：
+
+- 两份报告各自先通过严格 JSON 数值与完整 Schema 校验，并分别运行 `rebuild_record_problems` 与 `cross_check_record_problems` 报告内部一致性检查。
+- 工具与协议绑定：互证 `protocol_id` 等于协议派生标识（走 `_protocol_problems`），`charge_model` 等于协议 `preparation.meeko.charge_model`，`coordinates.declared_coordinate_tolerance_angstrom` 等于协议 `tolerances.prepared_coordinate_angstrom`；重建与互证摘要的 `toolkit_version` 等于协议 `tool_versions.rdkit.version`（重建报告另核对互证摘要中的 `toolkit_version`）。
+- 键、路径与哈希：互证键 `(ligand_source, ligand_state_id, conformer_id)` 唯一，且恰好对应一条配体准备记录与一条原子映射记录；`cc.files.ligand_sdf` 与 `cc.files.ligand_pdbqt` 的 `path` 和 `sha256` 分别等于配体 `outputs` 对应项（后者为 `null` 即拒绝），且 `cc.rebuild.pdbqt_sha256 == cc.files.ligand_pdbqt.sha256`。同一记录集内重建报告 `pdbqt_sha256` 不重复；配体列表非空时每份重建报告的 `pdbqt_sha256` 必须匹配至少一条配体的 `outputs.ligand_pdbqt.sha256`。
+- 重建报告配对与摘要：每份互证记录必须至少有一份按 `pdbqt_sha256` 配对的 `dock_pdbqt_rebuild` 报告提供在记录集中；对每个配对报告核对 `status`、`reason_codes`（精确列表相等）、`toolkit_version` 与互证 `rebuild` 摘要一致，以及 `molecule is not None` == `molecule_present`、`structure is not None` == `structure_present`。
+- `reconstruction` 九键与互证推导值逐键严格相等（七个布尔严格 `type` 为 `bool` 的相等比较，两个数值来自互证 `coordinates`）。
+- 状态与理由码传播：互证 `passed` 要求映射与配体记录均为 `prepared`；互证 `failed` 或 `not_evaluable` 要求映射与配体记录均为 `blocked`，且 `set(cc.reason_codes)` 为两者 `reason_codes` 的子集（允许映射或配体另有自己的附加阻断码，但不得漏掉互证码）。
+- 跨记录计数（补齐 M3.3.3 起留下的 PDBQT 侧跨记录计数核对）：映射 `atom_counts` 的 8 个计数与 `mappings` 行数逐项等于互证 `atom_counts_match.evidence.mapping` 中的对应值；`structure_present` 为真时 `coordinates.compared_atoms == atom_counts.pdbqt_atoms`；`explicit_hydrogen_count` 非空时与互证证据中的 `record.explicit_hydrogen_count` 比较。配体准备记录本身不重复新增 PDBQT 侧计数字段。
+
+**M3.3.6.1 跨记录核对。** 当映射、重建与互证报告唯一配对时，比较两侧的 REMARK 值、数对顺序、AD4 类型、元素及氢归属。映射中的 H PARENT 存在标志表示有实际数对，重建记录还会区分裸表头。按来源到 SDF 及 PDBQT 到 SDF 的真实索引转换，核对来源图、扭转分支、重建键表、芳香性、形式电荷和立体标签。从重建原子记录复算部分电荷数量、极值和总和。合法失败允许保留检查所指出的差异。
+
+`check_links` 不读取 SDF 坐标。仅修改重建坐标且未改变立体构型时，报告仍可能内部一致。要确认原始坐标或发现多份记录同步改写，须将绑定的协议、准备结果和写出结果交给 `replay_ligand_integration`。
+
+边界不变：`check_links` 仍只读比较记录，不读磁盘、不重算化学、不证明文件内容与哈希相符。M3.1 既有规则要求冻结对照配体记录必须在同一记录集中匹配某条受体记录的 `native_control` 行；`LigandIntegration.link_records()` 只含配体侧记录，调用者对冻结对照做完整 `check_links` 时应把受体记录（及盒子、任务记录）一并放入 `records`（整合内部自检使用不含受体规则的共享函数 `_ligand_evidence_problems`，不豁免任何返回的问题字符串）。
+
+**联合验收。** 验收夹具 `tests/unit/dock_integration_acceptance.py` 共 29 行，每行都写入完整的字面量输入（`kind`、`smiles`、`structure_id`、`embedding_seed`、`ligand_changes` 与含 `merge_these_atom_types` 的 `meeko_changes`），因此审阅者无需查 `SAMPLES` 即可逐行重放。28 个网格格（七个合成玩具样例 × 四种 `merge_these_atom_types`）全部整合为 `prepared`；另加 1 个真实端到端 `not_evaluable` 格：
+
+| 格 | 协议电荷模型与合并 | 互证状态 | 重建状态 | 整合 `status` 与理由码 |
+|---|---|---|---|---|
+| 七样例 × 四合并设置（28 格；乙醇/氟乙醇/苯酚/丁烯/长链/刚性大环/冻结乳酸） | 各格原样例协议，`merge` ∈ `["H"]`、`["H","HD"]`、`[]`、`["HD"]` | 全部 `passed`（七项与坐标全过） | 全部 `rebuilt` | `prepared`，无原因码 |
+| 真实特殊元素格 `[Mg+2]`（`STR0099`、seed 101、SMILES `[Mg+2]`） | `charge_model="gasteiger"`、`merge=["H"]` | `not_evaluable`（六项 `passed`，仅 `partial_charges_valid` 为 `not_evaluable`） | `rebuilt` | `blocked`，理由码 `["partial_charge_invalid"]` |
+
+`[Mg+2]` 说明为什么 `gasteiger` 特殊元素有真实端到端的 `not_evaluable`：Mg²⁺ 离子本身被 Meeko 正常写出 PDBQT 并重建成功，但部分电荷无法独立重算模型，故互证部分电荷项 `not_evaluable`，其余六项通过（`reconstruction` 呈现 6 个 `true`、1 个 `false` 的混合结果），配体与映射记录随之阻断——且该阻断结果本身通过 `replay_ligand_integration` 完整重放核验，证明阻断是原件的确定性产物而非篡改。
+
+夹具记录每行四份报告与 SDF/PDBQT 字节的规范 JSON 哈希和总摘要 `OVERALL_SHA256 = 1d1169f914867e44b8b6978dadeb584d67343600d240cc87c0c55f2e59ec708b`（按夹具行顺序对 29 个摘要 dict 的规范 JSON 列表取 SHA-256）。两个独立 WSL 进程各观测一次，JSON 输出逐字节相同；重放测试 `tests/unit/test_docking_integration_acceptance.py` 33 项只用夹具字面量重放协议、准备、PDBQT 与整合，逐格核对六个哈希与状态，核对总摘要、与 `dock_pdbqt_samples` 及 M3.3.5 互证夹具的跨夹具哈希一致性、每格完整重放验证与一处理由文本篡改的重放拒绝。
+
+**主审修订。** 本轮由两个独立实现分工 分工（`links.py` + `blocked_record` 与 `integration.py` 各自独立文件），主审 审查发现并已修复两处：一是整合库初版实现的内部自检在 `check_links` 抛错后按字符串过滤掉“冻结对照缺少受体行”这一条 M3.1 问题文本（`_TOLERATED_SELF_CHECK_PROBLEM`），属于按字符串豁免的静默恢复点——现改为从 `links.py` 提取共享函数 `_ligand_evidence_problems`（含协议、映射、报告自检与重建/互证跨记录规则，不含受体/盒子/任务规则），`check_links` 与整合内部自检共同调用它，零豁免；对外 `check_links` 仍完整执行 M3.1 受体绑定规则，乳酸等冻结对照的配体侧包单独调 `check_links` 会如实报受体记录缺失（有测试断言）。二是确认非法 `directory`/`pdbqt_path` 参数已由 `build_atom_mapping` 抛 `InputError` 拒绝，并在主审路径测试中显式覆盖（含路径与 SDF 冲突），不会漏成库 bug 的 `RuntimeError`。
+
+**正反例回归。** 新增与扩展测试（全部用合成样例，Meeko 依赖文件在 Windows 按 `pytest.importorskip("meeko")` 整文件跳过，在 WSL 锁定 `dock` 环境全量实际执行）：
+
+- `tests/unit/test_docking_integration.py`（12 项，Windows 与 WSL 均运行）：纯合成映射与经真实 `evaluate_cross_check` 产生的报告驱动 `_records_from_cross_check`（`passed`/`failed`/`not_evaluable` 状态传递、混合布尔与空偏差、理由码传播、不改入参）、规范 JSON 叶差异（`True`/`1`、NaN、50 条截断）与子进程 `import rnp.docking.integration` 不导入 Meeko 检查。
+- `tests/unit/test_docking_integration_real.py`（28 项，仅 WSL）：真实链路的通过样例、乳酸显式 `source_atoms`、确定性、真实 `[Mg+2]` `not_evaluable` 端到端阻断与重放确认、九类绑定/字节/记录篡改拒绝、七项能通过自身自检但被完整重放拒绝的篡改、畸形 candidate、`failed` 组装接缝与四记录 `check_links` 包、向 `prepared` 下游任务的阻断传播，以及单独的 `check_links` 受体绑定核对。冻结对照下内部自检不带任何豁免，单独对乳酸配体侧包调 `check_links` 会因缺少受体记录而拒绝。
+- `tests/unit/test_docking_integration_acceptance.py`（33 项，仅 WSL）：29 行逐格字面量重放、总摘要、夹具完整性与跨夹具一致性、确定性。
+- `tests/unit/test_docking_integration_paths.py`（6 项，仅 WSL，主审补写）：非法 `directory`/`pdbqt_path` 抛 `InputError`、自定义路径三方一致与不同目录重放拒绝、`zero` 电荷模型整合、受控模拟 PDBQT `blocked` 分支（含 `replay` 对该分支的验证与篡改拒绝）、`LigandIntegration` 内部 dict 就地篡改被重放抓出、冻结对照错误显式 `source_atoms` 拒绝。
+- `tests/unit/test_docking_links_integration.py`（46 项，仅 WSL）：7 类 `check_links` 规则、`blocked_record` 正反例与各跨记录篡改反例；`tests/unit/test_dock_schema_agreement.py` 由 18 项增至 22 项（新增 4 项：LP 理由码并集覆盖、7 个 `LINK_RECORD_SCHEMAS` 元 Schema 与共享 `sha256` 定义、LP 扩展理由码与 AM 混合 `reconstruction` 正反例）。加上原有 `test_docking_links.py`、`test_dock_link_guards.py`，WSL 定向 8 个文件共 341 项通过、0 跳过。
+
+**独立核验。** 主审 另写独立参照核验脚本（放在仓库外的临时目录，不作为测试替身或库依赖；期望计算不调用 `integration.py` 或 `links.py`）：直接对 `preparation.files` 原始字节用 `hashlib` 求摘要、用原始 `rdkit.Chem.MolFromMolBlock`（`removeHs=False`）解析记录的 SDF 字节求原子/重原子/氢原子数与形式净电荷、按固定列（`ATOM` 行 79 列，serial 在 `[6:11]`，电荷在 `[68:76]`）解析 PDBQT 文本核对 PDBQT 原子数、serial 连续性与写出电荷和（Gasteiger 非特殊元素下写出电荷和与形式净电荷之差不超过 `0.0005 × pdbqt_atoms` 的逐原子舍入界）、独立重建四方标识/文件引用/9 键 `reconstruction`/状态与理由码传播、从映射行重推正向索引并检查反向索引对全部 SDF 行的精确划分（每个非合并行索引与各合并氢索引合起来恰为 `0..sdf_atoms-1` 各一次且 PDBQT 索引与行一致），并在 29 格上全部通过、0 问题。两个独立 WSL 进程各跑一遍，输出 JSON 逐字节相同，总摘要即 `1d1169f9…`。独立防篡改脚本对 69 项精心构造的篡改（四份候选记录的字段与类型篡改、畸形 candidate 容器、SDF/PDBQT 原件字节与属性篡改、记录就地改种子、跨配体交换记录或报告、漏给重建报告、冻结对照 `not_evaluable` 包丢码/翻 verdict/强改 `prepared` 等）逐项施加，并在施加前断言候选规范 JSON 真的改变（防空操作变异）：**69 项全部被拒绝、0 项被接受、0 个非 `InputError` 异常逃逸**；其中 7 项对重建或互证报告的篡改能通过该报告自身的 `rebuild_record_problems` 或 `cross_check_record_problems` 自检器，仍全部被 `replay_ligand_integration` 抓出。独立核验脚本首轮曾有两处脚本自身问题（引用不存在的常量/字段名、漏写 `main()` 调用导致空跑退出 0），均由主审以退出输出为空或导入报错识别并修正后重跑，最终结果以非空输出为准。
+
+**验证（2026-12-28，锁定 WSL：Python 3.12.16、Meeko 0.9.0、RDKit 2026.9.1、R 4.5.2）。** WSL 定向 8 个文件 341 项通过、0 跳过、0 失败（49.45 秒，与全量回归不相加）；Windows 上可运行的 `test_docking_integration.py`（12 项）与 `test_dock_schema_agreement.py`（22 项）全部实际执行，四个依赖 Meeko 的新测试文件在 Windows 按设计整文件跳过并已在 WSL 实跑。`uv run ruff check` 通过。全量回归计数见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)。
+
+**边界。** 整合与重放核对的是内存中的记录与精确字节：不写磁盘，不证明路径指向的磁盘文件存在或内容相符（磁盘写出与文件核对属 M3.6），不证明晶体参照之外的原始 mmCIF 或注册表原件未被改动（配体准备阶段已绑定状态 ID、结构快照与协议 ID，注册表快照内容本身不在本切片重读）。`check_links` 对冻结对照仍要求同集提供受体记录；映射 `pdbqt_remarks` 在含 `missing_pdbqt_remark` 的 `blocked` 记录中按 Schema 记为 `None`。PDBQT `blocked` 整合分支的测试以受控 monkeypatch 模拟 Meeko 工具失败返回值来固定路径，真实运行中该分支由 `write_ligand_pdbqt` 的实际工具失败触发；重建或互证的 `insufficient_information` 若出现在成功映射之后的情形受映射自身 REMARK 前置校验约束，真实可到达的互证非通过代表是 `[Mg+2]` 这类 `not_evaluable`（`failed` 传播通过真实 `_compare_parties` 报告驱动测试覆盖）。互证和整合只证明记录间的结构与映射关系在所给字节与协议下自洽且可重放，不是结合证据，也不表示配体结合、有活性或得到验证。未引入 Vina；未预填任何 G11 参数（Q1–Q10 仍开放）；真实体系仍等待研究者确认的完整 G11 协议。
+
+### 3.13 M3.4.1 受体准备合成契约
+
+2026-12-29，开发树已实现，未发布。A–G 的适用范围见[项目规划](project-plan.zh-CN.md#73-m3-受体与配体准备)。本节仅验证调用方提供的合成记录，不接收真实准备授权，不生成文件。
+
+- `validate_protocol` 对协议内的规则引用统一检查。同一 `(rule_id, rule_version)` 只能绑定一个 `content_sha256`。更换版本须重新派生协议 ID。不同规则可使用相同字节。
+- `check_links` 先做单条记录的语义检查（`rnp.docking._receptor_decisions`）：链实例、组分重复与冲突、残基双向定位、替代构象选择、输出路径和理由码顺序，错误以 `receptor[receptor_id/assembly_id]` 定位。随后按协议强制链策略（`declared_receptor_chain_only` 只保留声明链）和 `remove_all`/`retain_all` 组分策略；协议禁止缺原子或修饰残基时，对应记录只能阻断。Schema 只允许缺重原子残基 `retained` 或 `blocked`（删除不可表达），`missing_atoms` 只接受重原子命名，氢拼写与 `HG` 这类金属拼写均被拒绝（离子是独立的组分实例），非标准残基模板必须非空白。通用 Schema 仍可表达历史合成记录的 `retained`，单独通过 Schema 不足以用于 M3.4。
+- `rnp.docking.validate_receptor_contract(protocol, record, *, rule_bytes)` 先运行上述校验，再限定 `synthetic_fixture`、完整显式组装体、逐组分及逐残基替代构象决定和缺重原子阻断。调用方按 `(rule_id, rule_version)` 以映射提供所有非空受体规则的原始 bytes。漏项、额外项、空内容、非 bytes 或摘要不符均拒绝。准备成功的 PDB 与 PDBQT 不能引用相同字节。
+- 合法的 `blocked` 与 `prepared` 都返回已核对的协议 ID，调用方必须另查状态。无效契约抛出 `InputError`。规则哈希只证明字节匹配，不解释模板或证明组装体、组分和原子清单完整。冻结结构、决定重放、模板解释及双输出互证由 M3.4.2–M3.4.7 分步实现。
+
+### 3.14 M3.4.2 冻结结构与显式组装体枚举
+
+2026-12-29，开发树已实现，未发布。A–G 的适用范围与切片顺序见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)。本切片只从完整冻结并复核的获取目录枚举一个显式组装体的蛋白链与非蛋白实例；不准备受体，也不生成组分取舍、缺重原子或替代构象决定。实现位于 `rnp.docking.assembly`，由 `rnp.docking` 导出 `ASSEMBLY_WANTED`、`ASSEMBLY_REASON_CODES`、`PROTEIN_ENTITY_TYPES`、`AssemblyEnumeration`、`enumerate_assembly` 与 `enumerate_admitted_assembly`。
+
+**mmCIF 读取契约。** 结构读取复用自研 `rnp.receptors.mmcif.read_mmcf`，不引入 Gemmi 读取路径或新依赖。公开常量 `ASSEMBLY_WANTED` 声明本切片消费的七类 mmCIF 类别与标签；传入读取器前，标签统一转为小写。
+
+| mmCIF 类别 | 声明标签 | 用途 |
+|---|---|---|
+| `entry` | `id` | 已知时与所选 PDB ID 比较，忽略大小写 |
+| `entity` | `id`、`type` | 建立实体到类型的映射并识别蛋白实体 |
+| `struct_asym` | `id`、`entity_id` | 将组装体列出的 `label_asym_id` 映射到实体 |
+| `pdbx_struct_assembly` | `id`、`details`、`method_details`、`oligomeric_details`、`oligomeric_count` | 要求所选 `assembly_id` 至少有一行；本切片只用其存在性 |
+| `pdbx_struct_assembly_gen` | `assembly_id`、`oper_expression`、`asym_id_list` | 选择该组装体的生成行、对称运算表达式与实例清单 |
+| `pdbx_struct_oper_list` | `id`、`type`、`name`、`symmetry_operation` | 要求恰有一行 `id=1` 且类型为 `identity operation` |
+| `atom_site` | `group_PDB`、`label_comp_id`、`label_asym_id`、`label_entity_id`、`auth_asym_id`、`pdbx_PDB_model_num` | 核对实例身份、坐标存在性、组分与模型数 |
+
+`open_acquisition(directory)` 先对整个冻结目录对照 `acquisition_record.json` 复核所有文件哈希，并要求记录状态为 `complete`。`acquisition.item(pdb_id, accession)` 再逐文件复核该条目哈希，核对 mmCIF 块名和三份 JSON 记录；随后 `_structure_block` 重新读取结构文件原始字节，实算并比对 SHA-256，按 UTF-8 解码并用 `ASSEMBLY_WANTED` 解析，再核对 `data_` 块名（忽略大小写）以及存在且非 `?`/`.` 的 `_entry.id`（忽略大小写）。目录或文件篡改、非 UTF-8、畸形 mmCIF、块名或条目身份不符均直接抛出 `InputError`。
+
+**组装体与实例枚举。** `_pdbx_struct_assembly` 与 `_pdbx_struct_assembly_gen` 都必须存在给定 `assembly_id` 的行，否则记 `assembly_drift`。`_operation_facts` 要求每个生成行都带 `oper_expression` 列；生成行列表为空或任一生成行缺该列时，记 `assembly_drift` 并提前返回 `oper_expressions=[]` 与 `requires_symmetry_expansion=False`，不把缺列默认为 `.`。未提前返回时，表达式为空串或含任意空白字符（包括解析后的 `' 1 '`）记 `assembly_drift`，提示表达式须为 `non-blank single tokens`；`oper_expressions` 只保留非空且无空白字符的记号，因此非法字符串不会写入 Schema 的 `^\S+$` 字段。恒等操作行合格时，纯空白格式损坏只产生 `assembly_drift`，`requires_symmetry_expansion` 仍为 `False`。其余非 `1`/`.` 的合法无空白记号（如 `(1)`、`(1)(2-2)`、`P`）令 `requires_symmetry_expansion=True` 并产生 `symmetry_expansion_required`。`_pdbx_struct_oper_list` 必须恰有一行 `id == "1"` 且其 `type == "identity operation"`；类别缺失、没有 `id=1` 行、存在多行 `id=1` 或类型不是恒等操作都令 `requires_symmetry_expansion=True` 并产生 `symmetry_expansion_required`，诊断中包含 `oper_list id '1' rows N`。`asym_id_list` 按逗号拆分，忽略空白项与 `?`/`.` 记号后去重并按字典序排序；整行没有可用实例时记 `assembly_drift`。
+
+列出的实例必须能在 `_struct_asym` 中解析到实体，且该实体存在于 `_entity`。实例不在 `_struct_asym` 时报 `label_asym_id 'Q' is not in _struct_asym`；在 `_struct_asym` 中但实体不在 `_entity` 时报 `label_asym_id 'A' has entity_id '1' which is absent from _entity`；两者均记 `unknown_assembly_instance`。`_entity` 的已知 ID 须匹配 `^[0-9]+$`，其 `type` 须已知且无首尾空白；`_struct_asym` 的已知链号须匹配 `^[A-Za-z0-9]+$`，其 `entity_id` 须为非空纯数字。重复 ID、非数字实体号、非法链号、非法 `_struct_asym.entity_id`，以及未知（含空串、纯空白、`?`/`.`）或带首尾空白的 `_entity.type` 均记 `instance_identity_conflict`，对应行不进入映射；实体类型未知时该实体也不会被静默归入 `other_instances`（若被组装体引用还会同时记 `unknown_assembly_instance`）。
+
+对每个实体已知的列出实例，atom 行的 `label_asym_id` 是定位键：任意一行缺失、为 `?`/`.`、纯空白或不匹配 `^[A-Za-z0-9]+$` 均立即抛出 `InputError`，不跳过该行，也不误作实例无坐标。若 `_atom_site` 没有该 `label_asym_id` 的任何行，只记 `assembly_instance_without_coordinates` 并跳过其余实例身份检查，不连带产生 `instance_identity_conflict`；这种无坐标蛋白实例也不参与后续 `auth_asym_id` 共用检查。只要存在 atom 行，每行 `label_entity_id` 都须匹配 `^[0-9]+$` 且等于 `_struct_asym.entity_id`，否则记 `instance_identity_conflict`。实体类型恰为 `PROTEIN_ENTITY_TYPES` 所列 `polypeptide(L)` 或 `polypeptide(D)` 时归为蛋白实例：必须有 `ATOM` 行，所有 `ATOM` 行的 `auth_asym_id` 须匹配 `^[A-Za-z0-9]+$` 并恰有一个相异值，无 `ATOM` 行也记冲突；非蛋白实例每行的 `label_comp_id` 须已知、非空白且无首尾空白（无额外字符集限制），汇总后的 `comp_ids` 去重并按字典序排序。在形成的 `protein_rows` 中，不同蛋白实例共用同一 `auth_asym_id` 仍记 `instance_identity_conflict`。
+
+`model_count` 在无模型号列或 `_atom_site` 零行时为 1；有模型号列时，任何 atom 行出现非正整数记号都抛出 `InputError`，相异值大于 1 时阻断为 `multiple_models`。`assembly_instances`、`protein_chains`、`other_instances` 及其 `comp_ids` 均按确定性键排序。
+
+**链策略与声明核对。** `declared_chains` 若提供，必须是映射序列，每行恰含 `entity_id`、`label_asym_id` 与 `auth_asym_id` 三个合法字符串字段，且不得重复声明同一三元组；形状错误、重复或非序列输入抛出 `InputError`。在 `declared_receptor_chain_only` 与 `all_assembly_protein_chains` 两种策略下，每条声明都必须精确匹配某个蛋白实例的 `(entity_id, label_asym_id, auth_asym_id)`，否则记 `declared_chain_absent`。`declared_receptor_chain_only` 还要求声明列表非空（否则 `InputError`），其 `retained_protein_chains` 只取声明命中的蛋白实例；`all_assembly_protein_chains` 则保留全部蛋白实例。没有蛋白实例或最终没有保留链时记 `no_retained_protein_chain`。返回的保留链行只含 `entity_id`、`label_asym_id`、`auth_asym_id`，与 `dock_receptor_preparation` 的保留链行形状一致；本切片尚不把组装体记录接入 `check_links`，记录整合留待 M3.4.7。
+
+**返回值、状态与 Schema。** `enumerate_assembly` 返回冻结数据类 `AssemblyEnumeration(record, problems)`，其 `.status` 读取记录状态，`.retained_chains` 按记录顺序返回保留链元组。`dock_assembly_enumeration` 1.0 是独立、闭合的新 Schema：18 个顶层字段全部必填，`additionalProperties: false`，未接入 `RECORD_SCHEMAS` 或 `LINK_RECORD_SCHEMAS`，因此不参与 `check_links`。无问题时状态为 `enumerated`、`problems == ()`、`reason_codes` 为空且至少保留一条蛋白链；有问题时状态为 `blocked`、`reason_codes` 为下列 8 个理由码的排序去重集合，`protein_chains`、`retained_protein_chains` 与 `other_instances` 三数组清空，但保留实际观察到的 `model_count`、`requires_symmetry_expansion`、`oper_expressions` 及只含实体已知实例的 `assembly_instances`。理由码完整集合为 `assembly_drift`、`assembly_instance_without_coordinates`、`declared_chain_absent`、`instance_identity_conflict`、`multiple_models`、`no_retained_protein_chain`、`symmetry_expansion_required`、`unknown_assembly_instance`。`problems` 排序去重，每项带 `assembly[{pdb_id}/{assembly_id}]: ` 前缀；返回前用 `validate_document` 自检 Schema。
+
+参数、协议与输入身份错误直接拒绝：`assembly_id` 必须匹配 `^[^\s](?:[^\t\r\n]*[^\s])?$`，空串、首尾空格或制表符、以及包含 `\n`、`\r`、`\t` 均抛出 `InputError`；非法 `pdb_id`、形状错误或重复的 `declared_chains`、`declared_receptor_chain_only` 未提供声明行也抛出 `InputError`。`validate_protocol` 本身抛出 `InputError`。对构建后的记录，`validate_document` 抛出的 `ConfigError` 由 `_record` 捕获并包装为 `InputError` 抛出，公开函数不会向调用方泄漏 `ConfigError`。身份定位键或文件身份损坏属于输入文件解析失败，直接抛出 `InputError`，包括 atom 行 `label_asym_id` 缺失/非法、mmCIF 块名不符、目录或结构文件哈希不符、非 UTF-8 及畸形 mmCIF；组装体或实例层面的不一致则返回结构化 `blocked` 记录及理由码，包括生成行或组装体缺失、实例无坐标、多模型、需对称展开、未知实例、身份/组分/作者链冲突、声明链缺失或无保留蛋白链。
+
+**G10 先验。** `enumerate_admitted_assembly(directory, admission, *, pair_id, receptor_id, protocol, declared_chains=None)` 先要求 `admission` 是 `G10Admission` 实例，再调用 `require_included(pair_id, receptor_id)`；未纳入、被拒绝或未知组合均抛出 `InputError`。随后只取该纳入条目的 `pdb_id`、`target_uniprot` 与 `assembly_id`，转交 `enumerate_assembly`。准入对象本身不携带获取目录路径，调用方负责传入与该条目 `pdb_id`/UniProt accession 对应的冻结获取目录。
+
+**合成夹具与边界。** `tests/unit/dock_assembly_support.py` 提供 `Entity`、`Chain`、`AssemblySpec`、默认 `BASE`、`mmcif_text` 与 `frozen_directory`。它生成的最小完整 mmCIF 含 `_entry`、`_entity`、`_struct_asym`、聚合物实体的 `_entity_poly` 与 `_pdbx_poly_seq_scheme`、`_pdbx_struct_assembly`、`_pdbx_struct_assembly_gen`、`_pdbx_struct_oper_list` 与 `_atom_site`，再通过真实 `rnp.acquire.freeze.acquire`、`FakeFetcher` 与 `FakeClock` 生成 `complete` 冻结目录。默认 `BASE` 含实体 1（`polypeptide(L)`，实例 `A`、`B`）与实体 2（`non-polymer`，实例 `L`，`comp_id=LIG`）。本切片只做内存枚举：不写磁盘，不展开对称拷贝，不按口袋裁链，不生成组分取舍、缺重原子、altloc 或离线模板决定（M3.4.3/M3.4.4），不生成 PDBQT，不接入 `check_links`，没有新 CLI、新依赖或 Vina，G11 未冻结，也未做真实体系准备。
+
+### 3.15 M3.4.3 逐实例组分决定与重放
+
+**当前复核结果（2026-12-30）。** 五个组分专项文件共 **383 项**（初验 346 项，历次加固分别净增 8、9、20 项），其中 `test_components_extra_guards.py` 共 49 项。Windows 定向 13 个相关文件共 **765 通过、0 跳过**；两端 Ruff 均通过。各轮全量结果见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)。M3.4.4 暂未启动。
+
+**候选映射与异常输入。** 重放在独立计算期望记录后，将候选中的只读映射（含列表内的映射）复制为普通字典。复制保留键和数值类型，随后执行原有的数值、Schema、语义及逐叶核对，不改写候选。循环引用或递归超限会触发 `InputError`。受体标识、原位对照标识和分类表的键值即使含有无法直接打印的超大整数，也会给出对应字段的输入错误。
+
+**2026-12-30 加固。** 组装体枚举和组分提取必须使用同一份冻结输入。第二次打开目录时，库将采集记录 SHA-256、结构相对路径和结构 SHA-256 与枚举结果逐项核对，再对实际读取的结构字节计算哈希。即使两份快照各自有效，只要上述信息有变化，就抛出 `InputError`，不生成混合来源的决定。仅采集记录的换行变化也会触发此检查。
+
+共享的 `decode_object` 拒绝键或字符串值中的孤立 Unicode 代理码，接受合法代理对。解析或转换嵌套数值时出现递归超限，统一抛出 `InputError`。规则加载层将这些错误归为 `component_rule_invalid`，受影响类别的所有已观察实例均保留阻断行。重放使用安全的诊断格式化函数，候选对象的 `status` 或 `problems` 含超大整数时仍抛出 `InputError`。
+
+**2026-12-30 全入口不可打印值加固（第二轮复核补漏）。** 上一轮只覆盖了 `receptor_id`、`control_comp_id` 和 `component_classes`，复核发现同类输入仍可让其余入口泄漏裸 `ValueError`（退出码 1，被当作内部错误而非显式输入拒绝）：`pdb_id` / `accession` 为超 4300 位整数时 `assembly.py` 与 `frozen.py` 的 `!r` 格式化报错，`declared_chains` 字段值或混合类型键排序/`repr` 报错，`protocol` 中期望字符串或枚举的位置含超大整数时 jsonschema 构造错误消息调用 `repr` 报错，以及 `load_config` 的 YAML 构造器对超 4300 位整数抛裸 `ValueError` 未被捕获。本轮统一收口：新增 `rnp.errors.describe`（`repr` 触发 `ValueError`/`RecursionError`/`TypeError` 时返回 `<类型 outside printable range>` 占位）；`oversized_numbers` 移入 `rnp.strict_json` 并由 `rnp.docking._numbers` 原路径再导出（行为不变），`number_problems` 的非字符串键路径改用安全渲染；`validate_protocol` 在任何字符串格式化之前执行 `number_problems + oversized_numbers` 检查并捕获递归超限，`_schema_problems` 安全格式化路径与消息；`config.validate_document` 捕获 jsonschema 错误构造阶段的 `TypeError`/`ValueError`/`RecursionError`/`OverflowError` 并回退为带字段路径的 `ConfigError`；`load_config` 将 YAML 构造阶段的 `ValueError` 包装为 `ConfigError`。`assembly.py`（`pdb_id`、`declared_chains`）、`frozen.py`（`Acquisition.item`）和 `components._clip` 同步使用 `describe`，正常字符串的既有错误消息文本保持不变。新增 36 项参数化/单元回归用例覆盖上述全部入口的正反路径。
+
+2026-12-29，开发树已实现，未发布。A–G 授权边界与七切片顺序见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)。本切片对水、金属、辅因子、原位对照和其他配体逐实例记录取舍、依据与绑定的规则引用，原位对照记为 `separated` 单独保留，关键辅因子无法由离线规则表达时阻断；不准备受体、不生成 PDB/PDBQT、不落盘、不接入 `check_links`（整合属 M3.4.7）。实现位于 `rnp.docking.components`（语义守卫位于 `rnp.docking._component_decisions`），不导入 RDKit 或 Meeko，仅从 `rnp.docking` 与 `rnp.docking.components` 导出 `COMPONENT_CATEGORIES`、`NON_NATIVE_CATEGORIES`、`COMPONENT_REASON_CODES`、`COMPONENT_WANTED`、`ComponentDecisions`、`component_decision_problems`、`decide_components`、`decide_admitted_components` 和 `replay_component_decisions`（模块另导出 `SCHEMA_NAME` 与 `RULE_SCHEMA_NAME`）。
+
+**两份独立 Schema（Schema 先行）。** 新增 `dock_component_rule` 与 `dock_component_decisions` 两个 `1.0` 闭合 Schema（全部字段必填、`additionalProperties: false`），均未加入 `RECORD_SCHEMAS` 或 `LINK_RECORD_SCHEMAS`，`check_links` 关联留到 M3.4.7。共享 `$defs`（`sha256`、`acquisition_file_ref`、`version_label`、`rule_reference`、`nullable_rule_reference`、`blocked_component` 等）直接复制自 `dock_receptor_preparation` 与 `docking_protocol`，不手工重打。
+
+- `dock_component_rule`：`explicit_per_component` 类别离线规则原件（`rule_bytes` 原始 bytes 的严格 JSON 内容）的格式，含 `rule_id`、`rule_version`、`category`（`water`/`metal`/`cofactor`/`other_ligand`，不含 `native_control`）以及 `comp_id_rules`（`comp_id` 级默认规则）与 `instance_rules`（精确实例覆盖规则）。非辅因子条目为闭合的 `{comp_id, decision, reason[, 定位字段]}`，`decision ∈ {kept, removed, blocked}`，`reason` 非空白且无首尾空白；辅因子条目还必须含 `critical`（布尔）与 `template`（非空白字符串或 `null`）。`instance_rule` 定位字段为 `label_asym_id`、`auth_asym_id`（均 `^[A-Za-z0-9]+$`）、`auth_seq_num`（整数）与 `ins_code`（`^[A-Za-z]?$`）。条目重复键与跨字段语义由运行时检查。
+- `dock_component_decisions`：M3.4.3 输出记录，12 个顶层字段：`schema_version`、`receptor_id`、`pdb_id`、`assembly_id`、`protocol_id`、`status`（`decided`/`blocked`）、`source`、`native_control_target`（`comp_id` + `label_asym_id`）、`retained_protein_chains`、`component_classes`、`component_decisions` 与 `reason_codes`。`source` 与 `retained_protein_chains` 的行形状与 `dock_receptor_preparation` 完全一致，便于 M3.4.5–M3.4.7 后续衔接；`status="decided"` 只表示组分决定已解析且未阻断，**不是** `dock_receptor_preparation.prepared`，也不代表已生成受体输出。每个类别行都含 `comp_id`、`label_asym_id`、`auth_asym_id`、`auth_seq_num`、`ins_code`、`decision`、`reason`、`policy` 与 `rule` 九个字段：`explicit_per_component` 行 Schema 强制 `rule` 为非空 `rule_reference`，自描述 `remove_all`/`retain_all` 行强制 `rule` 为 `null`；原位对照行 `policy` 恒为 `extract_separately`、`rule` 恒为 `null`、`decision ∈ {separated, blocked}`（绝不出现 `kept`/`removed`）。`status` 与 `reason_codes`、阻断行、`model_count`、`requires_symmetry_expansion`、空保留链之间的条件与 `dock_receptor_preparation` 对齐（开发自测中曾发现 `decided` 分支 `then` 漏写 `properties` 包装导致空 `reason_codes` 约束失效，已在交付前修复并以 Schema 反例固化）。
+
+**入口、冻结复核与实例定位。** `decide_components(directory, *, pdb_id, accession, assembly_id, receptor_id, protocol, rule_bytes, component_classes, control_comp_id, control_label_asym_id, declared_chains=None)` 先运行 `validate_protocol(protocol)` 取得内容派生的 `protocol_id` 并校验入口参数（`receptor_id` 匹配 `^REC-[0-9a-f]{12}$`、`control_comp_id`/`control_label_asym_id` 匹配 `^[A-Za-z0-9]+$`、`rule_bytes` 与 `component_classes` 必须是映射且类别值只能是四个非原位类别，不能填 `native_control`），随后调用 `enumerate_assembly` 完成 `open_acquisition` 目录全量哈希复核、结构文件哈希复核、组装体/对称展开/模型数/链策略/`declared_chains` 核对。组装体阻断时提前返回 `status="blocked"` 记录：五类 `component_decisions` 数组清空，`reason_codes` 含 `assembly_blocked` 及 Schema 依 `source`/`retained_protein_chains` 强制的 `multiple_models`/`symmetry_expansion_required`/`no_retained_protein_chain`，`problems` 携带带前缀的组装体诊断。
+
+组装体 `enumerated` 时，库用 `COMPONENT_WANTED`（`ASSEMBLY_WANTED` 基础上为 `_atom_site` 增加 `auth_seq_id` 与 `pdbx_PDB_ins_code`，传入读取器前统一小写）重新读取并复核结构原始字节 SHA-256、UTF-8、`data_` 块名（忽略大小写）与 `_entry.id`。只对组装体显式列出且非蛋白的 `label_asym_id`（`assembly.other_instances` 中的实例）提取组分实例；未列入组装体的链不在组装体内，也不进入对接受体决定。组分实例定位沿用 `_receptor_decisions` 的四元组 `(label_asym_id, auth_asym_id, auth_seq_num, ins_code)`，每个实例恰好一行：同一残基的多个原子行合并为一个实例；行 `auth_asym_id` 与 `label_comp_id` 必须显式且匹配 `^[A-Za-z0-9]+$`（`comp_id` 同时满足输出 Schema 的 `comp_id` 模式）；`auth_seq_id` 须匹配 `^-?[0-9]{1,9}$` 后转 `int`（不依赖裸 `int()` 抛错，超出或非法一律 `InputError`）；`pdbx_PDB_ins_code` 缺失或为 `?`/`.`/空串记为 `""`，否则须为单个 ASCII 字母；同一四元组定位键出现多个不同 `comp_id` 直接抛 `InputError` 指明定位与冲突值。上述 `_atom_site` 行级解析失败的 `InputError` 消息均带冻结结构相对文件路径与 `atom_site[i]` 行索引（文件 + 行 + 原因，且不嵌入机器相关临时绝对路径）。所有实例按四元组字典序排序输出。
+
+**分类不预填化学清单。** 库不硬编码水、金属或辅因子的 `comp_id` 名单，也不从口袋距离猜测取舍。实例归入五类的唯一依据是：
+
+1. `comp_id == control_comp_id` 且 `label_asym_id == control_label_asym_id` 的实例（两个字段同时相等）归 `native_control`；`auth_asym_id` 只作为行身份字段保留和核对（例如标签链 `L` 的作者链为 `C` 时不会混用）。匹配到零个实例记 `native_control_absent` 并阻断；同一 `(comp_id, label_asym_id)` 绝不出现在非原位类别行中。
+2. 其余非原生实例按调用方传入的 `component_classes`（`comp_id -> 类别`）归类，记录排序写入 `record["component_classes"]`。字典中不得出现 `native_control` 类别；非原生实例的 `comp_id` 在 `component_classes` 中无映射时直接抛 `InputError` 并列出缺失的 `comp_id` 与其所在 `label_asym_id`，绝不静默默认归入 `other_ligand`。
+3. 因此同一 `comp_id` 的不同实例既可作不同取舍，也可分属不同处理对象：例如标签 `L` 上作为原位对照的 `LIG` 单独保留，而标签 `L2` 上另一个 `LIG` 实例作为 `other_ligand` 由规则决定去留。
+
+**协议策略与离线规则解释。** `preparation.receptor` 下四类策略的行为为：
+
+- `remove_all` / `retain_all`（自描述策略，协议 `component_rules` 对应项为 `null`）：该类每个实例分别记 `removed`/`kept`，`policy` 记录策略名，`rule` 为 `null`，`reason` 为固定协议依据文本（`{category}_policy=<policy> (self-describing protocol policy)`）。不读取该类 `rule_bytes`；`rule_bytes` 中额外无关键允许存在并被忽略。这是锁定协议显式声明的整类策略，每行保留策略依据；规则缺失、未覆盖或哈希不符时绝不用自描述策略冒充 `explicit_per_component` 的依据。
+- `explicit_per_component`：该类每行 `rule` 恒写协议 `component_rules[K]` 中的绑定引用三元组（即便该行阻断也不改写为实际漂移字节的哈希），并按固定顺序核对 `rule_bytes[(rule_id, rule_version)]`：键缺失、值为 `None` 或空白 bytes 记 `component_rule_missing`；非 `bytes` 类型记 `component_rule_invalid`；实算 SHA-256 与 `content_sha256` 不符记 `component_rule_hash_mismatch`；经 `rnp.strict_json.decode_object` 严格解码失败（重复 JSON 键、`NaN`/`Infinity`、非 UTF-8、非对象根、有损小数）记 `component_rule_invalid`；经 `validate_document` 校验 `dock_component_rule` 失败记 `component_rule_invalid`；文档内 `rule_id`、`rule_version` 或 `category` 与绑定槽位不符记 `component_rule_invalid`；`comp_id_rules` 出现重复 `comp_id` 或 `instance_rules` 出现重复定位四元组（即使两行文字完全相同）记 `component_rule_duplicate`。每类只取上述顺序遇到的首个规则加载失败码：该类全部已观察实例仍各保留一行且 `decision="blocked"`、依据文本写 `"{category} offline rule unusable ({code})"`，绝不静默保留或删除任何实例。
+- 规则加载成功后的实例匹配：先查 `instance_rules` 中定位四元组相等且条目 `comp_id` 与实例 `comp_id` 一致的条目（若定位相同但 `comp_id` 不同则视为不匹配并回退），再回退到 `comp_id_rules[comp_id]`；`instance_rules` 因此支持同一 `comp_id` 不同实例不同决定，实例规则覆盖 `comp_id` 默认规则而不算冲突。两者都未命中时该行 `decision="blocked"`、`reason` 为 `no offline rule entry covers this instance` 并记 `component_rule_coverage_missing`，而已被规则覆盖的其他实例仍保留各自的规则决定（同一次结果内既有规则原决定也有被阻断实例，记录整体为 `blocked`）。命中条目的 `decision` 与 `reason` 原样采用；条目本身 `decision="blocked"` 时该行阻断。
+- **关键辅因子离线表达门禁。** `cofactor` 规则条目中 `critical: true` 且 `template` 为 `null` 的匹配项，其实例决定被覆盖为 `blocked`，依据记 `critical cofactor is not expressible by an offline template`，并记 `critical_cofactor_unexpressed`（加上阻断行对应的 `component_decision_blocked`），使记录必为 `blocked`、不可能进入未阻断状态。`critical: true` 且给出非空 `template` 时按条目 `decision` 执行；`critical: false` 的辅因子即使在 M3.4.3 允许 `template: null` 被 `kept`（其实际离线模板存在性、原子级映射与适用性核验属于 M3.4.4，本切片只核对关键辅因子规则声明中的离线模板表达条件）。
+- **原位对照单独保留。** `native_control` 行 `decision="separated"`、`policy="extract_separately"`、`rule=null`，完整保留 `comp_id`、`label_asym_id`、`auth_asym_id`、`auth_seq_num`、`ins_code` 定位，既从对接受体保留组分集合中移出，又为 M3.1 既有跨表规则（配体 `ligand_source` 与受体 `native_control` 行的匹配、盒位点/对照关联）和后续 M3.4.7 整合单独保留该实例的位置与身份；本切片不在字节层面裁剪 PDB/PDBQT（输出属 M3.4.5）。
+
+**状态、理由码与语义守卫。** 非提前返回路径汇总 `problem_codes`：任何类别的任一行 `decision="blocked"` 时加入 `component_decision_blocked`（Schema 双向约束保证有阻断行必有此码、无阻断行不得有此码），再加上前述规则加载/覆盖/关键辅因子/原位对照缺失码及 Schema 强制的 `multiple_models`/`symmetry_expansion_required`/`no_retained_protein_chain`（早返组装体阻断路径同样补齐这三项在数组/源事实下强制的码）。`reason_codes` 为封闭 12 码集合的排序去重结果（完整集合见 `COMPONENT_REASON_CODES`），`problems` 为带 `components[{receptor_id}/{assembly_id}]: ` 前缀的排序去重非空文本；`status` 当且仅当 `reason_codes` 为空且 `problems == ()` 时为 `"decided"`。返回前统一执行 `validate_document(record, "dock_component_decisions", ...)`（捕获 `ConfigError` 包装为 `InputError`）与 `component_decision_problems(record)` 自检（非空也抛 `InputError`）。
+
+`rnp.docking._component_decisions.component_decision_problems(record)` 对通过 Schema 的记录返回确定性排序的语义问题列表，检查：`reason_codes` 字典序；`component_classes` 按 `comp_id` 排序且无重复 `comp_id`（Schema `uniqueItems` 放行“同 `comp_id` 不同类别”的两条对象，由语义守卫抓出）；每类行按定位四元组严格递增；四元组定位在全部五类合并后至多出现一次（跨类重复、同实例不同 `comp_id` 均拒绝）；任何组分行的 `label_asym_id` 与 `native_control_target.label_asym_id` 不与 `retained_protein_chains` 冲突；每个 `native_control` 行的 `(comp_id, label_asym_id)` 等于 `native_control_target`；非原生行绝不携带目标 `(comp_id, label_asym_id)`；自描述 `remove_all`/`retain_all` 的 `decision` 与策略相容。
+
+**完整重放与 G10 准入入口。** `replay_component_decisions(directory, *, pdb_id, accession, assembly_id, receptor_id, protocol, rule_bytes, component_classes, control_comp_id, control_label_asym_id, declared_chains=None, candidate)` 不读取候选内容参与计算，先用相同参数从冻结原件、协议与规则字节重新调用 `decide_components` 得到新 `expected`：`candidate` 可为 `ComponentDecisions` 或其 `record` 映射（其他类型抛 `InputError`）；为 `ComponentDecisions` 时先核对 `.record` 为映射、`.status` 与 `.problems` 和 `expected` 一致（内部对空/缺 `status` 的 `.record` 做了防 `KeyError` 保护），随后对候选映射先跑 `number_problems` 与 `oversized_numbers`（拒绝 `NaN`、`Infinity`、超浮点范围整数与非字符串键）与 `validate_document`（`ConfigError` 包装为 `InputError`），再运行 `component_decision_problems` 与规范 JSON 逐叶比较（排序键、无空白、`allow_nan=False`，`True`/`1` 与 `1`/`1.0` 不等价），差异列表最多 50 条外加一条精确剩余计数行。任何语义问题或字段差异合并去重后抛 `InputError`（不修改候选对象），全部一致时返回新计算的 `expected`（即使 `expected` 为 `blocked`，原样的 `blocked` 候选也可正常重放返回；不能把候选自称 `blocked` 加几个未发生阻断码的伪阻断当合法重放）。因此即使某些篡改（如修改 `explicit_per_component` 行的 `decision` 或 `reason`、伪造与行内容无关的阻断状态/理由码）单独通过 Schema 甚至通过语义守卫，仍全部被完整重放拒绝。
+
+`decide_admitted_components(directory, admission, *, pair_id, receptor_id, protocol, rule_bytes, component_classes, declared_chains=None)` 要求 `admission` 是 `G10Admission` 实例（否则 `InputError`），调用 `admission.require_included(pair_id, receptor_id)`（非准入项的 `InputError` 直接传播），再取该准入条目的 `pdb_id`、`target_uniprot`、`assembly_id`、`receptor_id`、`control_comp_id` 和 `control_label_asym_id` 转交 `decide_components`。
+
+**初验记录（2026-12-29，加固前）。** 夹具 `tests/unit/dock_components_support.py` 经真实 `rnp.acquire` 与 `FakeFetcher`/`FakeClock` 生成 `complete` 冻结目录（`FakeClock` 固定时间戳，无网络、无真实 PDB）：默认含蛋白链 A/B、标签 W 上的 3 个 `HOH` 水实例、标签 M 上的 2 个 `ZN` 实例（`auth_seq_num` 201/202）、辅因子 `COF`（C1、C2）与 `FAD`（C3）、标签 `L`（`auth_asym_id="C"`、3 个原子行共享一个定位）上的原位对照 `LIG`，以及标签 `L2` 上作为其他配体的另一个 `LIG`。测试共 **346 项**（`test_component_rule_schema.py` 93 项、`test_component_decisions_schema.py` 99 项、`test_components.py` 73 项、`test_components_replay.py` 69 项，以及主 Agent 复核补写的 `test_components_extra_guards.py` 12 项），覆盖全部枚举与策略分支、多实例/多原子/插入码定位、规则七种加载失败与覆盖遗漏、关键辅因子矩阵、原位对照移出与单独保留、跨类重复/遗漏/冲突、全量防篡改重放拒绝、磁盘零写入与干净子进程不导入 Meeko/RDKit 检查；五文件在 Windows 与 WSL 均全部实跑、0 跳过。主 Agent 另用仓库外独立参照脚本（直接以 `hashlib` 与 `read_mmcf` 读冻结原件重算实例全集、期望决策与理由码，不调用被测决策库函数）对 20 个正反场景逐字段比对通过，38 项防篡改候选全部被 `replay_component_decisions` 以 `InputError` 拒绝（0 项被接受、0 个非 `InputError` 异常逃逸），重放往返 40 次全部通过；Windows 两个独立进程、WSL 两个独立进程各自输出逐字节一致，跨平台除 `source.acquisition_record_sha256` 外全部记录内容摘要一致（该文件由 `rnp.acquire` 按操作系统换行符写出，Windows 为 CRLF、Linux 为 LF；将 Windows 字节 `\r\n` 归一为 `\n` 后其 SHA-256 与 Linux 文件 SHA-256 完全相等，而库如实绑定的是文件原始字节哈希）。全量回归计数与跳过明细见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)。
+
+**边界。** 本切片只决定显式组装体中已枚举非蛋白实例的取舍与重放，不检查缺重原子、altloc、质子化或非标准残基模板（M3.4.4），不证明离线模板文件存在或化学内容正确（只核对关键辅因子规则条目的非空模板声明及规则哈希绑定），不生成受体 PDB/PDBQT 或做受体映射互证（M3.4.5/M3.4.6），不把记录接入 `check_links`（M3.4.7），也不检查 `rule_bytes` 中其他受体规则（如 `protonation_rule`）的哈希（属 `validate_receptor_contract`/M3.4.4–M3.4.7 各自职责）。`decided` 不是准备成功或 `prepared`，不证明配体口袋相容或任何结合/活性/验证结论。`component_classes` 对非原生 `comp_id` 的类别指定与 G10 原生对照目标在合成开发中由测试显式提供，程序未填写任何真实 G11 分类或取舍默认值。未新增 CLI、依赖或可选 extra，未引入 Vina，未冻结 G11，未做真实体系准备，未提交。
 
 ## 4. 执行与复现
 

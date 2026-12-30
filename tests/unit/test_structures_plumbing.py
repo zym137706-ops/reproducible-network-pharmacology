@@ -36,7 +36,7 @@ def test_the_chem_extra_is_rdkit_within_the_tested_major_version():
     lines = [line.strip() for line in extras.group(1).splitlines() if line.strip()]
     assert 'dev = ["pytest>=8.0", "ruff>=0.5"]' in lines
     assert 'chem = ["rdkit>=2026.3.1,<2027"]' in lines
-    assert len(lines) == 2
+    assert set(re.findall(r"^(\w+)\s*=", extras.group(1), re.M)) == {"dev", "chem", "dock"}
 
 
 def test_the_lock_file_has_rdkit_under_the_chem_extra():

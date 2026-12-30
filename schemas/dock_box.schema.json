@@ -1,0 +1,398 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_box.schema.json",
+  "title": "Docking search box record",
+  "description": "Structural contract for one docking search box for a receptor and pocket under one locked protocol. It records the center and size in angstrom, the pocket site evidence type that selects the protocol box rule, the protocol algorithm, padding and padding definition, the control heavy atoms or site-residue heavy atoms used as its basis, the ligand clearance, the oversize summary of size against the project-declared 30 angstrom advisory and the protocol hard side limit, and each ligand accommodation result by source-discriminated ligand identity. The 30 angstrom advisory and the padding vocabulary are structural project declarations, not G11 choices. Future runtime checks must verify that geometry recomputes from the recorded basis atoms and padding, that the oversize summary agrees with size_angstrom and the locked protocol, that the site evidence type selects the protocol rule the box follows, and that each ligand fit result agrees with the box and protocol clearance.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "protocol_id",
+    "receptor_id",
+    "pocket_id",
+    "site_evidence_type",
+    "units",
+    "center_angstrom",
+    "size_angstrom",
+    "algorithm",
+    "padding_definition",
+    "padding_angstrom",
+    "ligand_clearance_angstrom",
+    "oversize",
+    "basis",
+    "ligand_accommodation_checks"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "protocol_id": { "$ref": "#/$defs/protocol_id" },
+    "receptor_id": { "$ref": "#/$defs/receptor_id" },
+    "pocket_id": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "site_evidence_type": {
+      "description": "G10 evidence type of the pocket; it selects the protocol rule this box must follow (algorithm, padding, clearance and padding definition).",
+      "enum": ["native_ligand", "literature", "pocket_detection"]
+    },
+    "units": { "const": "angstrom" },
+    "center_angstrom": { "$ref": "#/$defs/coordinates" },
+    "size_angstrom": { "$ref": "#/$defs/positive_coordinates" },
+    "algorithm": {
+      "description": "The box algorithm selected by the locked protocol; this vocabulary matches docking_protocol.schema.json.",
+      "enum": [
+        "control_heavy_atoms_padded_aabb",
+        "site_residue_heavy_atoms_padded_aabb"
+      ]
+    },
+    "padding_definition": {
+      "description": "How the protocol padding is applied to the basis bounding box; this vocabulary matches docking_protocol.schema.json.",
+      "enum": ["expand_each_face_by_padding"]
+    },
+    "padding_angstrom": { "type": "number", "minimum": 0 },
+    "ligand_clearance_angstrom": { "type": "number", "minimum": 0 },
+    "oversize": {
+      "description": "Oversize summary for the box's greatest side. The 30 angstrom advisory is a project-declared advisory fixed by the project, not a G11 choice; the hard side limit is declared by the protocol. Future runtime checks must verify that these values agree with size_angstrom and with the locked protocol.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "advisory_threshold_angstrom",
+        "max_side_angstrom",
+        "largest_side_angstrom",
+        "advisory_exceeded"
+      ],
+      "properties": {
+        "advisory_threshold_angstrom": {
+          "description": "Project-declared advisory threshold of 30 angstrom; fixed by the project, not a G11 choice.",
+          "const": 30
+        },
+        "max_side_angstrom": {
+          "description": "The hard side limit declared by the protocol; future runtime checks must confirm agreement with the locked protocol.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "largest_side_angstrom": {
+          "description": "The greatest of size_angstrom; future runtime checks must confirm agreement with size_angstrom.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "advisory_exceeded": {
+          "description": "True when largest_side_angstrom is above the advisory; a non-blocking reminder unless the protocol blocks or the hard limit is exceeded.",
+          "type": "boolean"
+        }
+      }
+    },
+    "basis": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "residues", "atoms"],
+          "properties": {
+            "kind": { "const": "site_residue_atoms" },
+            "residues": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/site_residue" }
+            },
+            "atoms": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/site_atom" }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "control_comp_id", "control_label_asym_id", "atoms"],
+          "properties": {
+            "kind": { "const": "control_atoms" },
+            "control_comp_id": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]+$"
+            },
+            "control_label_asym_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]+$"
+            },
+            "atoms": {
+              "description": "Heavy atoms of the G10 native reference selected as the box basis.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/control_atom" }
+            }
+          }
+        }
+      ]
+    },
+    "ligand_accommodation_checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ligand_source",
+          "ligand_state_id",
+          "conformer_id",
+          "status",
+          "extent_angstrom",
+          "remaining_clearance_angstrom",
+          "exceeding_axes"
+        ],
+        "properties": {
+          "ligand_source": { "$ref": "#/$defs/ligand_source" },
+          "ligand_state_id": { "$ref": "#/$defs/ligand_state_id" },
+          "conformer_id": { "$ref": "#/$defs/conformer_id" },
+          "status": { "enum": ["within_box", "exceeds_box"] },
+          "extent_angstrom": { "$ref": "#/$defs/nonnegative_coordinates" },
+          "remaining_clearance_angstrom": {
+            "description": "Signed remaining clearance per axis; a negative value contributes to an exceeding axis.",
+            "$ref": "#/$defs/coordinates"
+          },
+          "exceeding_axes": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "enum": ["x", "y", "z"] }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": { "status": { "const": "within_box" } },
+              "required": ["status"]
+            },
+            "then": { "properties": { "exceeding_axes": { "maxItems": 0 } } }
+          },
+          {
+            "if": {
+              "properties": { "status": { "const": "exceeds_box" } },
+              "required": ["status"]
+            },
+            "then": { "properties": { "exceeding_axes": { "minItems": 1 } } }
+          }
+        ]
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "algorithm": { "const": "control_heavy_atoms_padded_aabb" }
+        },
+        "required": ["algorithm"]
+      },
+      "then": {
+        "properties": {
+          "basis": {
+            "properties": { "kind": { "const": "control_atoms" } },
+            "required": ["kind"]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "algorithm": { "const": "site_residue_heavy_atoms_padded_aabb" }
+        },
+        "required": ["algorithm"]
+      },
+      "then": {
+        "properties": {
+          "basis": {
+            "properties": { "kind": { "const": "site_residue_atoms" } },
+            "required": ["kind"]
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "heavy_element": {
+      "type": "string",
+      "pattern": "^[A-Z][a-z]?$",
+      "not": { "enum": ["H", "D"] }
+    },
+    "protocol_id": {
+      "type": "string",
+      "pattern": "^PROT-[0-9a-f]{64}$"
+    },
+    "receptor_id": {
+      "type": "string",
+      "pattern": "^REC-[0-9a-f]{12}$"
+    },
+    "ligand_state_id": {
+      "type": "string",
+      "pattern": "^LSTATE-[0-9a-f]{12}$"
+    },
+    "conformer_id": {
+      "type": "string",
+      "pattern": "^CONF-[0-9a-f]{12}$"
+    },
+    "coordinates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" }
+      }
+    },
+    "positive_coordinates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": { "type": "number", "exclusiveMinimum": 0 },
+        "y": { "type": "number", "exclusiveMinimum": 0 },
+        "z": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "nonnegative_coordinates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": { "type": "number", "minimum": 0 },
+        "y": { "type": "number", "minimum": 0 },
+        "z": { "type": "number", "minimum": 0 }
+      }
+    },
+    "site_residue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label_asym_id", "auth_seq_num", "ins_code", "residue"],
+      "properties": {
+        "label_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_seq_num": { "type": "integer" },
+        "ins_code": {
+          "type": "string",
+          "pattern": "^[A-Za-z]?$"
+        },
+        "residue": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{2,8}$"
+        }
+      }
+    },
+    "site_atom": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label_asym_id",
+        "auth_seq_num",
+        "ins_code",
+        "atom_id",
+        "element",
+        "x_angstrom",
+        "y_angstrom",
+        "z_angstrom"
+      ],
+      "properties": {
+        "label_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_seq_num": { "type": "integer" },
+        "ins_code": {
+          "type": "string",
+          "pattern": "^[A-Za-z]?$"
+        },
+        "atom_id": {
+          "type": "string",
+          "pattern": "^\\S+$"
+        },
+        "element": { "$ref": "#/$defs/heavy_element" },
+        "x_angstrom": { "type": "number" },
+        "y_angstrom": { "type": "number" },
+        "z_angstrom": { "type": "number" }
+      }
+    },
+    "control_atom": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "atom_id",
+        "element",
+        "x_angstrom",
+        "y_angstrom",
+        "z_angstrom"
+      ],
+      "properties": {
+        "atom_id": {
+          "type": "string",
+          "pattern": "^\\S+$"
+        },
+        "element": { "$ref": "#/$defs/heavy_element" },
+        "x_angstrom": { "type": "number" },
+        "y_angstrom": { "type": "number" },
+        "z_angstrom": { "type": "number" }
+      }
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "ligand_source": {
+      "description": "Identity of a ligand by its source. registered_structure is a candidate from the structure registry. frozen_control is the G10 native reference, read from the frozen mmCIF of its receptor and identified by entry, component, label chain instance and file hash. A native_reference task must use frozen_control and a candidate task registered_structure; the two sources are not interchangeable.",
+      "oneOf": [
+        { "$ref": "#/$defs/registered_ligand" },
+        { "$ref": "#/$defs/frozen_control_ligand" }
+      ]
+    },
+    "registered_ligand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "structure_id"],
+      "properties": {
+        "kind": { "const": "registered_structure" },
+        "structure_id": {
+          "description": "Existing structure registry contract: STR followed by at least four digits.",
+          "type": "string",
+          "pattern": "^STR[0-9]{4,}$"
+        }
+      }
+    },
+    "frozen_control_ligand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "pdb_id",
+        "control_comp_id",
+        "control_label_asym_id",
+        "structure_file_sha256"
+      ],
+      "properties": {
+        "kind": { "const": "frozen_control" },
+        "pdb_id": {
+          "description": "PDB entry of the frozen structure, as recorded by the receptor record.",
+          "type": "string",
+          "pattern": "^[0-9][A-Z0-9]{3}$"
+        },
+        "control_comp_id": {
+          "description": "Label component identifier of the G10 native reference inside that entry.",
+          "type": "string",
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "control_label_asym_id": {
+          "description": "Label chain instance of the native reference inside that entry.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "structure_file_sha256": {
+          "description": "SHA-256 of the frozen mmCIF bytes the control was read from; the receptor preparation record of the same receptor names the same hash.",
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    }
+  }
+}
