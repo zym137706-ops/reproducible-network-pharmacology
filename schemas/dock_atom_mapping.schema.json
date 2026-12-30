@@ -1,0 +1,1249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_atom_mapping.schema.json",
+  "title": "Dock ligand atom mapping",
+  "description": "Atom correspondence for one (ligand_source, ligand_state_id, conformer_id, protocol_id) preparation. ligand_source distinguishes a registered candidate from a G10 frozen native control. The record binds exact SDF and PDBQT bytes by SHA-256, records atom counts, the presence of Meeko-style PDBQT REMARK SMILES, SMILES IDX, INDEX MAP and conditional H PARENT records, and gives one row per SDF atom with source, SDF and PDBQT indices. Each row has exactly one of five roles: heavy, retained polar hydrogen, retained nonpolar hydrogen, merged polar hydrogen or merged nonpolar hydrogen (M3.3.3; the earlier three-role vocabulary is retired). A retained hydrogen is a PDBQT atom with its own pdbqt_atom_index; a merged hydrogen is not a PDBQT atom and repeats its owner's pdbqt_atom_index; polar means the AD4 atom type Meeko assigns starts with HD or HS. A source atom is an atom of the source graph: for a registered structure the registered state SMILES as parsed (heavy atoms and only the hydrogens the SMILES writes explicitly), for a frozen control the rows of the mmCIF _chem_comp_atom table of the control component. A source heavy atom has mapping_origin source_heavy_atom; a hydrogen the source writes explicitly has source_hydrogen, or equivalent_hydrogen when symmetric source hydrogens of one owner cannot be told apart (the row then carries the whole equivalence class in equivalent_source_atom_ids and may have null source index and id); a hydrogen added by preparation has added_hydrogen and no source identity. owner_sdf_atom_index names the heavy SDF atom a hydrogen row belongs to. sdf_to_pdbqt is the forward index and pdbqt_to_sdf the reverse index; both are derived from the rows and checked against them. H PARENT describes retained hydrogens of any AD4 atom type, one pair per hydrogen atom retained in the PDBQT, and is required when any hydrogen is retained as a PDBQT atom; merged hydrogens do not appear as PDBQT atoms and do not require it. reconstruction records the declared comparison of the molecule rebuilt from PDBQT against the SDF: heavy-atom graph, bond orders, aromaticity, formal and partial charges, stereochemistry, atom counts, maximum coordinate deviation and protocol-declared tolerance. prepared requires both files, counts, applicable REMARK data, at least one mapping row, every reconstruction check passing, both deviation values present and no reason codes. blocked requires at least one reason code and may retain partial mappings, remarks or reconstruction evidence. check_links verifies agreement of ligand_source, the declared row structure, the counts, the forward and reverse indices and the ligand preparation record. build_atom_mapping itself still returns AtomMapping with record null; M3.3.6 record integration derives a prepared record via record_with when the cross-check passed, or a blocked record via blocked_record when it failed or was not_evaluable (never treating not_evaluable as a match), and links the mapping with the ligand preparation, cross-check and independent rebuild records in check_links. Agreement with actual file contents comes from re-running mapping, rebuild and cross-check on the bound original bytes in M3.3.6 integration, and checking files on disk against the recorded paths and hashes is a later slice.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ligand_source",
+    "ligand_state_id",
+    "conformer_id",
+    "protocol_id",
+    "status",
+    "files",
+    "atom_counts",
+    "pdbqt_remarks",
+    "mappings",
+    "sdf_to_pdbqt",
+    "pdbqt_to_sdf",
+    "reconstruction",
+    "reason_codes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "ligand_source": {
+      "$ref": "#/$defs/ligand_source"
+    },
+    "ligand_state_id": {
+      "type": "string",
+      "pattern": "^LSTATE-[0-9a-f]{12}$"
+    },
+    "conformer_id": {
+      "type": "string",
+      "pattern": "^CONF-[0-9a-f]{12}$"
+    },
+    "protocol_id": {
+      "type": "string",
+      "pattern": "^PROT-[0-9a-f]{64}$"
+    },
+    "status": {
+      "enum": [
+        "prepared",
+        "blocked"
+      ]
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ligand_sdf",
+        "ligand_pdbqt"
+      ],
+      "properties": {
+        "ligand_sdf": {
+          "$ref": "#/$defs/nullable_file_ref"
+        },
+        "ligand_pdbqt": {
+          "$ref": "#/$defs/nullable_file_ref"
+        }
+      }
+    },
+    "atom_counts": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source_heavy_atoms",
+            "sdf_atoms",
+            "sdf_heavy_atoms",
+            "pdbqt_atoms",
+            "pdbqt_heavy_atoms",
+            "pdbqt_polar_hydrogens",
+            "pdbqt_nonpolar_hydrogens",
+            "merged_hydrogens"
+          ],
+          "properties": {
+            "source_heavy_atoms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sdf_atoms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sdf_heavy_atoms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "pdbqt_atoms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "pdbqt_heavy_atoms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "pdbqt_polar_hydrogens": {
+              "description": "Retained polar hydrogens: rows with role retained_polar_hydrogen.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "pdbqt_nonpolar_hydrogens": {
+              "description": "Retained nonpolar hydrogens: rows with role retained_nonpolar_hydrogen.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "merged_hydrogens": {
+              "description": "Merged hydrogens of either polarity: rows with a merged_*_hydrogen role.",
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "description": "Atom counts of the prepared conformer. The names and meanings equal the atom_counts of rnp.docking.pdbqt.LigandPdbqt. source_heavy_atoms counts source heavy atoms; sdf_atoms and sdf_heavy_atoms count mapping rows and heavy rows; pdbqt_atoms counts distinct PDBQT atoms (heavy plus retained hydrogens); pdbqt_heavy_atoms counts heavy rows; the three hydrogen counts count the rows of their roles. check_links derives every count from the rows."
+        }
+      ]
+    },
+    "pdbqt_remarks": {
+      "description": "Presence of PDBQT REMARK SMILES, SMILES IDX, INDEX MAP and H PARENT, with the parsed index facts the mapping is built from. H PARENT carries one pair per hydrogen atom retained in the PDBQT, of any AD4 atom type (polar and nonpolar); Meeko 0.9.0 writes the bare header when no hydrogen is retained. smiles is the REMARK SMILES value; smiles_idx, index_map and h_parent are the (first, second) integer pairs of their REMARK exactly as Meeko writes them, 1-based. All four are null on a blocked record whose PDBQT was not written or failed its REMARK check; index facts are never inferred.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "smiles_present",
+            "smiles_idx_present",
+            "index_map_present",
+            "h_parent_present",
+            "smiles",
+            "smiles_idx",
+            "index_map",
+            "h_parent"
+          ],
+          "properties": {
+            "smiles_present": {
+              "$ref": "#/$defs/nullable_boolean"
+            },
+            "smiles_idx_present": {
+              "$ref": "#/$defs/nullable_boolean"
+            },
+            "index_map_present": {
+              "$ref": "#/$defs/nullable_boolean"
+            },
+            "h_parent_present": {
+              "$ref": "#/$defs/nullable_boolean"
+            },
+            "smiles": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[^\\s]+$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "smiles_idx": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "index_map": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "h_parent": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "mappings": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_atom_index",
+          "source_atom_id",
+          "equivalent_source_atom_ids",
+          "sdf_atom_index",
+          "pdbqt_atom_index",
+          "element",
+          "role",
+          "mapping_origin",
+          "owner_sdf_atom_index",
+          "ad4_atom_type"
+        ],
+        "properties": {
+          "source_atom_index": {
+            "description": "0-based index of the source atom in the source graph: the full registered SMILES including separate explicit hydrogen atoms before fragment selection, or the rows of the control's _chem_comp_atom table. Null for added_hydrogen and, when no unique source atom exists, equivalent_hydrogen.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "source_atom_id": {
+            "description": "Source atom identity. For a frozen control the mmCIF atom_id of the _chem_comp_atom row; for a registered structure the deterministic text 'idx:<index>' of the state-graph atom. Null for added_hydrogen and, when no unique source atom exists, equivalent_hydrogen.",
+            "$ref": "#/$defs/nullable_atom_id"
+          },
+          "equivalent_source_atom_ids": {
+            "description": "Nonempty set of source atom ids in the equivalence class for equivalent_hydrogen; null for every other mapping_origin.",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/atom_id"
+                }
+              }
+            ]
+          },
+          "sdf_atom_index": {
+            "description": "0-based index of the atom in the prepared SDF molecule (the molecule read back from the recorded SD-file bytes).",
+            "type": "integer",
+            "minimum": 0
+          },
+          "pdbqt_atom_index": {
+            "description": "0-based PDBQT index of the atom: its own for a heavy atom or a retained hydrogen, its owner's for a merged hydrogen.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "element": {
+            "type": "string",
+            "pattern": "^[A-Z][a-z]?$"
+          },
+          "role": {
+            "description": "Exactly one of five roles. heavy: a non-hydrogen. retained_polar_hydrogen / retained_nonpolar_hydrogen: a hydrogen that is a PDBQT atom, polar when the AD4 atom type starts with HD or HS. merged_polar_hydrogen / merged_nonpolar_hydrogen: a hydrogen Meeko merged into its owner, by the same polarity rule.",
+            "enum": [
+              "heavy",
+              "retained_polar_hydrogen",
+              "retained_nonpolar_hydrogen",
+              "merged_polar_hydrogen",
+              "merged_nonpolar_hydrogen"
+            ]
+          },
+          "mapping_origin": {
+            "enum": [
+              "added_hydrogen",
+              "equivalent_hydrogen",
+              "source_heavy_atom",
+              "source_hydrogen"
+            ]
+          },
+          "owner_sdf_atom_index": {
+            "description": "SDF index of the heavy atom a hydrogen row belongs to; null for heavy.",
+            "$ref": "#/$defs/nullable_nonnegative_integer"
+          },
+          "ad4_atom_type": {
+            "description": "The AutoDock atom type Meeko assigned (PDBQT columns 78-79 of the atom, or of its owner for a merged hydrogen, whose own type Meeko keeps in its setup). The polarity of a hydrogen role follows this value.",
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z0-9]?$"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "role": {
+                  "const": "heavy"
+                }
+              },
+              "required": [
+                "role"
+              ]
+            },
+            "then": {
+              "properties": {
+                "source_atom_index": {
+                  "type": "integer"
+                },
+                "source_atom_id": {
+                  "type": "string"
+                },
+                "equivalent_source_atom_ids": {
+                  "type": "null"
+                },
+                "element": {
+                  "not": {
+                    "const": "H"
+                  }
+                },
+                "mapping_origin": {
+                  "const": "source_heavy_atom"
+                },
+                "owner_sdf_atom_index": {
+                  "type": "null"
+                },
+                "ad4_atom_type": {
+                  "pattern": "^[A-GI-Z]"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "element": {
+                  "const": "H"
+                },
+                "mapping_origin": {
+                  "enum": [
+                    "added_hydrogen",
+                    "equivalent_hydrogen",
+                    "source_hydrogen"
+                  ]
+                },
+                "owner_sdf_atom_index": {
+                  "type": "integer"
+                },
+                "ad4_atom_type": {
+                  "pattern": "^H"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "role": {
+                  "enum": [
+                    "retained_polar_hydrogen"
+                  ]
+                }
+              },
+              "required": [
+                "role"
+              ]
+            },
+            "then": {
+              "properties": {
+                "ad4_atom_type": {
+                  "pattern": "^H[DS]$"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "role": {
+                  "enum": [
+                    "merged_polar_hydrogen"
+                  ]
+                }
+              },
+              "required": [
+                "role"
+              ]
+            },
+            "then": {
+              "properties": {
+                "ad4_atom_type": {
+                  "pattern": "^H[DS]$"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "role": {
+                  "enum": [
+                    "retained_nonpolar_hydrogen",
+                    "merged_nonpolar_hydrogen"
+                  ]
+                }
+              },
+              "required": [
+                "role"
+              ]
+            },
+            "then": {
+              "properties": {
+                "ad4_atom_type": {
+                  "not": {
+                    "pattern": "^H[DS]"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "mapping_origin": {
+                  "const": "added_hydrogen"
+                }
+              },
+              "required": [
+                "mapping_origin"
+              ]
+            },
+            "then": {
+              "properties": {
+                "source_atom_index": {
+                  "type": "null"
+                },
+                "source_atom_id": {
+                  "type": "null"
+                },
+                "equivalent_source_atom_ids": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "mapping_origin": {
+                  "const": "source_hydrogen"
+                }
+              },
+              "required": [
+                "mapping_origin"
+              ]
+            },
+            "then": {
+              "properties": {
+                "source_atom_index": {
+                  "type": "integer"
+                },
+                "source_atom_id": {
+                  "type": "string"
+                },
+                "equivalent_source_atom_ids": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "mapping_origin": {
+                  "const": "equivalent_hydrogen"
+                }
+              },
+              "required": [
+                "mapping_origin"
+              ]
+            },
+            "then": {
+              "properties": {
+                "equivalent_source_atom_ids": {
+                  "type": "array",
+                  "minItems": 1
+                }
+              },
+              "oneOf": [
+                {
+                  "properties": {
+                    "source_atom_index": {
+                      "type": "null"
+                    },
+                    "source_atom_id": {
+                      "type": "null"
+                    }
+                  },
+                  "required": [
+                    "source_atom_index",
+                    "source_atom_id"
+                  ]
+                },
+                {
+                  "properties": {
+                    "source_atom_index": {
+                      "type": "integer"
+                    },
+                    "source_atom_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "source_atom_index",
+                    "source_atom_id"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "description": "One row per SDF atom, in SDF atom order (row i has sdf_atom_index i). The forward index SDF to PDBQT is the row's pdbqt_atom_index; the reverse index PDBQT to SDF lists, for every PDBQT atom, the retained row and the merged rows that map onto it."
+    },
+    "sdf_to_pdbqt": {
+      "description": "Forward index: for every SDF atom (position = sdf_atom_index) the PDBQT atom it maps onto. Equals the pdbqt_atom_index of the row with that SDF index, including merged hydrogens, which repeat their owner's index.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sdf_atom_index",
+              "pdbqt_atom_index",
+              "role"
+            ],
+            "properties": {
+              "sdf_atom_index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "pdbqt_atom_index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "role": {
+                "enum": [
+                  "heavy",
+                  "retained_polar_hydrogen",
+                  "retained_nonpolar_hydrogen",
+                  "merged_polar_hydrogen",
+                  "merged_nonpolar_hydrogen"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "pdbqt_to_sdf": {
+      "description": "Reverse index: for every PDBQT atom (position = pdbqt_atom_index) the SDF atoms that map onto it: exactly one heavy or retained row in sdf_atom_index, plus every merged hydrogen merged into it in merged_hydrogen_sdf_indices (ascending).",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pdbqt_atom_index",
+              "sdf_atom_index",
+              "role",
+              "merged_hydrogen_sdf_indices"
+            ],
+            "properties": {
+              "pdbqt_atom_index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sdf_atom_index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "role": {
+                "enum": [
+                  "heavy",
+                  "retained_polar_hydrogen",
+                  "retained_nonpolar_hydrogen"
+                ]
+              },
+              "merged_hydrogen_sdf_indices": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "reconstruction": {
+      "description": "Declared reconstruction comparison against the prepared SDF. A prepared record requires every boolean check true and both coordinate values present. A blocked record may retain a partial comparison only when a PDBQT file is referenced. Without a PDBQT file the reconstruction must be null. The numeric coordinate tolerance comparison is handled by links rather than JSON Schema.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "heavy_atom_graph_match",
+            "bond_orders_match",
+            "aromaticity_match",
+            "formal_charges_match",
+            "partial_charges_valid",
+            "stereo_match",
+            "atom_counts_match",
+            "max_coordinate_deviation_angstrom",
+            "declared_coordinate_tolerance_angstrom"
+          ],
+          "properties": {
+            "heavy_atom_graph_match": {
+              "$ref": "#/$defs/nullable_boolean"
+            },
+            "bond_orders_match": {
+              "$ref": "#/$defs/nullable_boolean"
+            },
+            "aromaticity_match": {
+              "$ref": "#/$defs/nullable_boolean"
+            },
+            "formal_charges_match": {
+              "$ref": "#/$defs/nullable_boolean"
+            },
+            "partial_charges_valid": {
+              "$ref": "#/$defs/nullable_boolean"
+            },
+            "stereo_match": {
+              "$ref": "#/$defs/nullable_boolean"
+            },
+            "atom_counts_match": {
+              "$ref": "#/$defs/nullable_boolean"
+            },
+            "max_coordinate_deviation_angstrom": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "declared_coordinate_tolerance_angstrom": {
+              "description": "Positive tolerance in angstrom declared by the locked protocol; not inferred from the observed deviation.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "exclusiveMinimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "reason_codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/reason_code"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "files": {"properties": {"ligand_pdbqt": {"type": "null"}}}
+        }
+      },
+      "then": {
+        "properties": {
+          "status": {"const": "blocked"},
+          "reconstruction": {"type": "null"}
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "prepared"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "files": {
+            "properties": {
+              "ligand_sdf": {
+                "$ref": "#/$defs/file_ref"
+              },
+              "ligand_pdbqt": {
+                "$ref": "#/$defs/file_ref"
+              }
+            }
+          },
+          "atom_counts": {
+            "type": "object"
+          },
+          "pdbqt_remarks": {
+            "type": "object",
+            "properties": {
+              "smiles_present": {
+                "const": true
+              },
+              "smiles_idx_present": {
+                "const": true
+              },
+              "index_map_present": {
+                "const": true
+              },
+              "h_parent_present": {
+                "type": "boolean"
+              }
+            }
+          },
+          "mappings": {
+            "minItems": 1
+          },
+          "reconstruction": {
+            "type": "object",
+            "properties": {
+              "heavy_atom_graph_match": {
+                "const": true
+              },
+              "bond_orders_match": {
+                "const": true
+              },
+              "aromaticity_match": {
+                "const": true
+              },
+              "formal_charges_match": {
+                "const": true
+              },
+              "partial_charges_valid": {
+                "const": true
+              },
+              "stereo_match": {
+                "const": true
+              },
+              "atom_counts_match": {
+                "const": true
+              },
+              "max_coordinate_deviation_angstrom": {
+                "type": "number"
+              },
+              "declared_coordinate_tolerance_angstrom": {
+                "type": "number"
+              }
+            }
+          },
+          "reason_codes": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "prepared"
+          },
+          "mappings": {
+            "contains": {
+              "properties": {
+                "role": {
+                  "enum": [
+                    "retained_polar_hydrogen",
+                    "retained_nonpolar_hydrogen"
+                  ]
+                }
+              },
+              "required": [
+                "role"
+              ]
+            }
+          }
+        },
+        "required": [
+          "status",
+          "mappings"
+        ]
+      },
+      "then": {
+        "properties": {
+          "pdbqt_remarks": {
+            "properties": {
+              "h_parent_present": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "pdbqt_remarks": {
+            "type": "object",
+            "anyOf": [
+              {
+                "properties": {
+                  "smiles_present": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "smiles_present"
+                ]
+              },
+              {
+                "properties": {
+                  "smiles_idx_present": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "smiles_idx_present"
+                ]
+              },
+              {
+                "properties": {
+                  "index_map_present": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "index_map_present"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "pdbqt_remarks"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "missing_pdbqt_remark"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "pdbqt_remarks": {
+            "type": "object",
+            "properties": {
+              "h_parent_present": {
+                "const": false
+              }
+            },
+            "required": [
+              "h_parent_present"
+            ]
+          },
+          "mappings": {
+            "contains": {
+              "properties": {
+                "role": {
+                  "enum": [
+                    "retained_polar_hydrogen",
+                    "retained_nonpolar_hydrogen"
+                  ]
+                }
+              },
+              "required": [
+                "role"
+              ]
+            }
+          }
+        },
+        "required": [
+          "pdbqt_remarks",
+          "mappings"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "missing_pdbqt_remark"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason_codes": {
+            "contains": {
+              "const": "missing_pdbqt_remark"
+            }
+          }
+        },
+        "required": [
+          "reason_codes"
+        ]
+      },
+      "then": {
+        "anyOf": [
+          {
+            "properties": {
+              "pdbqt_remarks": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "pdbqt_remarks"
+            ]
+          },
+          {
+            "properties": {
+              "pdbqt_remarks": {
+                "properties": {
+                  "smiles_present": {
+                    "not": {
+                      "const": true
+                    }
+                  }
+                },
+                "required": [
+                  "smiles_present"
+                ]
+              }
+            },
+            "required": [
+              "pdbqt_remarks"
+            ]
+          },
+          {
+            "properties": {
+              "pdbqt_remarks": {
+                "properties": {
+                  "smiles_idx_present": {
+                    "not": {
+                      "const": true
+                    }
+                  }
+                },
+                "required": [
+                  "smiles_idx_present"
+                ]
+              }
+            },
+            "required": [
+              "pdbqt_remarks"
+            ]
+          },
+          {
+            "properties": {
+              "pdbqt_remarks": {
+                "properties": {
+                  "index_map_present": {
+                    "not": {
+                      "const": true
+                    }
+                  }
+                },
+                "required": [
+                  "index_map_present"
+                ]
+              }
+            },
+            "required": [
+              "pdbqt_remarks"
+            ]
+          },
+          {
+            "properties": {
+              "pdbqt_remarks": {
+                "properties": {
+                  "h_parent_present": {
+                    "not": {
+                      "const": true
+                    }
+                  }
+                },
+                "required": [
+                  "h_parent_present"
+                ]
+              },
+              "mappings": {
+                "contains": {
+                  "properties": {
+                    "role": {
+                      "enum": [
+                        "retained_polar_hydrogen",
+                        "retained_nonpolar_hydrogen"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "role"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "pdbqt_remarks",
+              "mappings"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "prepared"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "sdf_to_pdbqt": {
+            "type": "array"
+          },
+          "pdbqt_to_sdf": {
+            "type": "array"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "atom_id": {
+      "type": "string",
+      "pattern": "^[^\\s]+$"
+    },
+    "nullable_atom_id": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/atom_id"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "nullable_boolean": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "nullable_nonnegative_integer": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "ligand_source": {
+      "description": "Identity of a ligand by its source. registered_structure is a candidate from the structure registry. frozen_control is the G10 native reference, read from the frozen mmCIF of its receptor and identified by entry, component, label chain instance and file hash. A native_reference task must use frozen_control and a candidate task registered_structure; the two sources are not interchangeable.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/registered_ligand"
+        },
+        {
+          "$ref": "#/$defs/frozen_control_ligand"
+        }
+      ]
+    },
+    "registered_ligand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "structure_id"
+      ],
+      "properties": {
+        "kind": {
+          "const": "registered_structure"
+        },
+        "structure_id": {
+          "description": "Existing structure registry contract: STR followed by at least four digits.",
+          "type": "string",
+          "pattern": "^STR[0-9]{4,}$"
+        }
+      }
+    },
+    "frozen_control_ligand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "pdb_id",
+        "control_comp_id",
+        "control_label_asym_id",
+        "structure_file_sha256"
+      ],
+      "properties": {
+        "kind": {
+          "const": "frozen_control"
+        },
+        "pdb_id": {
+          "description": "PDB entry of the frozen structure, as recorded by the receptor record.",
+          "type": "string",
+          "pattern": "^[0-9][A-Z0-9]{3}$"
+        },
+        "control_comp_id": {
+          "description": "Label component identifier of the G10 native reference inside that entry.",
+          "type": "string",
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "control_label_asym_id": {
+          "description": "Label chain instance of the native reference inside that entry.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "structure_file_sha256": {
+          "description": "SHA-256 of the frozen mmCIF bytes the control was read from; the receptor preparation record of the same receptor names the same hash.",
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "relative_path": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+    },
+    "file_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relative_path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "nullable_file_ref": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/file_ref"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reason_code": {
+      "enum": [
+        "aromaticity_conflict",
+        "coordinate_mismatch",
+        "heavy_atom_count_mismatch",
+        "mapping_incomplete",
+        "missing_pdbqt_remark",
+        "multiple_molecule_setups",
+        "output_missing",
+        "partial_charge_invalid",
+        "pdbqt_reconstruction_mismatch",
+        "preparation_failed",
+        "stereo_conflict",
+        "unsupported_pseudoatom"
+      ]
+    }
+  }
+}

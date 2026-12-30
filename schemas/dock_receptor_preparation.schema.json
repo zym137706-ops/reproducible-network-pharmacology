@@ -1,0 +1,1187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_receptor_preparation.schema.json",
+  "title": "Dock receptor preparation record",
+  "description": "One receptor preparation record for a (receptor_id, assembly_id, protocol_id) key. It records the frozen acquisition source, retained protein chain instances, every water/metal/cofactor/native-control/other-ligand decision, explicit alternate-conformer choices, missing-atom and nonstandard-residue dispositions, protonation template assignments, and hashes of receptor outputs. (label_asym_id, entity_seq_id) is the residue locator in each residue list; within a list it must be unique, label_asym_id must be one of retained_protein_chains[].label_asym_id, and conflicting decisions for one residue are refused by future runtime checks. The frozen acquisition structure file is relative to the acquisition directory; preparation outputs are relative to the preparation directory. prepared requires both output hashes and no unresolved or blocked item; blocked requires at least one reason code. Whether output paths exist, hashes match files, selected altlocs occur in altloc_ids, template residues cover the chain, and reason codes are sorted require future runtime checks.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "receptor_id",
+    "assembly_id",
+    "protocol_id",
+    "status",
+    "source",
+    "retained_protein_chains",
+    "component_decisions",
+    "alternate_conformer_decisions",
+    "missing_atom_residues",
+    "nonstandard_residue_decisions",
+    "protonation_assignments",
+    "outputs",
+    "reason_codes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "receptor_id": {
+      "description": "Existing receptor contract: REC- plus 12 lower-case hex digits, shared with receptor records and preparation task rows.",
+      "type": "string",
+      "pattern": "^REC-[0-9a-f]{12}$"
+    },
+    "assembly_id": {
+      "description": "Assembly identifier selected by G10; non-empty single-line text.",
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "protocol_id": {
+      "description": "Content-derived identifier of the locked G11 preparation protocol: PROT- plus the full 64 lower-case hex digits of its SHA-256.",
+      "type": "string",
+      "pattern": "^PROT-[0-9a-f]{64}$"
+    },
+    "status": {
+      "enum": [
+        "prepared",
+        "blocked"
+      ]
+    },
+    "source": {
+      "description": "The frozen acquisition record and mmCIF file from which the receptor coordinates were read.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "acquisition_id",
+        "acquisition_record_sha256",
+        "structure_file",
+        "model_count",
+        "requires_symmetry_expansion"
+      ],
+      "properties": {
+        "acquisition_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "acquisition_record_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "structure_file": {
+          "$ref": "#/$defs/acquisition_file_ref"
+        },
+        "model_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "requires_symmetry_expansion": {
+          "type": "boolean"
+        }
+      }
+    },
+    "retained_protein_chains": {
+      "description": "Protein chain instances retained in the prepared receptor. Different label_asym_id values identify different instances of the same entity.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entity_id",
+          "label_asym_id",
+          "auth_asym_id"
+        ],
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "label_asym_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "auth_asym_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          }
+        }
+      }
+    },
+    "component_decisions": {
+      "description": "Per-instance decisions for all five component classes. Every class is present even when its array is empty. Native control is separated from the docking receptor rather than retained or removed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "water",
+        "metal",
+        "cofactor",
+        "native_control",
+        "other_ligand"
+      ],
+      "properties": {
+        "water": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/component_decision"
+          }
+        },
+        "metal": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/component_decision"
+          }
+        },
+        "cofactor": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/component_decision"
+          }
+        },
+        "native_control": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/native_control_decision"
+          }
+        },
+        "other_ligand": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/component_decision"
+          }
+        }
+      }
+    },
+    "alternate_conformer_decisions": {
+      "description": "One explicit choice for every residue with alternate conformers. (label_asym_id, entity_seq_id) locates the residue; within this list the locator must be unique, label_asym_id must be one of retained_protein_chains[].label_asym_id, and conflicting decisions for one residue are refused by future runtime checks. An unresolved selection requires blocked status.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label_asym_id",
+          "entity_seq_id",
+          "auth_seq_num",
+          "ins_code",
+          "residue",
+          "altloc_ids",
+          "selection",
+          "selected_altloc",
+          "basis"
+        ],
+        "properties": {
+          "label_asym_id": {
+            "description": "Label chain instance of the residue; with entity_seq_id it locates the residue. It must be one of retained_protein_chains[].label_asym_id.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "entity_seq_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "auth_seq_num": {
+            "type": "integer"
+          },
+          "ins_code": {
+            "type": "string",
+            "pattern": "^[A-Za-z]?$"
+          },
+          "residue": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{2,8}$"
+          },
+          "altloc_ids": {
+            "type": "array",
+            "minItems": 2,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]$"
+            }
+          },
+          "selection": {
+            "enum": [
+              "selected",
+              "unresolved"
+            ]
+          },
+          "selected_altloc": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9]$"
+          },
+          "basis": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "selection": {
+                  "const": "selected"
+                }
+              },
+              "required": [
+                "selection"
+              ]
+            },
+            "then": {
+              "properties": {
+                "selected_altloc": {
+                  "type": "string"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "selected_altloc": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "missing_atom_residues": {
+      "description": "Explicit list of residues with missing heavy atoms and the protocol-authorized disposition. Deletion is not representable here: retain the residue or block preparation. (label_asym_id, entity_seq_id) locates the residue; within this list the locator must be unique, label_asym_id must be one of retained_protein_chains[].label_asym_id, and conflicting decisions for one residue are refused by future runtime checks. A blocked disposition requires blocked status.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label_asym_id",
+          "entity_seq_id",
+          "auth_seq_num",
+          "ins_code",
+          "residue",
+          "missing_atoms",
+          "decision",
+          "reason"
+        ],
+        "properties": {
+          "label_asym_id": {
+            "description": "Label chain instance of the residue; with entity_seq_id it locates the residue. It must be one of retained_protein_chains[].label_asym_id.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "entity_seq_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "auth_seq_num": {
+            "type": "integer"
+          },
+          "ins_code": {
+            "type": "string",
+            "pattern": "^[A-Za-z]?$"
+          },
+          "residue": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{2,8}$"
+          },
+          "missing_atoms": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "description": "Heavy-atom name of the located polymer residue. Hydrogen spellings that begin with an optional digit prefix and H are refused. Metal spellings such as HG are refused as well: an ion is a separate component instance, never a missing atom of a polymer residue.",
+              "type": "string",
+              "pattern": "^(?!(?:[0-9]+)?H)[A-Za-z0-9_+'-]+$"
+            }
+          },
+          "decision": {
+            "description": "Only retention or an explicit blocked state is representable; missing heavy atoms cannot be deleted by this record.",
+            "enum": [
+              "retained",
+              "blocked"
+            ]
+          },
+          "reason": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "nonstandard_residue_decisions": {
+      "description": "Per-residue disposition of nonstandard residues. (label_asym_id, entity_seq_id) locates the residue; within this list the locator must be unique, label_asym_id must be one of retained_protein_chains[].label_asym_id, and conflicting decisions for one residue are refused by future runtime checks. A templated residue names its non-empty template; a blocked residue has no template and requires blocked status.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label_asym_id",
+          "entity_seq_id",
+          "auth_seq_num",
+          "ins_code",
+          "residue",
+          "decision",
+          "template",
+          "basis"
+        ],
+        "properties": {
+          "label_asym_id": {
+            "description": "Label chain instance of the residue; with entity_seq_id it locates the residue. It must be one of retained_protein_chains[].label_asym_id.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "entity_seq_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "auth_seq_num": {
+            "type": "integer"
+          },
+          "ins_code": {
+            "type": "string",
+            "pattern": "^[A-Za-z]?$"
+          },
+          "residue": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{2,8}$"
+          },
+          "decision": {
+            "enum": [
+              "templated",
+              "blocked"
+            ]
+          },
+          "template": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "basis": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "decision": {
+                  "const": "templated"
+                }
+              },
+              "required": [
+                "decision"
+              ]
+            },
+            "then": {
+              "properties": {
+                "template": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "template": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "protonation_assignments": {
+      "description": "Residues whose protonation state was assigned from an explicit template, with the residue identity and basis retained. (label_asym_id, entity_seq_id) locates the residue; within this list the locator must be unique, label_asym_id must be one of retained_protein_chains[].label_asym_id, and conflicting decisions for one residue are refused by future runtime checks.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label_asym_id",
+          "entity_seq_id",
+          "auth_seq_num",
+          "ins_code",
+          "residue",
+          "template",
+          "basis"
+        ],
+        "properties": {
+          "label_asym_id": {
+            "description": "Label chain instance of the residue; with entity_seq_id it locates the residue. It must be one of retained_protein_chains[].label_asym_id.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "entity_seq_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "auth_seq_num": {
+            "type": "integer"
+          },
+          "ins_code": {
+            "type": "string",
+            "pattern": "^[A-Za-z]?$"
+          },
+          "residue": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{2,8}$"
+          },
+          "template": {
+            "$ref": "#/$defs/text"
+          },
+          "basis": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "outputs": {
+      "description": "Output files relative to the preparation directory with SHA-256 of their exact bytes. A prepared record has both files; a blocked record may retain diagnostic outputs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "receptor_pdbqt",
+        "receptor_pdb"
+      ],
+      "properties": {
+        "receptor_pdbqt": {
+          "$ref": "#/$defs/nullable_file_ref"
+        },
+        "receptor_pdb": {
+          "$ref": "#/$defs/nullable_file_ref"
+        }
+      }
+    },
+    "reason_codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/reason_code"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "prepared"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "retained_protein_chains": {
+            "minItems": 1
+          },
+          "outputs": {
+            "properties": {
+              "receptor_pdbqt": {
+                "$ref": "#/$defs/file_ref"
+              },
+              "receptor_pdb": {
+                "$ref": "#/$defs/file_ref"
+              }
+            }
+          },
+          "component_decisions": {
+            "properties": {
+              "water": {
+                "not": {
+                  "contains": {
+                    "properties": {
+                      "decision": {
+                        "const": "blocked"
+                      }
+                    },
+                    "required": [
+                      "decision"
+                    ]
+                  }
+                }
+              },
+              "metal": {
+                "not": {
+                  "contains": {
+                    "properties": {
+                      "decision": {
+                        "const": "blocked"
+                      }
+                    },
+                    "required": [
+                      "decision"
+                    ]
+                  }
+                }
+              },
+              "cofactor": {
+                "not": {
+                  "contains": {
+                    "properties": {
+                      "decision": {
+                        "const": "blocked"
+                      }
+                    },
+                    "required": [
+                      "decision"
+                    ]
+                  }
+                }
+              },
+              "native_control": {
+                "not": {
+                  "contains": {
+                    "properties": {
+                      "decision": {
+                        "const": "blocked"
+                      }
+                    },
+                    "required": [
+                      "decision"
+                    ]
+                  }
+                }
+              },
+              "other_ligand": {
+                "not": {
+                  "contains": {
+                    "properties": {
+                      "decision": {
+                        "const": "blocked"
+                      }
+                    },
+                    "required": [
+                      "decision"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "alternate_conformer_decisions": {
+            "not": {
+              "contains": {
+                "properties": {
+                  "selection": {
+                    "const": "unresolved"
+                  }
+                },
+                "required": [
+                  "selection"
+                ]
+              }
+            }
+          },
+          "missing_atom_residues": {
+            "not": {
+              "contains": {
+                "properties": {
+                  "decision": {
+                    "const": "blocked"
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              }
+            }
+          },
+          "nonstandard_residue_decisions": {
+            "not": {
+              "contains": {
+                "properties": {
+                  "decision": {
+                    "const": "blocked"
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              }
+            }
+          },
+          "reason_codes": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "properties": {
+              "model_count": {
+                "minimum": 2
+              }
+            },
+            "required": [
+              "model_count"
+            ]
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "multiple_models"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "not": {
+              "contains": {
+                "const": "multiple_models"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "properties": {
+              "requires_symmetry_expansion": {
+                "const": true
+              }
+            },
+            "required": [
+              "requires_symmetry_expansion"
+            ]
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "symmetry_expansion_required"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "not": {
+              "contains": {
+                "const": "symmetry_expansion_required"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "retained_protein_chains": {
+            "maxItems": 0
+          }
+        },
+        "required": [
+          "retained_protein_chains"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "no_retained_protein_chain"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "not": {
+              "contains": {
+                "const": "no_retained_protein_chain"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "alternate_conformer_decisions": {
+            "contains": {
+              "properties": {
+                "selection": {
+                  "const": "unresolved"
+                }
+              },
+              "required": [
+                "selection"
+              ]
+            }
+          }
+        },
+        "required": [
+          "alternate_conformer_decisions"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "unresolved_alternate_conformer"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "not": {
+              "contains": {
+                "const": "unresolved_alternate_conformer"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "missing_atom_residues": {
+            "contains": {
+              "properties": {
+                "decision": {
+                  "const": "blocked"
+                }
+              },
+              "required": [
+                "decision"
+              ]
+            }
+          }
+        },
+        "required": [
+          "missing_atom_residues"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "missing_atom_residue_blocked"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "not": {
+              "contains": {
+                "const": "missing_atom_residue_blocked"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "nonstandard_residue_decisions": {
+            "contains": {
+              "properties": {
+                "decision": {
+                  "const": "blocked"
+                }
+              },
+              "required": [
+                "decision"
+              ]
+            }
+          }
+        },
+        "required": [
+          "nonstandard_residue_decisions"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "nonstandard_residue_blocked"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "not": {
+              "contains": {
+                "const": "nonstandard_residue_blocked"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "properties": {
+              "component_decisions": {
+                "properties": {
+                  "water": {
+                    "contains": {
+                      "$ref": "#/$defs/blocked_component"
+                    }
+                  }
+                },
+                "required": [
+                  "water"
+                ]
+              }
+            },
+            "required": [
+              "component_decisions"
+            ]
+          },
+          {
+            "properties": {
+              "component_decisions": {
+                "properties": {
+                  "metal": {
+                    "contains": {
+                      "$ref": "#/$defs/blocked_component"
+                    }
+                  }
+                },
+                "required": [
+                  "metal"
+                ]
+              }
+            },
+            "required": [
+              "component_decisions"
+            ]
+          },
+          {
+            "properties": {
+              "component_decisions": {
+                "properties": {
+                  "cofactor": {
+                    "contains": {
+                      "$ref": "#/$defs/blocked_component"
+                    }
+                  }
+                },
+                "required": [
+                  "cofactor"
+                ]
+              }
+            },
+            "required": [
+              "component_decisions"
+            ]
+          },
+          {
+            "properties": {
+              "component_decisions": {
+                "properties": {
+                  "native_control": {
+                    "contains": {
+                      "$ref": "#/$defs/blocked_component"
+                    }
+                  }
+                },
+                "required": [
+                  "native_control"
+                ]
+              }
+            },
+            "required": [
+              "component_decisions"
+            ]
+          },
+          {
+            "properties": {
+              "component_decisions": {
+                "properties": {
+                  "other_ligand": {
+                    "contains": {
+                      "$ref": "#/$defs/blocked_component"
+                    }
+                  }
+                },
+                "required": [
+                  "other_ligand"
+                ]
+              }
+            },
+            "required": [
+              "component_decisions"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "component_decision_blocked"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "not": {
+              "contains": {
+                "const": "component_decision_blocked"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "relative_path": {
+      "description": "POSIX path relative to the preparation directory: no absolute path, drive letter, backslash, empty segment, '.' or '..'.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+    },
+    "acquisition_file_ref": {
+      "description": "A frozen acquisition file relative to the acquisition directory and the SHA-256 of its exact bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "description": "Path relative to the acquisition directory, POSIX separators.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "file_ref": {
+      "description": "A preparation output file relative to the preparation directory and the SHA-256 of its exact bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relative_path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "nullable_file_ref": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/file_ref"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "text": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "component_decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comp_id",
+        "label_asym_id",
+        "auth_asym_id",
+        "auth_seq_num",
+        "ins_code",
+        "decision",
+        "reason"
+      ],
+      "properties": {
+        "comp_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "label_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_seq_num": {
+          "type": "integer"
+        },
+        "ins_code": {
+          "type": "string",
+          "pattern": "^[A-Za-z]?$"
+        },
+        "decision": {
+          "enum": [
+            "kept",
+            "removed",
+            "blocked"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "native_control_decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comp_id",
+        "label_asym_id",
+        "auth_asym_id",
+        "auth_seq_num",
+        "ins_code",
+        "decision",
+        "reason"
+      ],
+      "properties": {
+        "comp_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "label_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_seq_num": {
+          "type": "integer"
+        },
+        "ins_code": {
+          "type": "string",
+          "pattern": "^[A-Za-z]?$"
+        },
+        "decision": {
+          "enum": [
+            "separated",
+            "blocked"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "blocked_component": {
+      "properties": {
+        "decision": {
+          "const": "blocked"
+        }
+      },
+      "required": [
+        "decision"
+      ]
+    },
+    "reason_code": {
+      "enum": [
+        "component_decision_blocked",
+        "missing_atom_residue_blocked",
+        "multiple_models",
+        "no_retained_protein_chain",
+        "nonstandard_residue_blocked",
+        "preparation_failed",
+        "symmetry_expansion_required",
+        "unresolved_alternate_conformer"
+      ]
+    }
+  }
+}

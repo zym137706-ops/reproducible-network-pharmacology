@@ -1,0 +1,669 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_pdbqt_rebuild.schema.json",
+  "title": "Dock ligand PDBQT independent rebuild",
+  "description": "Report of rebuilding one ligand molecule from PDBQT bytes alone (M3.3.4). The rebuild reads only the structure records (ATOM lines, the ROOT/BRANCH torsion tree and TORSDOF) and the Meeko-style REMARK records (SMILES, SMILES IDX, H PARENT); it never reads the prepared SDF, the Meeko setup or an atom mapping, so its result is independent evidence for the cross-checks (M3.3.5) and record integration (M3.3.6). In M3.3.6 this report is accepted by check_links as the optional record kind dock_pdbqt_rebuild and linked to preparation, atom mapping and cross-check records by pdbqt_sha256 (equal to the PDBQT file ref sha256), toolkit_version and the cross-check rebuild summary fields; the report itself carries no ligand or protocol identifier. pdbqt_sha256 is the hash of the exact bytes rebuilt from and toolkit_version the version of the cheminformatics toolkit that parsed the REMARK SMILES and perceived stereochemistry. status separates the three outcomes: rebuilt (a molecule was built and every internal check passed; reason_codes is empty and molecule carries it), failed (the bytes were read but contradict themselves or cannot be parsed: reason_codes names the defect and molecule is null) and insufficient_information (the structure records are intact but a REMARK record needed to rebuild the graph is absent: reason_codes is exactly missing_pdbqt_remark and molecule is null). A rebuild that was not executed produces no report at all, so an unexecuted or failed rebuild can never be recorded as rebuilt. structure keeps what the structure records say (null when they could not be read) and remarks which REMARK records were found; both stay available on a failed or insufficient report as partial evidence. torsion_tree.branches lists the branches in BRANCH-line order. Internal checks of a rebuilt molecule: every REMARK SMILES atom appears exactly once in REMARK SMILES IDX with an index in range, every ATOM serial is covered exactly once by REMARK SMILES IDX or by a REMARK H PARENT child; the element of each SMILES atom equals the element of its AD4 atom type (aromatic carbons are type A, other carbons C); every H PARENT child is a hydrogen-typed atom bonded to one parent whose REMARK SMILES hydrogen count covers its retained and merged hydrogens; every hydrogen is typed HD or HS exactly when it bonds to N, O, F, P or S; every BRANCH of the torsion tree joins two bonded atoms; the molecule is one connected component; and the stereochemistry perceived from the PDBQT coordinates equals the stereochemistry the REMARK SMILES declares. notes are deterministic diagnostics naming the line or atom; nothing here claims that the ligand binds, is active or was validated.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "pdbqt_sha256",
+    "toolkit_version",
+    "status",
+    "reason_codes",
+    "structure",
+    "remarks",
+    "molecule",
+    "notes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "pdbqt_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "toolkit_version": {
+      "description": "Version string of the cheminformatics toolkit that performed the rebuild.",
+      "type": "string",
+      "pattern": "^[0-9][0-9A-Za-z.+-]*$"
+    },
+    "status": {
+      "enum": [
+        "rebuilt",
+        "failed",
+        "insufficient_information"
+      ]
+    },
+    "reason_codes": {
+      "description": "Vocabulary shared with the atom mapping record. rebuilt: empty. insufficient_information: exactly missing_pdbqt_remark. failed: one or more of pdbqt_reconstruction_mismatch, stereo_conflict and unsupported_pseudoatom.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "missing_pdbqt_remark",
+          "pdbqt_reconstruction_mismatch",
+          "stereo_conflict",
+          "unsupported_pseudoatom"
+        ]
+      }
+    },
+    "structure": {
+      "description": "What the structure records say, null when they could not be read completely. Indices are 0-based PDBQT atom positions (ATOM serial minus one).",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "atom_count",
+            "atoms",
+            "torsion_tree"
+          ],
+          "properties": {
+            "atom_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "atoms": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pdbqt_atom_index",
+                  "ad4_atom_type",
+                  "x",
+                  "y",
+                  "z",
+                  "partial_charge"
+                ],
+                "properties": {
+                  "pdbqt_atom_index": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ad4_atom_type": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9]?$"
+                  },
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "z": {
+                    "type": "number"
+                  },
+                  "partial_charge": {
+                    "description": "The ATOM charge column as written (three decimals).",
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "torsion_tree": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "root",
+                "branches",
+                "torsdof",
+                "flexibility_score"
+              ],
+              "properties": {
+                "root": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "branches": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "parent",
+                      "first",
+                      "atoms"
+                    ],
+                    "properties": {
+                      "parent": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "first": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "atoms": {
+                        "type": "array",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                },
+                "flexibility_score": {
+                  "description": "Finite Meeko Flexibility Score from exactly one well-formed REMARK, or null. Its presence does not verify the original torsion count.",
+                  "type": ["number", "null"]
+                },
+                "torsdof": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "remarks": {
+      "description": "Which of the four Meeko REMARK records were found and what REMARK SMILES says. Unlike the atom mapping record, h_parent_present here means the REMARK H PARENT record was found, with or without pairs; h_parent_pairs counts the pairs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "smiles_present",
+        "smiles_idx_present",
+        "h_parent_present",
+        "index_map_present",
+        "smiles",
+        "smiles_atom_count",
+        "smiles_idx_pairs",
+        "h_parent_pairs"
+      ],
+      "properties": {
+        "smiles_present": {
+          "type": "boolean"
+        },
+        "smiles_idx_present": {
+          "type": "boolean"
+        },
+        "h_parent_present": {
+          "type": "boolean"
+        },
+        "index_map_present": {
+          "type": "boolean"
+        },
+        "smiles": {
+          "description": "The REMARK SMILES value as written, null when absent or written more than once.",
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[^\\s]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "smiles_atom_count": {
+          "description": "Atom count of the parsed REMARK SMILES, null when absent or unparseable.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "smiles_idx_pairs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "h_parent_pairs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "molecule": {
+      "description": "The rebuilt molecule, present only for status rebuilt. Atoms are in PDBQT order and carry the element, formal charge and aromaticity of the REMARK SMILES graph, the AD4 type of their ATOM record and their hydrogen bookkeeping: retained_hydrogens are explicit hydrogen atoms of the rebuilt molecule (H PARENT children), merged_hydrogens are the hydrogens the REMARK SMILES counts on the atom that are not PDBQT atoms and therefore carry no coordinates. bonds is the complete bond list sorted by (atom_1, atom_2) with atom_1 below atom_2. smiles is the canonical isomeric SMILES of the rebuilt molecule with stereochemistry perceived from the PDBQT coordinates. stereo_elements lists each stereogenic atom or bond of the REMARK SMILES graph in PDBQT indices with the label the REMARK declares (declared, null when it declares none) and the label perceived from the coordinates (perceived, null when the coordinates do not define one); on a rebuilt report every element has a perceived label equal to its declared label. Formal charges come from the REMARK SMILES, partial charges from the ATOM records.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": [
+        "atom_count",
+        "heavy_atoms",
+        "hydrogen_atoms",
+        "retained_polar_hydrogens",
+        "retained_nonpolar_hydrogens",
+        "merged_hydrogens",
+        "bond_count",
+        "smiles",
+        "formal_charge",
+        "partial_charge_sum",
+        "atoms",
+        "bonds",
+        "stereo_elements",
+        "smiles_idx",
+        "h_parent"
+      ],
+      "properties": {
+        "atom_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "heavy_atoms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "hydrogen_atoms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "retained_polar_hydrogens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "retained_nonpolar_hydrogens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "merged_hydrogens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bond_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "smiles": {
+          "type": "string",
+          "pattern": "^[^\\s]+$"
+        },
+        "formal_charge": {
+          "type": "integer"
+        },
+        "partial_charge_sum": {
+          "description": "Sum of the ATOM partial charges, rounded to three decimals.",
+          "type": "number"
+        },
+        "atoms": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pdbqt_atom_index",
+              "element",
+              "ad4_atom_type",
+              "formal_charge",
+              "aromatic",
+              "retained_hydrogens",
+              "merged_hydrogens"
+            ],
+            "properties": {
+              "pdbqt_atom_index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "element": {
+                "type": "string",
+                "pattern": "^[A-Z][a-z]?$"
+              },
+              "ad4_atom_type": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Za-z0-9]?$"
+              },
+              "formal_charge": {
+                "type": "integer"
+              },
+              "aromatic": {
+                "type": "boolean"
+              },
+              "retained_hydrogens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "merged_hydrogens": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "element": {
+                      "const": "H"
+                    }
+                  },
+                  "required": [
+                    "element"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "retained_hydrogens": {
+                      "const": 0
+                    },
+                    "merged_hydrogens": {
+                      "const": 0
+                    },
+                    "aromatic": {
+                      "const": false
+                    },
+                    "ad4_atom_type": {
+                      "pattern": "^H"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "element": {
+                      "not": {
+                        "const": "H"
+                      }
+                    }
+                  },
+                  "required": [
+                    "element"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "ad4_atom_type": {
+                      "pattern": "^[A-GI-Z]"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "bonds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "atom_1",
+              "atom_2",
+              "bond_type"
+            ],
+            "properties": {
+              "atom_1": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "atom_2": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "bond_type": {
+                "enum": [
+                  "single",
+                  "double",
+                  "triple",
+                  "aromatic"
+                ]
+              }
+            }
+          }
+        },
+        "smiles_idx": {"$ref": "#/$defs/remark_pairs", "minItems": 1},
+        "h_parent": {"$ref": "#/$defs/remark_pairs"},
+        "stereo_elements": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "atoms",
+              "declared",
+              "perceived"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "atom",
+                  "bond"
+                ]
+              },
+              "atoms": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2,
+                "uniqueItems": true,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "declared": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[A-Z]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "perceived": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[A-Z]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "atom"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "atoms": {
+                      "maxItems": 1
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "bond"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "atoms": {
+                      "minItems": 2
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "rebuilt"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "maxItems": 0
+          },
+          "structure": {
+            "type": "object"
+          },
+          "molecule": {
+            "type": "object",
+            "properties": {
+              "stereo_elements": {
+                "items": {
+                  "properties": {
+                    "perceived": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "remarks": {
+            "properties": {
+              "smiles_present": {
+                "const": true
+              },
+              "smiles_idx_present": {
+                "const": true
+              },
+              "smiles": {
+                "type": "string"
+              },
+              "smiles_atom_count": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "failed"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "minItems": 1,
+            "items": {
+              "enum": [
+                "pdbqt_reconstruction_mismatch",
+                "stereo_conflict",
+                "unsupported_pseudoatom"
+              ]
+            }
+          },
+          "molecule": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "insufficient_information"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "const": [
+              "missing_pdbqt_remark"
+            ]
+          },
+          "molecule": {
+            "type": "null"
+          },
+          "structure": {
+            "type": "object"
+          },
+          "remarks": {
+            "not": {
+              "properties": {
+                "smiles_present": {
+                  "const": true
+                },
+                "smiles_idx_present": {
+                  "const": true
+                },
+                "h_parent_present": {
+                  "const": true
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "remark_pairs": {
+      "description": "Ordered one-based pairs from the PDBQT REMARK records, for replay without an SDF.",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {"type": "integer", "minimum": 1, "maximum": 999999999999999}
+      }
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

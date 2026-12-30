@@ -98,6 +98,15 @@ uv run python scripts/synthetic_demo.py --out .demo
 uv run pytest -q
 ```
 
+Optional `dock` extra: the unreleased M3.3.1 dependency slice declares a separate `dock` extra
+marked for `Python >=3.12` (`uv sync --locked --extra dev --extra dock`). It pins Meeko 0.9.0,
+RDKit over the same `chem` range, SciPy 1.18.1, Gemmi 0.7.5 and tqdm 4.70.2. The formal target is
+Linux/WSL2 x86_64 CPython 3.12; Windows is exploratory only. Vina is not included in the `dock`
+extra (M4 direction; Python bindings preferred in principle), and no `rnp dock *` command exists
+yet. Third-party packages are not bundled and keep their own licenses; see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and
+[docs/software-licenses.md](docs/software-licenses.md).
+
 The self-contained fixture is used for the quickstart and by the test suite. Each command refuses to
 overwrite an existing output directory unless `--force` is passed. Downstream commands refuse an
 incomplete upstream stage unless `--allow-partial` is passed, and the override is recorded in the
@@ -272,7 +281,7 @@ instructions and an adapter; users obtain the data under their own license. See
 | **v0.2.0** | Upstream, first slice (entry A): confirmed compound list → structure registry → STP submission bindings → explicit selection → case-entry recheck; receptor-side `rnp acquire` | [published 2026-11-18](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0) |
 | **v0.3.0** | Entry B complete slice: processed-metabolomics import → structure resolution (ADR-0006) → compound-registry bridge; optional RCy3 network-figure presentation companion (`renv.rcy3.lock` separate, outside default CLI/CI) | [published 2026-12-02](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.3.0) |
 | **v0.4.0-alpha.1** | M1–M2: candidate-pair nomination and review, receptor construct check and G10 receptor review (pre-release; no docking) | [pre-release published 2026-12-25](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.4.0-alpha.1) |
-| **v0.4.0** | Minimal docking (deferred from v0.3): preparation (M3), Vina execution (M4), redocking and pose QC (M5), report and public case (M6) | M3–M6 planned; the M3 slices and acceptance criteria are in the [project plan](docs/project-plan.zh-CN.md#73-m3-受体与配体准备) |
+| **v0.4.0** | Minimal docking (deferred from v0.3): preparation (M3), Vina execution (M4), redocking and pose QC (M5), report and public case (M6) | [M3.1 contracts and offline checks](docs/docking.md#34-m31-协议与准入复核), the [M3.2 ligand state and conformer library](docs/docking.md#35-m32-配体状态与构象库), the [M3.3.2 ligand PDBQT adapter](docs/docking.md#37-m332-配体-pdbqt-生成适配库), the [M3.3.3 dual index and atom mapping library](docs/docking.md#39-m333-双索引与原子映射), the [M3.3.4 independent rebuild library](docs/docking.md#310-m334-独立重建库), the [M3.3.5 seven-item cross-check library](docs/docking.md#311-m335-七项互证库), the [M3.3.6 ligand preparation record integration library](docs/docking.md#312-m336-配体准备记录整合库) and the receptor synthetic libraries (M3.4.1–M3.4.3: contract, explicit assembly enumeration, component decisions and replay) in development only (unreleased; no `rnp dock` command). See the [project plan](docs/project-plan.zh-CN.md#73-m3-受体与配体准备) |
 | Later | Property annotation (`rnp compounds annotate`), PPI topology/RRA (`rnp hubs compute`), MCODE (`rnp mcode`), predicted receptors and historical batch migration | independently scoped |
 | v1.0 | Stable contracts, declared compatibility and reproducible cases | evidence-gated |
 
@@ -289,4 +298,7 @@ a roadmap, video or DOI is not evidence that a capability works. Detailed design
 
 ## License
 
-Code: MIT. Reference data keeps its own license — see [docs/data-licenses.md](docs/data-licenses.md).
+Code: MIT. Optional third-party dependencies are installed separately under their own licenses.
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and
+[docs/software-licenses.md](docs/software-licenses.md). Reference data keeps its own license:
+see [docs/data-licenses.md](docs/data-licenses.md).

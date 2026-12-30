@@ -13,6 +13,20 @@ from __future__ import annotations
 from typing import Any
 
 
+def describe(value: Any) -> str:
+    """Render one value for an error message without letting its ``repr`` raise.
+
+    Python refuses to print integers above ``sys.get_int_max_str_digits()`` and a
+    cyclic or deeply nested value can exhaust the recursion limit inside ``repr``.
+    Diagnostics that embed untrusted input must use this helper so that a bad value
+    is reported as an expected error instead of escaping as a bare ``ValueError``.
+    """
+    try:
+        return repr(value)
+    except (ValueError, RecursionError, TypeError):
+        return f"<{type(value).__name__} outside printable range>"
+
+
 class RnpError(Exception):
     """Base class for expected, user-facing errors."""
 

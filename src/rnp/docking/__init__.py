@@ -1,0 +1,155 @@
+"""Offline docking preparation libraries: protocol, admission, links, ligand states/conformers.
+
+This package validates researcher protocol input, derives its content identity, replays a G10
+review to list included receptor combinations, checks that docking preparation records link
+consistently across contracts, resolves ligand states, prepares one conformer per call (M3.2,
+returning bytes without writing files), converts one prepared conformer into PDBQT bytes
+in memory with the required REMARK records checked (M3.3.2; Meeko is imported lazily only
+inside ``rnp.docking.pdbqt``), rebuilds one ligand molecule independently from PDBQT
+bytes alone (M3.3.4, ``rnp.docking.rebuild``), and cross-checks the source structure, the
+prepared SDF molecule, the written PDBQT, the atom mapping and the independent rebuild under
+seven named checks, each with its own verdict, reason codes, differences and evidence
+(M3.3.5, ``rnp.docking.crosscheck``), and integrates the ligand preparation, atom mapping,
+independent rebuild and cross-check records with original-byte hash checks, full evidence
+replay and ``prepared``/``blocked`` status propagation (M3.3.6, ``rnp.docking.integration``).
+It enumerates the protein and non-protein chain instances of one explicitly declared assembly
+in a verified frozen acquisition (M3.4.2, ``rnp.docking.assembly``), blocking symmetry expansion,
+multiple models, missing instances or drifted identity without expanding symmetry or preparing
+a receptor, and decides each non-protein component occurrence under the locked protocol from
+explicit caller component classes and bound offline rule bytes, separating the native control
+and replaying candidates from the frozen inputs (M3.4.3, ``rnp.docking.components``). It performs
+no task generation, receptor or box
+preparation, docking execution or disk write, and makes no scientific, efficacy or
+experimental confirmation claim.
+"""
+
+from .admission import G10Admission, inspect_g10
+from .assembly import (
+    ASSEMBLY_REASON_CODES,
+    ASSEMBLY_WANTED,
+    PROTEIN_ENTITY_TYPES,
+    AssemblyEnumeration,
+    enumerate_admitted_assembly,
+    enumerate_assembly,
+)
+from .components import (
+    COMPONENT_CATEGORIES,
+    COMPONENT_REASON_CODES,
+    COMPONENT_WANTED,
+    NON_NATIVE_CATEGORIES,
+    ComponentDecisions,
+    component_decision_problems,
+    decide_admitted_components,
+    decide_components,
+    replay_component_decisions,
+)
+from .crosscheck import (
+    CHECK_NAMES,
+    CHECK_VERDICTS,
+    CrossCheck,
+    cross_check_ligand,
+    cross_check_record_problems,
+)
+from .integration import (
+    LigandIntegration,
+    integrate_ligand_preparation,
+    replay_ligand_integration,
+)
+from .ligand import (
+    CONFORMER_DERIVATION,
+    STATE_DERIVATION,
+    FrozenStructure,
+    LigandPreparation,
+    LigandState,
+    conformer_id,
+    prepare_conformer,
+    prepare_ligand,
+    resolve_ligand_state,
+)
+from .links import LINK_RECORD_SCHEMAS, RECORD_SCHEMAS, check_links
+from .mapping import (
+    MAPPING_ORIGINS,
+    ROLES,
+    SOURCE_HYDROGEN_ORIGINS,
+    AtomMapping,
+    build_atom_mapping,
+)
+from .pdbqt import DockUnavailable, LigandPdbqt, write_ligand_pdbqt
+from .protocol import (
+    OVERSIZE_ADVISORY_ANGSTROM,
+    OVERSIZE_POLICIES,
+    OVERSIZE_ROUNDING,
+    PADDING_DEFINITIONS,
+    load_protocol,
+    oversize_budget,
+    protocol_id,
+    validate_protocol,
+)
+from .rebuild import (
+    REBUILD_REASON_CODES,
+    REBUILD_STATUSES,
+    LigandRebuild,
+    rebuild_ligand_from_pdbqt,
+)
+from .receptor import validate_receptor_contract
+
+__all__ = [
+    "ASSEMBLY_REASON_CODES",
+    "ASSEMBLY_WANTED",
+    "CHECK_NAMES",
+    "CHECK_VERDICTS",
+    "COMPONENT_CATEGORIES",
+    "COMPONENT_REASON_CODES",
+    "COMPONENT_WANTED",
+    "CONFORMER_DERIVATION",
+    "G10Admission",
+    "LINK_RECORD_SCHEMAS",
+    "MAPPING_ORIGINS",
+    "OVERSIZE_ADVISORY_ANGSTROM",
+    "OVERSIZE_POLICIES",
+    "OVERSIZE_ROUNDING",
+    "PADDING_DEFINITIONS",
+    "REBUILD_REASON_CODES",
+    "REBUILD_STATUSES",
+    "RECORD_SCHEMAS",
+    "ROLES",
+    "SOURCE_HYDROGEN_ORIGINS",
+    "STATE_DERIVATION",
+    "AssemblyEnumeration",
+    "AtomMapping",
+    "ComponentDecisions",
+    "CrossCheck",
+    "DockUnavailable",
+    "FrozenStructure",
+    "LigandIntegration",
+    "LigandPdbqt",
+    "LigandPreparation",
+    "LigandRebuild",
+    "LigandState",
+    "NON_NATIVE_CATEGORIES",
+    "PROTEIN_ENTITY_TYPES",
+    "build_atom_mapping",
+    "check_links",
+    "component_decision_problems",
+    "conformer_id",
+    "cross_check_ligand",
+    "cross_check_record_problems",
+    "decide_admitted_components",
+    "decide_components",
+    "enumerate_admitted_assembly",
+    "enumerate_assembly",
+    "inspect_g10",
+    "integrate_ligand_preparation",
+    "load_protocol",
+    "oversize_budget",
+    "prepare_conformer",
+    "prepare_ligand",
+    "protocol_id",
+    "rebuild_ligand_from_pdbqt",
+    "replay_component_decisions",
+    "replay_ligand_integration",
+    "resolve_ligand_state",
+    "validate_protocol",
+    "validate_receptor_contract",
+    "write_ligand_pdbqt",
+]

@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: current implementation plus explicitly marked target contracts. Updated 2026-12-25.
+> Status: current implementation plus explicitly marked target contracts. Updated 2026-12-29.
 > The accepted scope extension is [ADR-0004](adr/0004-staged-upstream-and-docking.md); the structure-acquisition boundary is [ADR-0005](adr/0005-structure-acquisition-boundary.md).
 > See the [maintained plan](project-plan.zh-CN.md), [upstream design](upstream.md),
 > and [docking design](docking.md).
@@ -21,10 +21,24 @@ record enough metadata to reconstruct what happened.
   `rnp structures resolve` per [ADR-0006](adr/0006-pubchem-resolution-boundary.md), and the
   `rnp ingest compounds --metabolites` bridge) plus an optional RCy3 network-figure presentation
   companion layer outside the default CLI/wheel/CI. v0.4.0 M1-M2 (pair nomination/review and
-  receptor/G10 review) are published in the v0.4.0-alpha.1 pre-release (2026-12-25); M3-M6 remain
-  design targets, so no docking execution workflow is available yet.
+  receptor/G10 review) are published in the v0.4.0-alpha.1 pre-release (2026-12-25). The development
+  tree adds the M3.1 contracts, the M3.2 ligand state and conformer library and the M3.3.2 ligand
+  PDBQT adapter. No docking execution workflow is available yet.
 - No raw LC-MS processing, ADMET model training, QSAR or broad receptor/chemistry support in these releases.
 - No claims of biological validation; the output is *predicted association* and *annotation overlap*.
+
+**Confirmed docking decisions (Q11-A through Q11-E, 2026-12-27).** The decisions are recorded in the
+[maintained plan](project-plan.zh-CN.md#g11-事项已确认与未决) and
+[review gates](review-gates.md#upstream-and-docking-decisions). Q11-A places the full M3 docking
+dependency set in a separate optional extra `dock` marked for `Python >=3.12`: Meeko 0.9.0, RDKit,
+SciPy 1.18.1, Gemmi 0.7.5 and tqdm 4.70.2, with the exact RDKit version taken from the locked
+environment. Q11-B sets Linux/WSL2 x86_64 CPython 3.12 as the formal target and Windows as
+exploratory only. Q11-C keeps project code MIT, installs third-party packages independently and
+records terms and attribution in `THIRD_PARTY_NOTICES.md` and `docs/software-licenses.md`.
+Q11-D makes Vina Python bindings the preferred M4 direction in principle, but `vina` is not
+introduced here. Q11-E fixes the M3.3 technical route as Python API, forward and reverse
+SDF/PDBQT indices, independent reconstruction, seven item-by-item cross-checks and six sub-slices.
+Default installation and default CI do not acquire docking dependencies.
 
 ## 3. Layering
 
@@ -56,9 +70,10 @@ The skill may not re-implement it in prose or in a snippet.
 
 | Module | Responsibility |
 |---|---|
-| `rnp.config` | load YAML/JSON, validate against `schemas/run.schema.json`, resolve paths relative to the config file |
-| `rnp.errors` | exit-code contract (`0/2/3/1`) and user-facing messages |
+| `rnp.config` | load YAML/JSON, validate against `schemas/run.schema.json`, resolve paths relative to the config file; builds the JSON-Schema validators, whose `pattern` keyword requires a complete match |
+| `rnp.errors` | exit-code contract (`0/2/3/1`), user-facing messages and `describe` safe diagnostic rendering |
 | `rnp.provenance` | SHA-256, environment capture, `run_manifest.json` |
+| `rnp.strict_json` | strict decoding of every JSON document rnp reads back (no duplicate keys, non-finite or inexact numbers, unpaired surrogates or non-object root), plus `number_problems` and `oversized_numbers` guards for Python mappings |
 | `rnp.io.stp` | SwissTargetPrediction export parsing, file-status taxonomy and audit |
 | `rnp.io.tables` | delimited-table readers/writers shared by pipeline commands |
 | `rnp.normalize.hgnc` | HGNC symbol/alias/UniProt normalization with conflict reporting |
@@ -70,11 +85,11 @@ The skill may not re-implement it in prose or in a snippet.
 | `rnp.analysis.network` | Cytoscape node/edge/MOLlist tables and their invariants |
 | `rnp.analysis.enrich` | explicit-background ORA via the R bridge; complete table + significant view |
 | `rnp.analysis.report` | Markdown rendering from hash-verified stage audits; no re-computation |
-| `rnp.analysis.parents` | parent-stage status/hash checks and refusal semantics |
+| `rnp.analysis.parents` | parent-stage status/hash checks and refusal semantics; parent manifests and audits are decoded by `rnp.strict_json` |
 | `rnp.output` | staged, atomic output directories; no silent overwrite |
 | `rnp.resources` | packaged resource lookup (schemas/R scripts) in source tree and wheel |
 | `rnp.acquire` | structure/sequence acquisition (ADR-0005, extended by ADR-0006): injectable HTTP transport (the only module that imports a networking library), one classified record per retrieval, frozen files plus `acquisition_record.json`, offline verification; exposed as the `rnp acquire` command in `rnp.cli` |
-| `rnp.structures` | entry-A structure registration (docs/upstream.md, section 8): RDKit adapter (imported lazily; optional extra `chem`), persistent structure registry, submission-log binding, `compound_structures.tsv` rows and audit counts, cross-table checks |
+| `rnp.structures` | entry-A structure registration (docs/upstream.md, section 8): RDKit adapter (imported lazily; optional extra `chem`), persistent structure registry, submission-log binding, `compound_structures.tsv` rows and audit counts, cross-table checks; the same adapter carries the 16 M3.2 toolkit primitives, the M3.3.2 `smarts_atom_count` helper and the `quiet_toolkit()` logging context, the M3.3.2.1 `molecule_from_sdf`/`smiles_atom_count` primitives and the M3.3.3 `symmetry_ranks`/`canonical_ranks` primitives, and stays the only module that imports RDKit |
 | `rnp.metabolites` | entry-B processed-metabolomics registration, adduct mass conversion (`rules/adducts.yaml`), PubChem structure resolution (ADR-0006, reusing `rnp.acquire.transport`), RDKit monoisotopic mass reconciliation, offline `--verify` and compound-registry bridge (`rnp metabolites import`, `rnp structures resolve`, `rnp ingest compounds --metabolites`) |
 | `rnp.pairs` | In-memory compound–protein nomination, content-derived IDs, `trace_pair` and `check_nomination` ([docking.md](docking.md) §2.1) |
 | `rnp.analysis.pairs` | M1.2 offline stage (v0.4.0-alpha.1 pre-release) for `rnp pairs nominate`. Follows the intersection and ingest parent chain, checks hashes and writes candidate_pairs.tsv, pairs_audit.json and run_manifest.json to a new directory. No review or receptor selection. |
@@ -82,6 +97,7 @@ The skill may not re-implement it in prose or in a snippet.
 | `rnp.receptors` | M2 library (v0.4.0-alpha.1 pre-release; writes nothing): after re-verifying a complete frozen acquisition, maps one protein chain residue by residue to the target UniProt sequence (author numbering, insertion codes, modified residues, observation) and compares derived facts with what the frozen files declare, producing receptor records and residue-map rows ([docking.md](docking.md) §3.1). The check produces no admission decision. The review library verifies explicit G10 choices. |
 | `rnp.analysis.receptors` | M2.2 `rnp receptors check` (v0.4.0-alpha.1 pre-release) replays the review, checks explicit requests against included pairs and writes JSONL, TSV, audit and Manifest offline ([docking.md](docking.md) §3.2). |
 | `rnp.analysis.receptor_review` | M2.3 `rnp receptors review` (v0.4.0-alpha.1 pre-release) verifies both check outputs by replay, records explicit decisions and stores site/control checks with their evidence ([docking.md](docking.md) §3.3). |
+| `rnp.docking` | M3.1 and M3.2 library plus the M3.2.1 consistency hardening, the M3.3.2 ligand PDBQT adapter, the M3.3.3 dual index and atom mapping library, the M3.3.4 independent rebuild library, the M3.3.5 seven-item cross-check library, the M3.3.6 ligand preparation record integration library the M3.4.1 synthetic receptor preparation contract and the M3.4.2 frozen assembly enumeration library (all unreleased). Validate an explicit protocol and derive its identity, replay a G10 directory to inspect eligible combinations, and check that preparation records agree with each other and with a protocol by re-deriving `conformer_id` from the recorded seed and parameters and comparing net charges. Ligand states are bound to their resolving protocol, with the state identity and the frozen control's crystal-reference fingerprint re-checked at preparation, before one conformer is prepared with exact SDF bytes returned in memory. Q11-E splits M3.3 into six slices and fixes its route as Python API, two-way SDF/PDBQT indices, independent reconstruction from PDBQT plus REMARK and seven item-by-item cross-checks. M3.3.1 is the dependency, licensing and schema-hardening slice; M3.3.2 adds `rnp.docking.pdbqt`, the only module that imports Meeko and it does so lazily inside the function (`DockUnavailable` names the optional extra): `write_ligand_pdbqt` turns one prepared conformer into exact PDBQT bytes in memory under the locked protocol, with structural and REMARK checks ([docking.md §3.7](docking.md#37-m332-配体-pdbqt-生成适配库)). M3.3.2.1 hardens the adapter after an independent review: the molecule handed to Meeko is read back from the recorded SD-file bytes, the preparation record is bound by a snapshot digest with `conformer_id`, `ligand_state_id` and `net_charge` re-derived before anything is written, and the text must match Meeko's exact record spacing, a full torsion-tree walk and a REMARK partition check ([docking.md §3.8](docking.md#38-m3321-配体-pdbqt-生成一致性加固)). M3.3.3 adds `rnp.docking.mapping`: `build_atom_mapping` binds the preparation and the written PDBQT, re-derives the Meeko setup facts through the new `rnp.docking.pdbqt.read_setup_facts` (the only Meeko call site), cross-checks the REMARK facts per atom, and preserves original source positions through explicit fragment selection and hydrogen handling, building one row per SDF atom with the five roles, the counts and the forward and reverse indices; because the seven cross-checks are not built yet — the independent rebuild (M3.3.4) exists but is not yet compared with the SDF — the returned `record` is `None` until external reconstruction evidence is supplied via `AtomMapping.record_with` ([docking.md §3.9](docking.md#39-m333-双索引与原子映射)). M3.3.4 adds `rnp.docking.rebuild`: `rebuild_ligand_from_pdbqt` rebuilds one ligand molecule from the exact PDBQT bytes alone with its own reader, never reading the prepared SDF, the Meeko setup facts or an atom mapping, and keeps `rebuilt`, `failed` and `insufficient_information` apart in the new `dock_pdbqt_rebuild` schema ([docking.md §3.10](docking.md#310-m334-独立重建库)). M3.3.5 adds `rnp.docking.crosscheck`: `cross_check_ligand` binds the preparation, the recorded SDF bytes, the written PDBQT bytes, the re-derived atom mapping and the independent rebuild, and compares them under seven named checks (heavy-atom graph, bond orders, aromaticity, formal charges, partial charges, stereochemistry, atom counts) plus a coordinate comparison, each keeping its own verdict, reason codes, differences and evidence in the new `dock_cross_check` schema; `CrossCheck.reconstruction()` feeds `AtomMapping.record_with` ([docking.md §3.11](docking.md#311-m335-七项互证库)). M3.3.6 adds `rnp.docking.integration` (`integrate_ligand_preparation` and `replay_ligand_integration`): it re-hashes the recorded SDF and crystal-reference bytes, replays PDBQT writing, re-derives mapping, rebuild and cross-check, and assembles linked final ligand preparation and atom mapping records (`prepared` on cross-check `passed`, `blocked` with propagated reason codes on `failed`/`not_evaluable` while `cross_check_status` stays distinct) plus the rebuild and cross-check reports; `check_links` links those two report kinds through the seven-key `LINK_RECORD_SCHEMAS`. M3.4.1 adds the synthetic receptor preparation contract: `rnp.docking._receptor_decisions` guards one receptor record (retained-chain identity, component instances, two-way residue identity, selected alternate locations, output paths and reason-code order), `check_links` enforces the protocol chain policy, the `remove_all`/`retain_all` component policies and `blocked` for missing atoms and modified residues, and `rnp.docking.receptor.validate_receptor_contract` binds one synthetic record to the exact offline receptor rule bytes keyed by `(rule_id, rule_version)` ([docking.md §3.13](docking.md#313-m341-受体准备合成契约)). Nothing is written to disk, and there is no task, receptor/box preparation or `rnp dock *` command; the receptor contract validates a supplied synthetic record and does not prepare a receptor. See [docking.md §3.4](docking.md#34-m31-协议与准入复核), [§3.5](docking.md#35-m32-配体状态与构象库), [§3.7](docking.md#37-m332-配体-pdbqt-生成适配库), [§3.8](docking.md#38-m3321-配体-pdbqt-生成一致性加固), [§3.9](docking.md#39-m333-双索引与原子映射), [§3.10](docking.md#310-m334-独立重建库), [§3.11](docking.md#311-m335-七项互证库) and [§3.12](docking.md#312-m336-配体准备记录整合库) [§3.13](docking.md#313-m341-受体准备合成契约) [§3.14](docking.md#314-m342-冻结结构与显式组装体枚举) and [§3.15](docking.md#315-m343-逐实例组分决定与重放). M3.4.3 adds `rnp.docking.components` and `rnp.docking._component_decisions` for per-instance component decisions with bound rule references, native-control separation, critical-cofactor offline-template blocking and full replay from frozen originals and rule bytes (unreleased, independent `dock_component_decisions` schema, not linked by `check_links` yet, and `decided` is not `prepared`). |
 | Future MCODE/topology modules | Design only; independent validation required when implemented |
 | `R/ora.R` | over-representation analysis via `clusterProfiler`; writes its own version metadata |
 | `R/venny.R` | two-set Venn figure from `intersect/venn.json` (optional) |
@@ -174,6 +190,12 @@ This makes the R bridge and the Python side independently testable. Current sche
 all planned artifacts, and some runtime cross-table checks remain incomplete. A JSON Schema cannot
 replace foreign-key, cardinality or scientific-consistency checks.
 
+M3.3.1 is scoped to harden the M3.3 atom-mapping and PDBQT-related contracts before adding generation logic.
+The target contract records forward and reverse SDF/PDBQT atom indices, identifies reconstructed
+molecules independently from PDBQT plus REMARK, and preserves separate outcomes for the seven
+cross-checks. Schema validity alone does not prove that files exist, that indices match the files,
+or that reconstruction succeeded.
+
 ## 10. Provenance
 
 Implemented: the manifest separates **code identity** (package version, commit, dirty flag, root)
@@ -213,9 +235,79 @@ Python 2.7. Use `py -3.12`, `uv run`, or the virtual environment interpreter exp
   `rnp pairs review`. Receptor construct and residue checks plus explicit G10 decisions are
   implemented by `rnp.receptors`, `rnp receptors check` and `rnp receptors review`. Inclusion at
   these review gates is not evidence
-  of binding, activity or docking success. M3-M6 (receptor/ligand preparation, Vina execution,
-  redocking and pose quality checks, integrated reporting and a public docking case) remain design
-  only. No `rnp dock *` command is implemented.
+  of binding, activity or docking success.
+- M3.1 (unreleased) adds `rnp.docking` for offline G10 replay, protocol validation and content
+  identity. Seven schemas define the protocol and future preparation outputs. No preparation,
+  task generation or `rnp dock *` command is implemented.
+- M3.1.1 (unreleased) hardens those contracts after an independent consistency review: protocols
+  bind every external rule they depend on, numbers are exact before they are hashed, candidates
+  and the native control have distinct identities, oversized boxes record their effective budget,
+  parent-stage records are decoded strictly, and a read-only link check compares preparation
+  records with each other. It still creates no tasks and verifies no files on disk.
+- M3.2 (unreleased) adds the ligand state and conformer library `rnp.docking.ligand`:
+  content-derived `ligand_state_id`/`conformer_id`, protocol policies executed mechanically,
+  explicit refusal of unimplemented policies, registered-candidate and frozen-control preparation,
+  and SDF bytes returned in memory. The ligand preparation schema gains the frozen control's
+  `crystal_reference` and `native_control` facts. No file is written, no PDBQT is produced and no
+  G11 decision is made.
+- M3.2.1 (unreleased) hardens that library after an independent consistency review: each
+  `LigandState` binds the protocol it was resolved under, the state identity and the frozen
+  control's crystal-reference fingerprint are re-checked from the actual molecule and frozen bytes
+  before anything is embedded or recorded, and the link check re-derives `conformer_id` from the
+  recorded seed and parameters and compares `net_charge` with the registered or native-control
+  reference charge. The schema gains the required `native_control.component_net_charge`. These are
+  defences against accidental in-place edits, not against adversarial code.
+- Q11-A through Q11-E are confirmed (2026-12-27). Q11-A fixes the separate `dock` extra with a
+  `Python >=3.12` marker and the full dependency stack above. Q11-B sets the formal target to
+  Linux/WSL2 x86_64 CPython 3.12 with Windows exploratory only. Q11-C keeps project code MIT,
+  installs third-party packages independently and records notices in `THIRD_PARTY_NOTICES.md` and
+  `docs/software-licenses.md`. Q11-D prefers Vina Python bindings for M4 in principle without
+  introducing `vina` now. Q11-E fixes the M3.3 route as Python API, forward and reverse
+  SDF/PDBQT indices, independent reconstruction, seven item-by-item cross-checks and six
+  sub-slices. M3.3.1 covers dependency and licensing protocol plus schema hardening. Other G11
+  choices remain open.
+- M3.3.2 (unreleased) adds the ligand PDBQT adapter `rnp.docking.pdbqt`, the only module that
+  imports Meeko and it does so lazily inside the function: `write_ligand_pdbqt` converts one
+  prepared ligand conformer into exact PDBQT bytes in memory under the locked protocol (the 14
+  `preparation.meeko` settings unchanged to `meeko.MoleculePreparation`, three fixed writer
+  constants to `PDBQTWriterLegacy.write_string`), checks the written text structurally and against
+  the required REMARKs, and regenerates with `repeat=2` to compare bytes. Blocked results carry the
+  `dock_atom_mapping` reason codes; environment and input problems raise `InputError`
+  (`DockUnavailable` names `uv sync --extra dock`). It produces and checks bytes only: no
+  reconstruction from PDBQT, no atom mapping (M3.3.3-M3.3.5), no integration into the ligand or
+  mapping records (M3.3.6). Nothing is written to disk, no command is added, and no G11 value is
+  chosen.
+- M3.3.2.1 (unreleased) hardens that adapter after an independent consistency review: retained
+  hydrogens are every PDBQT atom whose AD4 type starts with `H`, so `REMARK H PARENT` plus
+  `REMARK SMILES IDX` must partition the PDBQT atoms exactly; the written text is matched
+  against Meeko's exact record spacing and a full torsion-tree walk instead of line prefixes;
+  the molecule handed to Meeko is read back from the recorded SD-file bytes and must
+  re-serialize to them; and the preparation record is bound by a snapshot digest with
+  `conformer_id`, `ligand_state_id` and `net_charge` re-derived before anything is written.
+  Two of the seven acceptance-sample hashes changed because their embedded coordinates sit on
+  a rounding boundary. These stay byte-level checks: no reconstruction from PDBQT, no atom
+  mapping and no record integration (M3.3.3-M3.3.6).
+- M3.3.3 (unreleased) adds the dual index and atom mapping library `rnp.docking.mapping`.
+  The `dock_atom_mapping` schema, revised before any code, moves to five atom roles (a
+  retained hydrogen is a PDBQT atom with its own index, a merged hydrogen repeats its
+  owner's index, polar means the AD4 type starts with `HD`/`HS`), adds the required
+  per-row `ad4_atom_type`, three hydrogen counts, the four Meeko REMARK facts and the
+  required forward and reverse indices; three defects in the first draft were found and
+  fixed during implementation. `build_atom_mapping` binds the preparation and the
+  written PDBQT, re-derives the Meeko setup facts through the new
+  `rnp.docking.pdbqt.read_setup_facts` (the only Meeko call site), cross-checks the
+  REMARK facts per atom and replays the writer against the recorded SDF. M3.3.3.1
+  checks bytes, hashes, protocol, state, conformer and metadata. The selected fragment
+  preserves original positions, including separate hydrogen atoms. Symmetric heavy
+  atoms keep input order. Frozen atom IDs and elements must match the component table.
+  The returned record stays `None` until external reconstruction
+  evidence is supplied via `AtomMapping.record_with`; the M3.3.4 rebuild and the M3.3.5
+  seven-item cross-check are implemented and unreleased ([docking.md §3.10](docking.md#310-m334-独立重建库),
+  [§3.11](docking.md#311-m335-七项互证库)) and `CrossCheck.reconstruction()` supplies that evidence,
+  while the builder itself still does not compare the rebuilt molecule with the SDF. A
+  built mapping is a derived, cross-checked correspondence, not binding evidence.
+  Nothing is written to disk, no command is added, no Vina is introduced, and no G11
+  value is chosen.
 - v0.4 target scope: suitable co-crystal systems and ordinary noncovalent small molecules only;
   preparation, actual seeded executions, redocking and pose plausibility are recorded separately.
 - No native reference means redocking is not applicable; predicted structures need separately
@@ -243,8 +335,62 @@ Current release gates and boundaries:
 - v0.4.0 M1-M2 are published as the v0.4.0-alpha.1 pre-release (2026-12-25), together with the
   three R lock files and the exact R 4.5.2 restore path. CI on the release commit, the release
   archives and their checksums are verified; R support is Linux/WSL with exact R 4.5.2 only.
-- M3-M6 remain design only; no docking, redocking or pose-QC commands are implemented. Windows
-  native R still has the separately tracked `0xC0000005` limitation.
+- M3.4.4 through M3.4.7 and M3.5 through M6 remain planned. M3.3.1, M3.3.2, its M3.3.2.1
+  hardening, M3.3.3, M3.3.4, M3.3.5 (and M3.3.5.1), M3.3.6, M3.4.1, M3.4.2 and M3.4.3
+  are implemented and tested in the development tree, unreleased (M3.3.2 is the
+  in-memory ligand PDBQT adapter; M3.3.3 is the dual index and atom mapping library;
+  M3.3.4 is the independent PDBQT rebuild library; M3.3.5 is the seven-item cross-check library;
+  M3.3.6 is the ligand preparation record integration library; M3.4.1 is the synthetic receptor
+  preparation contract: `rnp.docking._receptor_decisions` guards one record, `check_links`
+  enforces the chain, component, missing-atom and modified-residue policies, and
+  `rnp.docking.receptor.validate_receptor_contract` binds one synthetic record to the exact
+  offline receptor rule bytes; M3.4.2 is the frozen assembly enumeration library
+  `rnp.docking.assembly`, which re-verifies a frozen acquisition directory and the exact
+  structure bytes, enumerates the protein and non-protein chain instances named by one explicit
+  assembly in mmCIF (`ASSEMBLY_WANTED`) under the protocol chain policy and `declared_chains`,
+  validates `oper_expression` format and the single `id=1` `identity operation` row, validates
+  entity and chain identifier syntax and rejects an unknown `entity.type` instead of classifying
+  it as non-protein, rejects missing or malformed atom `label_asym_id` directly, requires
+  explicit `label_entity_id`, `auth_asym_id` and `label_comp_id` without `?`/`.`, records
+  coordinate-less instances without an identity conflict, and returns a
+  `dock_assembly_enumeration` record that blocks symmetry expansion, multiple models,
+  missing instances or identity drift). M3.4.2 does not expand symmetry, prepare a
+  receptor or link its record through `check_links` yet (integration is M3.4.7).
+  M3.4.3 adds `rnp.docking.components` and `rnp.docking._component_decisions` with two independent
+  schemas (`dock_component_rule` for offline `explicit_per_component` rule bytes and
+  `dock_component_decisions` for the decision record): each non-protein occurrence
+  `(label_asym_id, auth_asym_id, auth_seq_num, ins_code)` of the enumerated assembly gets one row
+  with `decision`, `policy`, `reason` and bound `rule` reference (null for self-describing
+  `remove_all`/`retain_all`/`extract_separately`). Non-native category membership comes only from
+  caller `component_classes` (unmapped non-native `comp_id` raises `InputError`, no hardcoded
+  chemistry lists), native control comes from both `control_comp_id` and `control_label_asym_id`
+  and is recorded `separated` (kept separately by locator, never kept in the receptor), and
+  critical cofactors whose matched rule entry has `template: null` block. Rule bytes are checked
+  for presence, bytes type, SHA-256, strict JSON, schema, internal `rule_id`/`rule_version`/
+  `category` identity and duplicate rule keys; uncovered instances and failed rule bundles
+  produce `blocked` rows and a `blocked` record rather than silent keep/remove. Its `decided`
+  status is component-decision resolution only, not `dock_receptor_preparation.prepared`.
+  `replay_component_decisions` re-derives everything from frozen originals, protocol and rule
+  bytes and rejects any candidate mismatch (or non-`InputError`-guard issue) with `InputError`.
+  Before extracting occurrences, the second acquisition read must match the
+  enumeration's record SHA-256 and structure path and digest. The actual bytes
+  are hashed again before parsing. Any drift raises `InputError`. The shared
+  JSON reader rejects unpaired surrogates in keys and values and catches
+  recursion errors during parsing and decimal conversion. Component rule
+  decoding failures block the affected class. Replay bounds diagnostic
+  rendering for malformed candidate status and problem values. Before validation,
+  replay copies nested candidate mappings into dictionaries without coercing keys
+  or numeric values. Cycles and recursion overflow raise `InputError`.
+   All other entry arguments follow the same explicit-error rule: oversized or
+   unprintable `pdb_id`, `accession`, `declared_chains` values or keys, and oversized
+   or cyclic `protocol` values raise `InputError` (never a bare `ValueError` from
+   `repr` or a schema error message). `validate_protocol`, `validate_document` and
+   `load_config` share `oversized_numbers` / `describe` and report field paths.
+  Neither M3.4.2 nor M3.4.3 links its record through `check_links` yet (M3.4.7).
+  No docking,
+  redocking or pose-QC commands are implemented. The optional
+  `dock` extra stays isolated from default installation and CI, and `vina` is not introduced.
+  Windows native R still has the separately tracked `0xC0000005` limitation.
 
 Closed with enrichment: explicit background enforcement, mapped-vs-statistical background
 recording, **engine-effective foreground/background sets with hashes and counts**, a distinct

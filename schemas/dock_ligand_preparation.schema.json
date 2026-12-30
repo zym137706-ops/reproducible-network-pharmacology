@@ -1,0 +1,1060 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_ligand_preparation.schema.json",
+  "title": "Dock ligand preparation record",
+  "description": "One ligand preparation record for a (ligand_source, ligand_state_id, conformer_id) key. ligand_source identifies the ligand as a registered candidate structure or as the G10 frozen native control read from the receptor's frozen mmCIF; a frozen control and a registered candidate are different ligands even when a registry entry happens to describe the same molecule. ligand_state_id and conformer_id are the exact identifiers shared with preparation task rows. The record preserves the source structure snapshot for a registered candidate, protonation and tautomer basis, final net charge and whether a charge change was declared by the protocol, stereochemistry preservation, explicit hydrogen and rotatable-bond counts, the embedding parameters and protocol seed the conformer identity is derived from (recorded by the ligand library for every record it produces, also when the ligand was blocked before embedding), hashes of the prepared SDF and PDBQT files, and for a frozen_control ligand the crystal_reference coordinates modelled from the frozen mmCIF and the native_control facts (component atom counts and the component's formal-charge sum, which are null together when the frozen mmCIF _chem_comp_atom table for the component is missing or cannot be read, stereo status perceived from the crystal reference coordinates and start-conformer RMSD); crystal_reference and native_control are null for a registered ligand. reason_codes include control_bonds_incomplete for a frozen control whose component bonds are incomplete and stereo_unspecified for a source whose stereo is not fully specified under a block_if_unspecified protocol. prepared requires concrete values, preserved stereochemistry, both output hashes (including ligand_pdbqt, which the M3.2 library leaves null in its intermediate prepared record and M3.3.6 integration fills), and no reason codes; blocked requires at least one reason code and may retain diagnostic outputs including ligand_pdbqt. reason_codes also accept the cross-check and PDBQT reason codes so that M3.3.6 integration can block a ligand preparation after cross-check without losing the failure or not-evaluable reason. Agreement of ligand_source between task, ligand, mapping and box records, agreement of stereo_preservation and net-charge change with the source snapshot and protocol, agreement of crystal_reference, native_control atom counts and RMSD-related facts with files and with the frozen mmCIF, and agreement of output paths and hashes across records are checked by check_links and M3.3.6 integration, not by this schema alone. Agreement of crystal_reference and native_control facts with the frozen mmCIF and agreement of recorded paths and hashes with files on disk remain future runtime checks for the stage that writes and reads those files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ligand_source",
+    "ligand_state_id",
+    "conformer_id",
+    "protocol_id",
+    "status",
+    "source_structure",
+    "protonation_basis",
+    "tautomer_basis",
+    "rule_version",
+    "net_charge",
+    "net_charge_change_declared",
+    "selected_fragment_index",
+    "stereo_preservation",
+    "explicit_hydrogen_count",
+    "embedding_parameters",
+    "embedding_seed",
+    "rotatable_bond_count",
+    "native_control",
+    "outputs",
+    "reason_codes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "ligand_source": {
+      "$ref": "#/$defs/ligand_source"
+    },
+    "ligand_state_id": {
+      "description": "Content-derived protonation/tautomer state identifier shared with preparation task rows: LSTATE- plus 12 lower-case hex digits.",
+      "type": "string",
+      "pattern": "^LSTATE-[0-9a-f]{12}$"
+    },
+    "conformer_id": {
+      "description": "Content-derived embedding/conformer identifier shared with preparation task rows: CONF- plus 12 lower-case hex digits.",
+      "type": "string",
+      "pattern": "^CONF-[0-9a-f]{12}$"
+    },
+    "protocol_id": {
+      "description": "Content-derived identifier of the locked G11 preparation protocol: PROT- plus the full 64 lower-case hex digits of its SHA-256.",
+      "type": "string",
+      "pattern": "^PROT-[0-9a-f]{64}$"
+    },
+    "status": {
+      "enum": [
+        "prepared",
+        "blocked"
+      ]
+    },
+    "source_structure": {
+      "description": "The registered source structure facts used for the preparation check. It is an object for a registered_structure ligand and null for a frozen_control ligand; the registry snapshot does not apply to a control read from the frozen file.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "smiles",
+            "inchikey",
+            "net_charge",
+            "fragment_count",
+            "stereo_status"
+          ],
+          "properties": {
+            "smiles": {
+              "type": "string",
+              "pattern": "^[^\\s]+$"
+            },
+            "inchikey": {
+              "type": "string",
+              "pattern": "^[A-Z]{14}-[A-Z]{10}-[A-Z]$"
+            },
+            "net_charge": {
+              "type": "integer"
+            },
+            "fragment_count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "stereo_status": {
+              "enum": [
+                "none_present",
+                "defined",
+                "partially_defined",
+                "undefined"
+              ]
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "protonation_basis": {
+      "description": "Protocol-authorized basis for the ligand protonation state; no scientific value is implied by this schema.",
+      "$ref": "#/$defs/text"
+    },
+    "tautomer_basis": {
+      "description": "Protocol-authorized basis for the tautomer state; no scientific value is implied by this schema.",
+      "$ref": "#/$defs/text"
+    },
+    "rule_version": {
+      "description": "Version of the preparation rule set recorded by the protocol.",
+      "$ref": "#/$defs/text"
+    },
+    "net_charge": {
+      "description": "Final integer net charge of the prepared ligand state; null only when blocked before it was determined.",
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "net_charge_change_declared": {
+      "description": "Whether the locked protocol explicitly permits a prepared net charge different from source_structure.net_charge. A blocked record may have null net_charge even when this is true.",
+      "type": "boolean"
+    },
+    "selected_fragment_index": {
+      "description": "Zero-based fragment index selected for a multi-fragment source; null for a single fragment or when selection is blocked.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "stereo_preservation": {
+      "description": "Check of the prepared stereochemistry against its source: the registered structure, the selected fragment when the protocol selected one, or the crystal reference of a frozen control.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prepared_stereo_status",
+        "status"
+      ],
+      "properties": {
+        "prepared_stereo_status": {
+          "enum": [
+            "none_present",
+            "defined",
+            "partially_defined",
+            "undefined",
+            "not_assessed"
+          ]
+        },
+        "status": {
+          "enum": [
+            "preserved",
+            "changed",
+            "not_assessed"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "preserved",
+                  "changed"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "prepared_stereo_status": {
+                "enum": [
+                  "none_present",
+                  "defined",
+                  "partially_defined",
+                  "undefined"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "prepared_stereo_status": {
+                "const": "not_assessed"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "explicit_hydrogen_count": {
+      "description": "Number of explicit hydrogen atoms in the prepared SDF; null only when blocked before it was determined.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "embedding_parameters": {
+      "description": "Embedding parameters of this conformer, taken from the protocol. The ligand library records them for every record it produces, also when the ligand was blocked before embedding; null only for a record that was never assigned parameters.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "force_field_optimize",
+            "force_field"
+          ],
+          "properties": {
+            "force_field_optimize": {
+              "type": "boolean"
+            },
+            "force_field": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/force_field"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "force_field_optimize": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "force_field_optimize"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "force_field": {
+                    "$ref": "#/$defs/force_field"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "force_field": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "embedding_seed": {
+      "description": "Protocol seed this conformer identity is derived from. The ligand library records it for every record it produces, also when the ligand was blocked before embedding; null only for a record that was never assigned a seed.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "rotatable_bond_count": {
+      "description": "Number of rotatable bonds in the prepared ligand; null only when blocked before it was determined.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "native_control": {
+      "description": "Facts about the G10 frozen native control component for a frozen_control ligand; null for a registered ligand. Atom counts and component_net_charge are from the frozen mmCIF _chem_comp_atom table and are null when the component atom table is missing or cannot be read; stereo status is perceived from the crystal reference coordinates, and start_conformer_rmsd_angstrom compares the independently generated docking start conformer with those crystal coordinates without superposition. The two counts and component_net_charge are integers together or null together, and an assessed stereo status requires all three as integers.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "heavy_atom_count",
+            "hydrogen_atom_count",
+            "component_net_charge",
+            "reference_stereo_status",
+            "start_conformer_rmsd_angstrom"
+          ],
+          "properties": {
+            "heavy_atom_count": {
+              "description": "Heavy atoms of the control component listed in the frozen mmCIF _chem_comp_atom table; null when the component atom table is missing or cannot be read.",
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "hydrogen_atom_count": {
+              "description": "Hydrogen atoms of the control component in the same table; null when the component atom table is missing or cannot be read.",
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "component_net_charge": {
+              "description": "Sum of the formal charges declared for the control component in the frozen mmCIF _chem_comp_atom table; null when that table is missing or cannot be read. An undeclared difference between this sum and net_charge blocks preparation, as it does for a registered structure.",
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reference_stereo_status": {
+              "description": "Stereo status perceived from the crystal reference coordinates; not_assessed when no reference could be built.",
+              "enum": [
+                "none_present",
+                "defined",
+                "partially_defined",
+                "undefined",
+                "not_assessed"
+              ]
+            },
+            "start_conformer_rmsd_angstrom": {
+              "description": "Heavy-atom RMSD without superposition between the independently generated docking start conformer and the crystal coordinates; null when blocked before embedding.",
+              "oneOf": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "outputs": {
+      "description": "Prepared ligand files relative to the preparation directory with SHA-256 of their exact bytes. A prepared record has both ligand_sdf and ligand_pdbqt; crystal_reference is the control's own modelled coordinates from the frozen mmCIF, saved only for a frozen_control ligand and null for a registered ligand. A blocked record may retain diagnostic outputs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ligand_sdf",
+        "ligand_pdbqt",
+        "crystal_reference"
+      ],
+      "properties": {
+        "ligand_sdf": {
+          "$ref": "#/$defs/nullable_file_ref"
+        },
+        "ligand_pdbqt": {
+          "$ref": "#/$defs/nullable_file_ref"
+        },
+        "crystal_reference": {
+          "$ref": "#/$defs/nullable_file_ref"
+        }
+      }
+    },
+    "reason_codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/reason_code"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "prepared"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "net_charge": {
+            "type": "integer"
+          },
+          "explicit_hydrogen_count": {
+            "type": "integer"
+          },
+          "embedding_parameters": {
+            "type": "object"
+          },
+          "embedding_seed": {
+            "type": "integer"
+          },
+          "rotatable_bond_count": {
+            "type": "integer"
+          },
+          "stereo_preservation": {
+            "properties": {
+              "status": {
+                "const": "preserved"
+              }
+            }
+          },
+          "outputs": {
+            "properties": {
+              "ligand_sdf": {
+                "$ref": "#/$defs/file_ref"
+              },
+              "ligand_pdbqt": {
+                "$ref": "#/$defs/file_ref"
+              }
+            }
+          },
+          "reason_codes": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source_structure": {
+            "type": "object",
+            "properties": {
+              "fragment_count": {
+                "minimum": 2
+              }
+            },
+            "required": [
+              "fragment_count"
+            ]
+          },
+          "status": {
+            "const": "prepared"
+          }
+        },
+        "required": [
+          "source_structure",
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "selected_fragment_index": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source_structure": {
+            "type": "object",
+            "properties": {
+              "fragment_count": {
+                "const": 1
+              }
+            },
+            "required": [
+              "fragment_count"
+            ]
+          }
+        },
+        "required": [
+          "source_structure"
+        ]
+      },
+      "then": {
+        "properties": {
+          "selected_fragment_index": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source_structure": {
+            "type": "object",
+            "properties": {
+              "fragment_count": {
+                "minimum": 2
+              }
+            },
+            "required": [
+              "fragment_count"
+            ]
+          },
+          "selected_fragment_index": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "source_structure",
+          "selected_fragment_index"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "fragment_not_selected"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "stereo_preservation": {
+            "properties": {
+              "status": {
+                "const": "changed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "stereo_preservation"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "stereo_mismatch"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "not": {
+              "contains": {
+                "const": "stereo_mismatch"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ligand_source": {
+            "properties": {
+              "kind": {
+                "const": "registered_structure"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        },
+        "required": [
+          "ligand_source"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source_structure": {
+            "type": "object"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "source_structure": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ligand_source": {
+            "properties": {
+              "kind": {
+                "const": "registered_structure"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        },
+        "required": [
+          "ligand_source"
+        ]
+      },
+      "then": {
+        "properties": {
+          "native_control": {
+            "type": "null"
+          },
+          "outputs": {
+            "properties": {
+              "crystal_reference": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ligand_source": {
+            "properties": {
+              "kind": {
+                "const": "frozen_control"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        },
+        "required": [
+          "ligand_source"
+        ]
+      },
+      "then": {
+        "properties": {
+          "native_control": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ligand_source": {
+            "properties": {
+              "kind": {
+                "const": "frozen_control"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "status": {
+            "const": "prepared"
+          }
+        },
+        "required": [
+          "ligand_source",
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "outputs": {
+            "properties": {
+              "crystal_reference": {
+                "$ref": "#/$defs/file_ref"
+              }
+            }
+          },
+          "native_control": {
+            "properties": {
+              "heavy_atom_count": {
+                "type": "integer"
+              },
+              "hydrogen_atom_count": {
+                "type": "integer"
+              },
+              "component_net_charge": {
+                "type": "integer"
+              },
+              "reference_stereo_status": {
+                "enum": [
+                  "none_present",
+                  "defined",
+                  "partially_defined",
+                  "undefined"
+                ]
+              },
+              "start_conformer_rmsd_angstrom": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "native_control": {
+            "type": "object",
+            "properties": {
+              "start_conformer_rmsd_angstrom": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "start_conformer_rmsd_angstrom"
+            ]
+          }
+        },
+        "required": [
+          "native_control"
+        ]
+      },
+      "then": {
+        "properties": {
+          "embedding_seed": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason_codes": {
+            "contains": {
+              "const": "control_bonds_incomplete"
+            }
+          }
+        },
+        "required": [
+          "reason_codes"
+        ]
+      },
+      "then": {
+        "properties": {
+          "ligand_source": {
+            "properties": {
+              "kind": {
+                "const": "frozen_control"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason_codes": {
+            "contains": {
+              "const": "stereo_unspecified"
+            }
+          }
+        },
+        "required": [
+          "reason_codes"
+        ]
+      },
+      "then": {
+        "properties": {
+          "stereo_preservation": {
+            "properties": {
+              "status": {
+                "const": "not_assessed"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "native_control": {
+            "type": "object",
+            "properties": {
+              "reference_stereo_status": {
+                "enum": [
+                  "none_present",
+                  "defined",
+                  "partially_defined",
+                  "undefined"
+                ]
+              }
+            },
+            "required": [
+              "reference_stereo_status"
+            ]
+          }
+        },
+        "required": [
+          "native_control"
+        ]
+      },
+      "then": {
+        "properties": {
+          "native_control": {
+            "properties": {
+              "heavy_atom_count": {
+                "type": "integer"
+              },
+              "hydrogen_atom_count": {
+                "type": "integer"
+              },
+              "component_net_charge": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "native_control": {
+            "type": "object",
+            "properties": {
+              "heavy_atom_count": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "heavy_atom_count"
+            ]
+          }
+        },
+        "required": [
+          "native_control"
+        ]
+      },
+      "then": {
+        "properties": {
+          "native_control": {
+            "properties": {
+              "hydrogen_atom_count": {
+                "type": "null"
+              },
+              "component_net_charge": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "native_control": {
+            "type": "object",
+            "properties": {
+              "heavy_atom_count": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "heavy_atom_count"
+            ]
+          }
+        },
+        "required": [
+          "native_control"
+        ]
+      },
+      "then": {
+        "properties": {
+          "native_control": {
+            "properties": {
+              "hydrogen_atom_count": {
+                "type": "integer"
+              },
+              "component_net_charge": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "ligand_source": {
+      "description": "Identity of a ligand by its source. registered_structure is a candidate from the structure registry. frozen_control is the G10 native reference, read from the frozen mmCIF of its receptor and identified by entry, component, label chain instance and file hash. A native_reference task must use frozen_control and a candidate task registered_structure; the two sources are not interchangeable.",
+      "oneOf": [
+        { "$ref": "#/$defs/registered_ligand" },
+        { "$ref": "#/$defs/frozen_control_ligand" }
+      ]
+    },
+    "registered_ligand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "structure_id"],
+      "properties": {
+        "kind": { "const": "registered_structure" },
+        "structure_id": {
+          "description": "Existing structure registry contract: STR followed by at least four digits.",
+          "type": "string",
+          "pattern": "^STR[0-9]{4,}$"
+        }
+      }
+    },
+    "frozen_control_ligand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "pdb_id",
+        "control_comp_id",
+        "control_label_asym_id",
+        "structure_file_sha256"
+      ],
+      "properties": {
+        "kind": { "const": "frozen_control" },
+        "pdb_id": {
+          "description": "PDB entry of the frozen structure, as recorded by the receptor record.",
+          "type": "string",
+          "pattern": "^[0-9][A-Z0-9]{3}$"
+        },
+        "control_comp_id": {
+          "description": "Label component identifier of the G10 native reference inside that entry.",
+          "type": "string",
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "control_label_asym_id": {
+          "description": "Label chain instance of the native reference inside that entry.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "structure_file_sha256": {
+          "description": "SHA-256 of the frozen mmCIF bytes the control was read from; the receptor preparation record of the same receptor names the same hash.",
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "relative_path": {
+      "description": "POSIX path relative to the preparation directory: no absolute path, drive letter, backslash, empty segment, '.' or '..'.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+    },
+    "file_ref": {
+      "description": "A file relative to the preparation directory and the SHA-256 of its exact bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relative_path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "nullable_file_ref": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/file_ref"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "text": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "force_field": {
+      "enum": [
+        "mmff94",
+        "mmff94s",
+        "uff"
+      ]
+    },
+    "reason_code": {
+      "description": "Reason codes blocking a ligand preparation record. The nine M3.2 preparation codes are joined by the ten additional atom-mapping/rebuild/cross-check codes so M3.3.6 integration can propagate cross-check or blocked-PDBQT codes into a blocked ligand record without loss (output_missing and preparation_failed are shared).",
+      "enum": [
+        "aromaticity_conflict",
+        "control_bonds_incomplete",
+        "coordinate_mismatch",
+        "embedding_failed",
+        "fragment_not_selected",
+        "heavy_atom_count_mismatch",
+        "mapping_incomplete",
+        "missing_pdbqt_remark",
+        "multiple_molecule_setups",
+        "net_charge_mismatch",
+        "output_missing",
+        "partial_charge_invalid",
+        "pdbqt_reconstruction_mismatch",
+        "preparation_failed",
+        "stereo_conflict",
+        "stereo_mismatch",
+        "stereo_unspecified",
+        "unsupported_ligand",
+        "unsupported_pseudoatom"
+      ]
+    }
+  }
+}

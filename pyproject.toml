@@ -35,6 +35,13 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.5"]
 chem = ["rdkit>=2026.3.1,<2027"]
+dock = [
+    "rdkit>=2026.3.1,<2027; python_version >= '3.12'",
+    "meeko==0.9.0; python_version >= '3.12'",
+    "scipy==1.18.1; python_version >= '3.12'",
+    "gemmi==0.7.5; python_version >= '3.12'",
+    "tqdm==4.70.2; python_version >= '3.12'",
+]
 
 [project.scripts]
 rnp = "rnp.cli:main"
@@ -50,6 +57,8 @@ packages = ["src/rnp"]
 "schemas" = "rnp/schemas"
 "rules" = "rnp/rules"
 "R" = "rnp/R"
+"THIRD_PARTY_NOTICES.md" = "rnp/THIRD_PARTY_NOTICES.md"
+"docs/software-licenses.md" = "rnp/docs/software-licenses.md"
 
 [tool.ruff]
 line-length = 100

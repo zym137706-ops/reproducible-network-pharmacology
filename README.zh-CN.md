@@ -48,6 +48,14 @@ uv run python scripts/synthetic_demo.py --out .demo
 uv run pytest -q
 ```
 
+可选 `dock` extra：未发布的 M3.3.1 依赖切片声明了独立的 `dock` extra，并带 `Python >=3.12`
+标记（`uv sync --locked --extra dev --extra dock`）。其中固定 Meeko 0.9.0、沿用 `chem` 范围的
+RDKit、SciPy 1.18.1、Gemmi 0.7.5 与 tqdm 4.70.2。正式支持目标为 Linux/WSL2 x86_64 CPython
+3.12，Windows 仅作探索；`dock` extra 不包含 Vina（仅 M4 方向，原则上优先 Python 绑定），
+当前也没有 `rnp dock *` 命令。第三方包不随仓库分发并沿用各自许可，见
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与
+[docs/software-licenses.md](docs/software-licenses.md)。
+
 自包含的 fixture 用于快速开始与测试。公开数据案例已完成本地双阈值计算、独立核查与候选复现，并已作为 v0.1.0 Release 资产发布；完整数据包与复现入口见 [examples/demo/DATA-ACCESS.md](examples/demo/DATA-ACCESS.md)，来源/许可记录见 [docs/public-case-sources.md](docs/public-case-sources.md)。
 
 Windows 注意：确认 `python` 指向 Python 3。装了分子模拟工具的工作站常见 `python` 命中 MGLTools 的 Python 2.7，请用 `py -3.12` 或 `uv run`。
@@ -144,7 +152,7 @@ GeneCards、OMIM、KEGG 等受限数据库**不再分发**，只提供下载说�
 | **v0.2.0** | 上游第一个切片（入口 A）：已确认化合物清单 → 结构登记 → STP 提交记录绑定 → 显式选择 → 案例入口独立复核；受体侧 `rnp acquire` | [2026-11-18 已发布](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0) |
 | **v0.3.0** | 入口 B 完整切片：代谢组注释导入 → 名称→结构解析（ADR-0006）→ 化合物注册表桥接；可选 RCy3 网络图表达层（`renv.rcy3.lock` 独立，不进默认 CLI/CI） | [2026-12-02 已发布](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.3.0) |
 | **v0.4.0-alpha.1** | M1–M2：候选对提名与评审、受体构建体检查与 G10 受体评审（预发布版，不含对接） | [2026-12-25 预发布](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.4.0-alpha.1) |
-| **v0.4.0** | 最小对接（自 v0.3 顺延）：准备（M3）、Vina 执行（M4）、回对接与 pose QC（M5）、报告与公开案例（M6） | M3–M6 计划中；M3 切片与验收标准见[项目规划](docs/project-plan.zh-CN.md#73-m3-受体与配体准备) |
+| **v0.4.0** | 最小对接（自 v0.3 顺延）：准备（M3）、Vina 执行（M4）、回对接与 pose QC（M5）、报告与公开案例（M6） | 开发树已有 [M3.1 协议与准入复核库](docs/docking.md#34-m31-协议与准入复核)、[M3.2 配体状态与构象库](docs/docking.md#35-m32-配体状态与构象库)、[M3.3.2 配体 PDBQT 生成适配](docs/docking.md#37-m332-配体-pdbqt-生成适配库)、[M3.3.3 双索引与原子映射库](docs/docking.md#39-m333-双索引与原子映射)、[M3.3.4 独立重建库](docs/docking.md#310-m334-独立重建库)、[M3.3.5 七项互证库](docs/docking.md#311-m335-七项互证库)、[M3.3.6 配体准备记录整合库](docs/docking.md#312-m336-配体准备记录整合库) 和受体合成库（M3.4.1–M3.4.3：契约、显式组装体枚举、组分决定与重放），均未发布，尚无 `rnp dock` 命令。后续切片见[项目规划](docs/project-plan.zh-CN.md#73-m3-受体与配体准备) |
 | 后续 | 性质标注（`rnp compounds annotate`）、PPI 拓扑/RRA（`rnp hubs compute`）、MCODE（`rnp mcode`）、预测结构和历史批量迁移 | 独立验收 |
 | v1.0 | 稳定契约、兼容性与复现案例 | 按实际证据验收 |
 
@@ -155,4 +163,7 @@ GeneCards、OMIM、KEGG 等受限数据库**不再分发**，只提供下载说�
 
 ## 许可
 
-代码 MIT；参考数据各自沿用原许可，见 [docs/data-licenses.md](docs/data-licenses.md)。
+代码 MIT。可选第三方依赖由用户独立安装并沿用各自许可，见
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与
+[docs/software-licenses.md](docs/software-licenses.md)。参考数据各自沿用原许可，见
+[docs/data-licenses.md](docs/data-licenses.md)。

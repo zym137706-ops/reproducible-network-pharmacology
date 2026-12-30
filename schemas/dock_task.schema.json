@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_task.schema.json",
+  "title": "Docking preparation task",
+  "description": "Structural contract for one prepared or blocked docking task. A prepared task names every hashed file M4 and later pose checks consume, has a valid box hash, may carry non-blocking notices and carries no reason code. A blocked task carries at least one reason code, exposes no runnable input files and may have no box hash when failure occurred before box generation. The task role follows the ligand source: a candidate task uses a structure registry id, while a native_reference task uses a frozen G10 control identified from the frozen mmCIF and never a registry structure id. sampling_budget records the base exhaustiveness and, when the task's box is over the project's 30 angstrom advisory and the protocol increases sampling, the multiplier, rounding and effective exhaustiveness M4 must use; the 30 angstrom advisory and the rounding vocabulary are project declarations, not G11 choices. Future runtime checks must derive the task id, resolve the referenced box and preparation records, verify every file hash, and verify that the role, ligand source and sampling budget agree with the ligand preparation, atom mapping and G10 records and with the locked protocol and box.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "task_id",
+    "role",
+    "pair_id",
+    "ligand_source",
+    "receptor_id",
+    "assembly_id",
+    "ligand_state_id",
+    "conformer_id",
+    "protocol_id",
+    "pocket_id",
+    "box_sha256",
+    "sampling_budget",
+    "status",
+    "notices",
+    "reason_codes",
+    "input_files"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "task_id": {
+      "type": "string",
+      "pattern": "^TASK-[0-9a-f]{12}$"
+    },
+    "role": {
+      "enum": ["candidate", "native_reference"]
+    },
+    "pair_id": {
+      "type": "string",
+      "pattern": "^PAIR-[0-9a-f]{12}$"
+    },
+    "ligand_source": { "$ref": "#/$defs/ligand_source" },
+    "receptor_id": {
+      "type": "string",
+      "pattern": "^REC-[0-9a-f]{12}$"
+    },
+    "assembly_id": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "ligand_state_id": {
+      "type": "string",
+      "pattern": "^LSTATE-[0-9a-f]{12}$"
+    },
+    "conformer_id": {
+      "type": "string",
+      "pattern": "^CONF-[0-9a-f]{12}$"
+    },
+    "protocol_id": {
+      "type": "string",
+      "pattern": "^PROT-[0-9a-f]{64}$"
+    },
+    "pocket_id": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "box_sha256": {
+      "oneOf": [
+        { "$ref": "#/$defs/sha256" },
+        { "type": "null" }
+      ]
+    },
+    "sampling_budget": {
+      "description": "The exhaustiveness M4 must use for this task. When the task's box is over the project's 30 angstrom advisory and the protocol increases sampling, oversize_multiplier and rounding repeat the protocol's values and effective_exhaustiveness is the rounded product (exhaustiveness x multiplier); otherwise both are null and effective_exhaustiveness equals exhaustiveness. The 30 angstrom advisory and the rounding vocabulary are structural or project-declared, not G11 choices. Whether these values agree with the locked protocol and the task's box is a future runtime check.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exhaustiveness",
+        "oversize_multiplier",
+        "rounding",
+        "effective_exhaustiveness"
+      ],
+      "properties": {
+        "exhaustiveness": {
+          "description": "Base exhaustiveness repeated from the protocol's sampling.exhaustiveness.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "oversize_multiplier": {
+          "description": "Multiplier applied to exhaustiveness for an oversize box; null when no sampling increase applies.",
+          "oneOf": [
+            { "type": "number", "exclusiveMinimum": 1 },
+            { "type": "null" }
+          ]
+        },
+        "rounding": {
+          "description": "Rounding applied to the multiplied exhaustiveness; null exactly when oversize_multiplier is null.",
+          "oneOf": [
+            { "enum": ["ceiling", "floor"] },
+            { "type": "null" }
+          ]
+        },
+        "effective_exhaustiveness": {
+          "description": "Exhaustiveness M4 must use for this task after any oversize increase.",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "oversize_multiplier": { "type": "null" } },
+            "required": ["oversize_multiplier"]
+          },
+          "then": {
+            "properties": { "rounding": { "type": "null" } }
+          },
+          "else": {
+            "properties": { "rounding": { "enum": ["ceiling", "floor"] } }
+          }
+        }
+      ]
+    },
+    "status": {
+      "enum": ["prepared", "blocked"]
+    },
+    "notices": {
+      "description": "Non-blocking reminders about this task; they do not affect status and are distinct from reason_codes, which are blocking.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["box_side_over_advisory"] }
+    },
+    "reason_codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      }
+    },
+    "input_files": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "receptor_pdbqt": { "$ref": "#/$defs/hashed_file" },
+        "receptor_pdb": { "$ref": "#/$defs/hashed_file" },
+        "ligand_sdf": { "$ref": "#/$defs/hashed_file" },
+        "ligand_pdbqt": { "$ref": "#/$defs/hashed_file" },
+        "atom_map": { "$ref": "#/$defs/hashed_file" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "role": { "const": "candidate" } },
+        "required": ["role"]
+      },
+      "then": {
+        "properties": {
+          "ligand_source": { "$ref": "#/$defs/registered_ligand" }
+        }
+      },
+      "else": {
+        "properties": {
+          "ligand_source": { "$ref": "#/$defs/frozen_control_ligand" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "status": { "const": "prepared" } },
+        "required": ["status"]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": { "maxItems": 0 },
+          "box_sha256": { "$ref": "#/$defs/sha256" },
+          "input_files": {
+            "minProperties": 5,
+            "required": [
+              "receptor_pdbqt",
+              "receptor_pdb",
+              "ligand_sdf",
+              "ligand_pdbqt",
+              "atom_map"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": { "minItems": 1 },
+          "input_files": { "maxProperties": 0 }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "sampling_budget": {
+            "properties": { "oversize_multiplier": { "type": "null" } },
+            "required": ["oversize_multiplier"]
+          }
+        },
+        "required": ["sampling_budget"]
+      },
+      "then": {
+        "properties": {
+          "notices": { "maxItems": 0 }
+        }
+      },
+      "else": {
+        "properties": {
+          "notices": {
+            "contains": { "const": "box_side_over_advisory" }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "hashed_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {
+          "description": "Relative POSIX path below the preparation output directory.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+        },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "ligand_source": {
+      "description": "Identity of a ligand by its source. registered_structure is a candidate from the structure registry. frozen_control is the G10 native reference, read from the frozen mmCIF of its receptor and identified by entry, component, label chain instance and file hash. A native_reference task must use frozen_control and a candidate task registered_structure; the two sources are not interchangeable.",
+      "oneOf": [
+        { "$ref": "#/$defs/registered_ligand" },
+        { "$ref": "#/$defs/frozen_control_ligand" }
+      ]
+    },
+    "registered_ligand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "structure_id"],
+      "properties": {
+        "kind": { "const": "registered_structure" },
+        "structure_id": {
+          "description": "Existing structure registry contract: STR followed by at least four digits.",
+          "type": "string",
+          "pattern": "^STR[0-9]{4,}$"
+        }
+      }
+    },
+    "frozen_control_ligand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "pdb_id",
+        "control_comp_id",
+        "control_label_asym_id",
+        "structure_file_sha256"
+      ],
+      "properties": {
+        "kind": { "const": "frozen_control" },
+        "pdb_id": {
+          "description": "PDB entry of the frozen structure, as recorded by the receptor record.",
+          "type": "string",
+          "pattern": "^[0-9][A-Z0-9]{3}$"
+        },
+        "control_comp_id": {
+          "description": "Label component identifier of the G10 native reference inside that entry.",
+          "type": "string",
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "control_label_asym_id": {
+          "description": "Label chain instance of the native reference inside that entry.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "structure_file_sha256": {
+          "description": "SHA-256 of the frozen mmCIF bytes the control was read from; the receptor preparation record of the same receptor names the same hash.",
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    }
+  }
+}
