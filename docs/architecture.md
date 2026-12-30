@@ -335,8 +335,9 @@ Current release gates and boundaries:
 - v0.4.0 M1-M2 are published as the v0.4.0-alpha.1 pre-release (2026-12-25), together with the
   three R lock files and the exact R 4.5.2 restore path. CI on the release commit, the release
   archives and their checksums are verified; R support is Linux/WSL with exact R 4.5.2 only.
-- M3.4.4 through M3.4.7 and M3.5 through M6 remain planned. M3.3.1, M3.3.2, its M3.3.2.1
-  hardening, M3.3.3, M3.3.4, M3.3.5 (and M3.3.5.1), M3.3.6, M3.4.1, M3.4.2 and M3.4.3
+- M3.4.5 through M3.4.7 and M3.5 through M6 remain planned. M3.3.1, M3.3.2, its M3.3.2.1
+  hardening, M3.3.3, M3.3.4, M3.3.5 (and M3.3.5.1), M3.3.6, M3.4.1, M3.4.2, M3.4.3
+  and M3.4.4 (synthetic only)
   are implemented and tested in the development tree, unreleased (M3.3.2 is the
   in-memory ligand PDBQT adapter; M3.3.3 is the dual index and atom mapping library;
   M3.3.4 is the independent PDBQT rebuild library; M3.3.5 is the seven-item cross-check library;
@@ -386,7 +387,18 @@ Current release gates and boundaries:
    or cyclic `protocol` values raise `InputError` (never a bare `ValueError` from
    `repr` or a schema error message). `validate_protocol`, `validate_document` and
    `load_config` share `oversized_numbers` / `describe` and report field paths.
-  Neither M3.4.2 nor M3.4.3 links its record through `check_links` yet (M3.4.7).
+  M3.4.4 adds `rnp.docking.residues` and `rnp.docking._residue_decisions` with two
+  independent schemas (`dock_residue_rule`, `dock_residue_decisions`). It replays
+  M3.4.3 component decisions, binds the second structure read to the same snapshot,
+  supports `missing_atom_policy="block"` and `alternate_location_policy=
+  "explicit_per_residue"` only, assigns offline protonation templates for HIS, CYS
+  and observed chain termini (plus explicit rule matches), handles nonstandard
+  residues under `block` or `explicit_template_only` with template heavy-atom
+  coverage checks, and checks kept cofactor template names and coverage against
+  the bound protonation bundle's template catalog without mixing conformers.
+  Its four residue arrays mirror `dock_receptor_preparation` verbatim for M3.4.7;
+  `decided` is not `prepared` and no PDB/PDBQT output is produced (M3.4.5).
+  Neither M3.4.2, M3.4.3 nor M3.4.4 links its record through `check_links` yet (M3.4.7).
   No docking,
   redocking or pose-QC commands are implemented. The optional
   `dock` extra stays isolated from default installation and CI, and `vina` is not introduced.

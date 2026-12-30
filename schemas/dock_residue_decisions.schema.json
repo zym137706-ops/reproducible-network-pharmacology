@@ -1,0 +1,1036 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_residue_decisions.schema.json",
+  "title": "Dock residue decision record (M3.4.4)",
+  "description": "Synthetic M3.4.4 in-memory record of per-residue missing-heavy-atom, alternate-location and offline protonation / modified-residue / kept-cofactor template decisions under the bound protocol. The four residue list shapes match dock_receptor_preparation verbatim for later M3.4.7 integration. status='decided' means residue-level decisions are resolved and unblocked only: it is NOT dock_receptor_preparation.prepared, produces no PDB/PDBQT bytes and writes nothing to disk. Under Q7 (missing_atom_policy=block) every recorded missing-heavy-atom row has decision='blocked' and blocks the record. The rule_references field echoes the protocol-bound rule identities whose exact byte hashes were verified.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "receptor_id",
+    "pdb_id",
+    "assembly_id",
+    "protocol_id",
+    "status",
+    "source",
+    "retained_protein_chains",
+    "component_decisions",
+    "rule_references",
+    "alternate_conformer_decisions",
+    "missing_atom_residues",
+    "nonstandard_residue_decisions",
+    "protonation_assignments",
+    "cofactor_templates",
+    "reason_codes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "receptor_id": {
+      "description": "Existing receptor contract: REC- plus 12 lower-case hex digits, shared with receptor records and preparation task rows.",
+      "type": "string",
+      "pattern": "^REC-[0-9a-f]{12}$"
+    },
+    "pdb_id": {
+      "description": "Four-character PDB-style structure identifier.",
+      "type": "string",
+      "pattern": "^[0-9A-Za-z]{4}$"
+    },
+    "assembly_id": {
+      "description": "Assembly identifier selected by G10; non-empty single-line text.",
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "protocol_id": {
+      "description": "Content-derived identifier of the locked G11 preparation protocol: PROT- plus the full 64 lower-case hex digits of its SHA-256.",
+      "type": "string",
+      "pattern": "^PROT-[0-9a-f]{64}$"
+    },
+    "status": {
+      "enum": [
+        "decided",
+        "blocked"
+      ]
+    },
+    "source": {
+      "description": "The frozen acquisition record and mmCIF file from which the receptor coordinates were read.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "acquisition_id",
+        "acquisition_record_sha256",
+        "structure_file",
+        "model_count",
+        "requires_symmetry_expansion"
+      ],
+      "properties": {
+        "acquisition_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "acquisition_record_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "structure_file": {
+          "$ref": "#/$defs/acquisition_file_ref"
+        },
+        "model_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "requires_symmetry_expansion": {
+          "type": "boolean"
+        }
+      }
+    },
+    "retained_protein_chains": {
+      "description": "Protein chain instances retained in the prepared receptor. Different label_asym_id values identify different instances of the same entity.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entity_id",
+          "label_asym_id",
+          "auth_asym_id"
+        ],
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "label_asym_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "auth_asym_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          }
+        }
+      }
+    },
+    "component_decisions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "water",
+        "metal",
+        "cofactor",
+        "native_control",
+        "other_ligand"
+      ],
+      "properties": {
+        "water": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/component_decision"
+          }
+        },
+        "metal": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/component_decision"
+          }
+        },
+        "cofactor": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/component_decision"
+          }
+        },
+        "native_control": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/native_control_decision"
+          }
+        },
+        "other_ligand": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/component_decision"
+          }
+        }
+      }
+    },
+    "rule_references": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "alternate_location",
+        "modified_residue",
+        "protonation"
+      ],
+      "properties": {
+        "alternate_location": {
+          "$ref": "#/$defs/nullable_rule_reference"
+        },
+        "modified_residue": {
+          "$ref": "#/$defs/nullable_rule_reference"
+        },
+        "protonation": {
+          "$ref": "#/$defs/nullable_rule_reference"
+        }
+      }
+    },
+    "alternate_conformer_decisions": {
+      "description": "One explicit choice for every residue with alternate conformers. (label_asym_id, entity_seq_id) locates the residue; within this list the locator must be unique, label_asym_id must be one of retained_protein_chains[].label_asym_id, and conflicting decisions for one residue are refused by future runtime checks. An unresolved selection requires blocked status.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label_asym_id",
+          "entity_seq_id",
+          "auth_seq_num",
+          "ins_code",
+          "residue",
+          "altloc_ids",
+          "selection",
+          "selected_altloc",
+          "basis"
+        ],
+        "properties": {
+          "label_asym_id": {
+            "description": "Label chain instance of the residue; with entity_seq_id it locates the residue. It must be one of retained_protein_chains[].label_asym_id.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "entity_seq_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "auth_seq_num": {
+            "type": "integer"
+          },
+          "ins_code": {
+            "type": "string",
+            "pattern": "^[A-Za-z]?$"
+          },
+          "residue": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{2,8}$"
+          },
+          "altloc_ids": {
+            "type": "array",
+            "minItems": 2,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]$"
+            }
+          },
+          "selection": {
+            "enum": [
+              "selected",
+              "unresolved"
+            ]
+          },
+          "selected_altloc": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9]$"
+          },
+          "basis": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "selection": {
+                  "const": "selected"
+                }
+              },
+              "required": [
+                "selection"
+              ]
+            },
+            "then": {
+              "properties": {
+                "selected_altloc": {
+                  "type": "string"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "selected_altloc": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "missing_atom_residues": {
+      "description": "Explicit list of residues with missing heavy atoms and the protocol-authorized disposition. Deletion is not representable here: retain the residue or block preparation. (label_asym_id, entity_seq_id) locates the residue; within this list the locator must be unique, label_asym_id must be one of retained_protein_chains[].label_asym_id, and conflicting decisions for one residue are refused by future runtime checks. A blocked disposition requires blocked status.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label_asym_id",
+          "entity_seq_id",
+          "auth_seq_num",
+          "ins_code",
+          "residue",
+          "missing_atoms",
+          "decision",
+          "reason"
+        ],
+        "properties": {
+          "label_asym_id": {
+            "description": "Label chain instance of the residue; with entity_seq_id it locates the residue. It must be one of retained_protein_chains[].label_asym_id.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "entity_seq_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "auth_seq_num": {
+            "type": "integer"
+          },
+          "ins_code": {
+            "type": "string",
+            "pattern": "^[A-Za-z]?$"
+          },
+          "residue": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{2,8}$"
+          },
+          "missing_atoms": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "description": "Heavy-atom name of the located polymer residue. Hydrogen spellings that begin with an optional digit prefix and H are refused. Metal spellings such as HG are refused as well: an ion is a separate component instance, never a missing atom of a polymer residue.",
+              "type": "string",
+              "pattern": "^(?!(?:[0-9]+)?H)[A-Za-z0-9_+'-]+$"
+            }
+          },
+          "decision": {
+            "description": "Only retention or an explicit blocked state is representable; missing heavy atoms cannot be deleted by this record.",
+            "enum": [
+              "retained",
+              "blocked"
+            ]
+          },
+          "reason": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "nonstandard_residue_decisions": {
+      "description": "Per-residue disposition of nonstandard residues. (label_asym_id, entity_seq_id) locates the residue; within this list the locator must be unique, label_asym_id must be one of retained_protein_chains[].label_asym_id, and conflicting decisions for one residue are refused by future runtime checks. A templated residue names its non-empty template; a blocked residue has no template and requires blocked status.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label_asym_id",
+          "entity_seq_id",
+          "auth_seq_num",
+          "ins_code",
+          "residue",
+          "decision",
+          "template",
+          "basis"
+        ],
+        "properties": {
+          "label_asym_id": {
+            "description": "Label chain instance of the residue; with entity_seq_id it locates the residue. It must be one of retained_protein_chains[].label_asym_id.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "entity_seq_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "auth_seq_num": {
+            "type": "integer"
+          },
+          "ins_code": {
+            "type": "string",
+            "pattern": "^[A-Za-z]?$"
+          },
+          "residue": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{2,8}$"
+          },
+          "decision": {
+            "enum": [
+              "templated",
+              "blocked"
+            ]
+          },
+          "template": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "basis": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "decision": {
+                  "const": "templated"
+                }
+              },
+              "required": [
+                "decision"
+              ]
+            },
+            "then": {
+              "properties": {
+                "template": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "template": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "protonation_assignments": {
+      "description": "Residues whose protonation state was assigned from an explicit template, with the residue identity and basis retained. (label_asym_id, entity_seq_id) locates the residue; within this list the locator must be unique, label_asym_id must be one of retained_protein_chains[].label_asym_id, and conflicting decisions for one residue are refused by future runtime checks.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label_asym_id",
+          "entity_seq_id",
+          "auth_seq_num",
+          "ins_code",
+          "residue",
+          "template",
+          "basis"
+        ],
+        "properties": {
+          "label_asym_id": {
+            "description": "Label chain instance of the residue; with entity_seq_id it locates the residue. It must be one of retained_protein_chains[].label_asym_id.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "entity_seq_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "auth_seq_num": {
+            "type": "integer"
+          },
+          "ins_code": {
+            "type": "string",
+            "pattern": "^[A-Za-z]?$"
+          },
+          "residue": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{2,8}$"
+          },
+          "template": {
+            "$ref": "#/$defs/text"
+          },
+          "basis": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "cofactor_templates": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/cofactor_template_row"
+      }
+    },
+    "reason_codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/reason_code"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "decided"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "retained_protein_chains": {
+            "minItems": 1
+          },
+          "reason_codes": {
+            "maxItems": 0
+          },
+          "alternate_conformer_decisions": {
+            "not": {
+              "contains": {
+                "properties": {
+                  "selection": {
+                    "const": "unresolved"
+                  }
+                },
+                "required": [
+                  "selection"
+                ]
+              }
+            }
+          },
+          "missing_atom_residues": {
+            "not": {
+              "contains": {
+                "properties": {
+                  "decision": {
+                    "const": "blocked"
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              }
+            }
+          },
+          "nonstandard_residue_decisions": {
+            "not": {
+              "contains": {
+                "properties": {
+                  "decision": {
+                    "const": "blocked"
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              }
+            }
+          },
+          "cofactor_templates": {
+            "not": {
+              "contains": {
+                "properties": {
+                  "decision": {
+                    "const": "blocked"
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "properties": {
+              "model_count": {
+                "minimum": 2
+              }
+            },
+            "required": [
+              "model_count"
+            ]
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "multiple_models"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "not": {
+              "contains": {
+                "const": "multiple_models"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "properties": {
+              "requires_symmetry_expansion": {
+                "const": true
+              }
+            },
+            "required": [
+              "requires_symmetry_expansion"
+            ]
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "symmetry_expansion_required"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "not": {
+              "contains": {
+                "const": "symmetry_expansion_required"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "retained_protein_chains": {
+            "maxItems": 0
+          }
+        },
+        "required": [
+          "retained_protein_chains"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          },
+          "reason_codes": {
+            "contains": {
+              "const": "no_retained_protein_chain"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "not": {
+              "contains": {
+                "const": "no_retained_protein_chain"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "acquisition_file_ref": {
+      "description": "A frozen acquisition file relative to the acquisition directory and the SHA-256 of its exact bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "description": "Path relative to the acquisition directory, POSIX separators.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "cofactor_template_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comp_id",
+        "label_asym_id",
+        "auth_asym_id",
+        "auth_seq_num",
+        "ins_code",
+        "decision",
+        "template",
+        "rule"
+      ],
+      "properties": {
+        "comp_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "label_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_seq_num": {
+          "type": "integer"
+        },
+        "ins_code": {
+          "type": "string",
+          "pattern": "^[A-Za-z]?$"
+        },
+        "decision": {
+          "enum": [
+            "blocked",
+            "templated"
+          ]
+        },
+        "template": {
+          "$ref": "#/$defs/nullable_text"
+        },
+        "rule": {
+          "$ref": "#/$defs/nullable_rule_reference"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "templated"
+              }
+            },
+            "required": [
+              "decision"
+            ]
+          },
+          "then": {
+            "properties": {
+              "template": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "template": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "component_decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comp_id",
+        "label_asym_id",
+        "auth_asym_id",
+        "auth_seq_num",
+        "ins_code",
+        "decision",
+        "reason",
+        "policy",
+        "rule"
+      ],
+      "properties": {
+        "comp_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "label_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_seq_num": {
+          "type": "integer"
+        },
+        "ins_code": {
+          "type": "string",
+          "pattern": "^[A-Za-z]?$"
+        },
+        "decision": {
+          "enum": [
+            "kept",
+            "removed",
+            "blocked"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+        },
+        "policy": {
+          "enum": [
+            "explicit_per_component",
+            "remove_all",
+            "retain_all"
+          ]
+        },
+        "rule": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/rule_reference"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "policy": {
+                "const": "explicit_per_component"
+              }
+            },
+            "required": [
+              "policy"
+            ]
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "$ref": "#/$defs/rule_reference"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "rule": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "native_control_decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comp_id",
+        "label_asym_id",
+        "auth_asym_id",
+        "auth_seq_num",
+        "ins_code",
+        "decision",
+        "reason",
+        "policy",
+        "rule"
+      ],
+      "properties": {
+        "comp_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "label_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_asym_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "auth_seq_num": {
+          "type": "integer"
+        },
+        "ins_code": {
+          "type": "string",
+          "pattern": "^[A-Za-z]?$"
+        },
+        "decision": {
+          "enum": [
+            "separated",
+            "blocked"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+        },
+        "policy": {
+          "const": "extract_separately"
+        },
+        "rule": {
+          "type": "null"
+        }
+      }
+    },
+    "nullable_rule_reference": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/rule_reference"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "nullable_text": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/text"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reason_code": {
+      "enum": [
+        "assembly_blocked",
+        "cofactor_template_unavailable",
+        "component_decision_blocked",
+        "missing_atom_residue_blocked",
+        "multiple_models",
+        "no_retained_protein_chain",
+        "nonstandard_residue_blocked",
+        "protonation_template_unavailable",
+        "residue_rule_duplicate",
+        "residue_rule_hash_mismatch",
+        "residue_rule_invalid",
+        "residue_rule_missing",
+        "symmetry_expansion_required",
+        "unresolved_alternate_conformer"
+      ]
+    },
+    "rule_reference": {
+      "description": "Identity of an external record that a delegating policy depends on: a rule set, a protonation or tautomer model, a template map, or an explicit per-residue, per-component, fragment or charge-difference decision record. content_sha256 is the SHA-256 of the exact bytes of that record. Within one protocol, a (rule_id, rule_version) pair may bind only one content_sha256; different rule IDs may reference identical bytes and one rule_id may carry multiple versions. The reference is protocol content, so any change of rule_id, rule_version or content_sha256 changes protocol_id. Whether a record with this identity and hash exists is checked later, when preparation runs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "rule_version",
+        "content_sha256"
+      ],
+      "properties": {
+        "rule_id": {
+          "description": "Stable identifier of the rule record; explicit, never a placeholder such as latest or unknown.",
+          "type": "string",
+          "pattern": "^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$",
+          "not": {
+            "enum": [
+              "latest",
+              "any",
+              "unknown",
+              "unspecified"
+            ]
+          }
+        },
+        "rule_version": {
+          "$ref": "#/$defs/version_label"
+        },
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "text": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "version_label": {
+      "type": "string",
+      "pattern": "^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$",
+      "not": {
+        "enum": [
+          "latest",
+          "any",
+          "unknown",
+          "unspecified"
+        ]
+      }
+    }
+  }
+}

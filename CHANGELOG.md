@@ -316,6 +316,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   `enumerate_assembly`, `Acquisition.item` and `validate_protocol` now raise
   `InputError` with field paths, while `validate_document` and `load_config`
   raise `ConfigError`. Adds 36 regression cases (five component files: 383).
+- Add the M3.4.4 per-residue missing-heavy-atom, alternate-location and offline
+  template decision library (`rnp.docking.residues`, with semantic guards in
+  `rnp.docking._residue_decisions`, exported from `rnp.docking`:
+  `RESIDUE_REASON_CODES`, `RESIDUE_WANTED`, `ResidueDecisions`,
+  `residue_decision_problems`, `decide_residues`, `decide_admitted_residues` and
+  `replay_residue_decisions`) and two independent schemas, `dock_residue_rule`
+  for offline `domain`-typed rule bundles with an embedded template catalog and
+  `dock_residue_decisions` for the in-memory decision record (four residue arrays
+  shaped identically to `dock_receptor_preparation`). The library fully replays
+  M3.4.3 component decisions, re-binds the second structure read to the exact
+  acquisition record and structure hashes, checks missing heavy atoms by element
+  (`H`/`D` excluded, never deleted or completed, Q7 `block` only), resolves altloc
+  only from explicit per-residue rules, assigns offline protonation templates for
+  HIS/CYS/chain termini and explicit rule matches, handles nonstandard residues
+  under `block` or `explicit_template_only`, verifies kept cofactor template names
+  and heavy-atom coverage without mixing conformers, and replays candidates leaf
+  by leaf. Unsupported policies raise `InputError` before I/O. Adds two schemas
+  and 564 M3.4.4 tests across six files; no PDB/PDBQT output, no Meeko/RDKit
+  import, no disk write, no `check_links` integration (M3.4.7), no command,
+  no dependency, no Vina, no G11 freeze, no real-system preparation.
 - Add the M3.4.3 per-instance component decision and replay library
   (`rnp.docking.components`, with semantic guards in
   `rnp.docking._component_decisions`, all exported from `rnp.docking`:
