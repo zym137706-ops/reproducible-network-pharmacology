@@ -380,6 +380,41 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   three-decimal charges against the writer input. Check template identity and retained
   hydrogen membership independently of output agreement. The five M3.4.5 test files
   now cover 361 cases (+362 including schema metadata).
+- M3.4.6.2 (unreleased) fixes decimal tolerance boundaries across synthetic receptor
+  preparation, mapping and cross-checking. Mapping and cross-checking verify installed
+  tool versions before reading frozen inputs. Cross-checking rejects floating-point
+  indices with field-specific input errors. Swapped and chained template atom names
+  preserve the original heavy-atom and hydrogen-owner assignments. Ambiguous matches
+  remain blocked. No schema, dependency or CLI change in this patch.
+- Fix four M3.4.6 cross-check gaps on the unreleased development branch: recompute
+  source-to-template atom pairing and locked Meeko AD4 types from the replayed input
+  plan and hash-bound template bundle (so template-renamed heavy atoms and amine/nitrile/
+  sulfoxide chemistry follow Meeko instead of a source-name/heuristic guess), unify the
+  canonical UTF-8 `mapping_sha256` (`ensure_ascii=False`) between mapping and cross-check,
+  verify template-added-hydrogen mapping-row declarations and fixed output paths, and
+  require exact `bytes` inputs. Add 10 synthetic regression tests in
+  `tests/unit/test_receptor_crosscheck_fixes.py`; no new dependency, command, Vina,
+  G11 change, real-system preparation or disk write.
+- Add the unreleased M3.4.6 synthetic receptor mapping and item-by-item cross-check
+  libraries (`rnp.docking.receptor_mapping` and `rnp.docking.receptor_crosscheck`,
+  exported from `rnp.docking`: `RECEPTOR_MAPPING_REASON_CODES`,
+  `ReceptorAtomMapping`, `build_receptor_mapping`, `replay_receptor_mapping`,
+  `mapping_snapshot_sha256`, `RECEPTOR_CROSS_CHECK_REASON_CODES`,
+  `CROSS_CHECK_NAMES`, `ReceptorCrossCheck`, `cross_check_receptor_outputs`) with
+  independent closed `dock_receptor_atom_mapping` and `dock_receptor_cross_check`
+  schemas (neither added to `check_links` kinds). Mapping derives source heavy-atom,
+  owner and hydrogen/merge accounting from frozen mmCIF and hash-bound template
+  bytes without treating M3.4.5 correspondence or Meeko molsetup as truth; cross-check
+  independently re-parses exact PDB/PDBQT bytes and evaluates eight item-level checks
+  plus Euclidean coordinates without promoting `not_evaluable` to `passed`. Four P0
+  prerequisites are closed: `parse_pdb_atoms` requires final `END` and rejects `TER`,
+  M3.4.5 source coordinate deviation uses Euclidean
+  `tolerances.prepared_coordinate_angstrom` validated before I/O, protocol tolerances
+  gain required `receptor_output_coordinate_angstrom` (`0 < value < 0.001`, synthetic
+  `0.0005`, a format property rather than a G11 value), and cross-check/integration
+  acceptance literals were refreshed after masked-oracle comparison confirmed only
+  `protocol_id`-derived hashes changed. No new dependency, command, Vina, G11 freeze,
+  real-system preparation or disk write.
 - Add the M3.4.3 per-instance component decision and replay library
   (`rnp.docking.components`, with semantic guards in
   `rnp.docking._component_decisions`, all exported from `rnp.docking`:

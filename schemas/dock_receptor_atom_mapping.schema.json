@@ -1,0 +1,746 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_receptor_atom_mapping.schema.json",
+  "title": "Dock receptor atom mapping record",
+  "description": "One receptor atom mapping record for a (receptor_id, assembly_id, protocol_id) key. It maps retained source heavy atoms to receptor PDB and PDBQT rows, accounts for template-added and merged hydrogens, and records chain, residue, alternate-location, owner and index evidence. A mapped record requires at least one mapping row, both output file references and no reason codes. A blocked record carries at least one reason code and no mapping rows or index entries. Whether referenced files exist, hashes match exact bytes, indices are closed and reversible, rows agree with independently read outputs, and reason codes are sorted are runtime checks; schema validity alone does not establish those properties or scientific validation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "receptor_id",
+    "assembly_id",
+    "protocol_id",
+    "status",
+    "source",
+    "receptor_template_rule",
+    "outputs",
+    "tolerances",
+    "chain_map",
+    "atom_counts",
+    "mappings",
+    "source_to_pdb",
+    "source_to_pdbqt",
+    "pdb_to_source",
+    "pdbqt_to_source",
+    "pdb_to_pdbqt",
+    "hydrogen_accounting",
+    "reason_codes",
+    "mapping_sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "receptor_id": {
+      "description": "Existing receptor contract: REC- plus 12 lower-case hex digits, shared with receptor records and preparation task rows.",
+      "type": "string",
+      "pattern": "^REC-[0-9a-f]{12}$"
+    },
+    "assembly_id": {
+      "description": "Assembly identifier selected by G10; non-empty single-line text.",
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "protocol_id": {
+      "description": "Content-derived identifier of the locked G11 preparation protocol: PROT- plus the full 64 lower-case hex digits of its SHA-256.",
+      "type": "string",
+      "pattern": "^PROT-[0-9a-f]{64}$"
+    },
+    "status": {
+      "enum": [
+        "mapped",
+        "blocked"
+      ]
+    },
+    "source": {
+      "description": "The frozen acquisition record and mmCIF file from which the receptor coordinates were read.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "acquisition_id",
+        "acquisition_record_sha256",
+        "structure_file",
+        "model_count",
+        "requires_symmetry_expansion"
+      ],
+      "properties": {
+        "acquisition_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "acquisition_record_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "structure_file": {
+          "$ref": "#/$defs/acquisition_file_ref"
+        },
+        "model_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "requires_symmetry_expansion": {
+          "type": "boolean"
+        }
+      }
+    },
+    "receptor_template_rule": {
+      "$ref": "#/$defs/rule_reference"
+    },
+    "outputs": {
+      "description": "Mapping outputs relative to the preparation directory with SHA-256 values of their exact bytes. A mapped record requires both files.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "receptor_pdbqt",
+        "receptor_pdb"
+      ],
+      "properties": {
+        "receptor_pdbqt": {
+          "$ref": "#/$defs/nullable_file_ref"
+        },
+        "receptor_pdb": {
+          "$ref": "#/$defs/nullable_file_ref"
+        }
+      }
+    },
+    "tolerances": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_coordinate_angstrom",
+        "output_coordinate_angstrom"
+      ],
+      "properties": {
+        "source_coordinate_angstrom": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "output_coordinate_angstrom": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 0.001
+        }
+      }
+    },
+    "chain_map": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label_asym_id",
+          "auth_asym_id",
+          "entity_id",
+          "output_chain"
+        ],
+        "properties": {
+          "label_asym_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "auth_asym_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "entity_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "output_chain": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          }
+        }
+      },
+      "description": "Bijective map from source label_asym_id/auth_asym_id/entity_id to the output PDB/PDBQT chain identifier."
+    },
+    "atom_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_heavy_atoms",
+        "excluded_source_atoms",
+        "pdb_rows",
+        "pdbqt_rows",
+        "mapped_source_heavy_atoms",
+        "template_added_hydrogens_in_output",
+        "merged_hydrogens_not_in_output"
+      ],
+      "properties": {
+        "source_heavy_atoms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "excluded_source_atoms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pdb_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pdbqt_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mapped_source_heavy_atoms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "template_added_hydrogens_in_output": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "merged_hydrogens_not_in_output": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "mappings": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_row_index",
+          "source_atom_id",
+          "source_atom_name",
+          "source_coord",
+          "source_altloc_id",
+          "residue_kind",
+          "label_asym_id",
+          "entity_seq_id",
+          "auth_asym_id",
+          "auth_seq_num",
+          "ins_code",
+          "comp_id",
+          "role",
+          "atom_name",
+          "element",
+          "meeko_key",
+          "template_id",
+          "pdbqt_atom_type",
+          "owner_source_row_index",
+          "owner_pdb_serial",
+          "owner_pdbqt_serial",
+          "pdb_row_index",
+          "pdb_serial",
+          "pdb_altloc_id",
+          "pdbqt_row_index",
+          "pdbqt_serial",
+          "pdbqt_altloc_id"
+        ],
+        "properties": {
+          "source_row_index": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "source_atom_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_atom_name": {
+            "type": "string",
+            "description": "For role source_heavy_atom, the original mmCIF label_atom_id (which may differ from the template atom_name). For role template_added_hydrogen, the bound template hydrogen atom name."
+          },
+          "source_coord": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y",
+              "z"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              }
+            },
+            "description": "For role source_heavy_atom, the unrounded frozen mmCIF Cartn_x/Cartn_y/Cartn_z coordinate of that source atom. Source hydrogens are not part of the Meeko input, so for role template_added_hydrogen there is no source mmCIF coordinate and this field carries the re-read PDB coordinate of that hydrogen row (cross-checks must never compare a hydrogen source_coord against an mmCIF coordinate)."
+          },
+          "source_altloc_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z]?$"
+          },
+          "residue_kind": {
+            "enum": [
+              "protein",
+              "non_protein"
+            ]
+          },
+          "label_asym_id": {
+            "type": "string"
+          },
+          "entity_seq_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "auth_asym_id": {
+            "type": "string"
+          },
+          "auth_seq_num": {
+            "type": "integer"
+          },
+          "ins_code": {
+            "type": "string",
+            "pattern": "^[A-Za-z]?$"
+          },
+          "comp_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]+$"
+          },
+          "role": {
+            "enum": [
+              "source_heavy_atom",
+              "template_added_hydrogen"
+            ]
+          },
+          "atom_name": {
+            "type": "string"
+          },
+          "element": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{1,2}$"
+          },
+          "meeko_key": {
+            "type": "string"
+          },
+          "template_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pdbqt_atom_type": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]{1,2}$"
+          },
+          "owner_source_row_index": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "owner_pdb_serial": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "owner_pdbqt_serial": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "pdb_row_index": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pdb_serial": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pdb_altloc_id": {
+            "const": ""
+          },
+          "pdbqt_row_index": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pdbqt_serial": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pdbqt_altloc_id": {
+            "const": ""
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "role": {
+                  "const": "template_added_hydrogen"
+                }
+              },
+              "required": [
+                "role"
+              ]
+            },
+            "then": {
+              "properties": {
+                "owner_source_row_index": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "owner_pdb_serial": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "owner_pdbqt_serial": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "role": {
+                  "const": "source_heavy_atom"
+                }
+              },
+              "required": [
+                "role"
+              ]
+            },
+            "then": {
+              "properties": {
+                "owner_source_row_index": {
+                  "type": "null"
+                },
+                "owner_pdb_serial": {
+                  "type": "null"
+                },
+                "owner_pdbqt_serial": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "description": "One row per atom in the independently read receptor PDB/PDBQT output (PDB row i corresponds to PDBQT serial i). For role source_heavy_atom, source_row_index is the 1-based _atom_site row of the source heavy atom. For role template_added_hydrogen, source_row_index is the source_row_index of its owner heavy atom in the same residue, and owner_source_row_index/owner_pdb_serial/owner_pdbqt_serial identify that heavy atom explicitly."
+    },
+    "source_to_pdb": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[1-9][0-9]{0,9}$"
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "Maps each mapped source heavy atom 1-based _atom_site row index (decimal string key) to its 1-based PDB serial."
+    },
+    "source_to_pdbqt": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[1-9][0-9]{0,9}$"
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "Maps each mapped source heavy atom 1-based _atom_site row index (decimal string key) to its 1-based PDBQT serial."
+    },
+    "pdb_to_source": {
+      "type": "array",
+      "items": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 1
+      },
+      "description": "Array indexed by 0-based PDB row index (serial - 1): source_row_index for a source heavy atom, null for a template-added hydrogen."
+    },
+    "pdbqt_to_source": {
+      "type": "array",
+      "items": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 1
+      },
+      "description": "Array indexed by 0-based PDBQT row index (serial - 1): source_row_index for a source heavy atom, null for a template-added hydrogen."
+    },
+    "pdb_to_pdbqt": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "Array indexed by 0-based PDB row index: the PDBQT serial of the corresponding output atom (1-based)."
+    },
+    "hydrogen_accounting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "merged_hydrogens"
+      ],
+      "properties": {
+        "merged_hydrogens": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "owner_source_row_index",
+              "meeko_key",
+              "template_atom_name",
+              "pdbqt_atom_type"
+            ],
+            "properties": {
+              "owner_source_row_index": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "meeko_key": {
+                "type": "string"
+              },
+              "template_atom_name": {
+                "type": "string"
+              },
+              "pdbqt_atom_type": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9]{1,2}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "reason_codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/reason_code"
+      }
+    },
+    "mapping_sha256": {
+      "description": "SHA-256 of canonical JSON (UTF-8, sorted keys, separators comma/colon) of {chain_map, mappings, source_to_pdb, source_to_pdbqt, pdb_to_source, pdbqt_to_source, pdb_to_pdbqt, hydrogen_accounting}.",
+      "$ref": "#/$defs/sha256"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "mapped"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "maxItems": 0
+          },
+          "mappings": {
+            "minItems": 1
+          },
+          "outputs": {
+            "properties": {
+              "receptor_pdbqt": {
+                "$ref": "#/$defs/file_ref"
+              },
+              "receptor_pdb": {
+                "$ref": "#/$defs/file_ref"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "minItems": 1
+          },
+          "mappings": {
+            "maxItems": 0
+          },
+          "source_to_pdb": {
+            "maxProperties": 0
+          },
+          "source_to_pdbqt": {
+            "maxProperties": 0
+          },
+          "pdb_to_source": {
+            "maxItems": 0
+          },
+          "pdbqt_to_source": {
+            "maxItems": 0
+          },
+          "pdb_to_pdbqt": {
+            "maxItems": 0
+          },
+          "atom_counts": {
+            "properties": {
+              "pdb_rows": {
+                "const": 0
+              },
+              "pdbqt_rows": {
+                "const": 0
+              },
+              "mapped_source_heavy_atoms": {
+                "const": 0
+              },
+              "template_added_hydrogens_in_output": {
+                "const": 0
+              },
+              "merged_hydrogens_not_in_output": {
+                "const": 0
+              }
+            }
+          },
+          "hydrogen_accounting": {
+            "properties": {
+              "merged_hydrogens": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "rule_reference": {
+      "description": "Identity of an external record that a delegating policy depends on. content_sha256 is the SHA-256 of the exact bytes of that record.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "rule_version",
+        "content_sha256"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "pattern": "^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$",
+          "not": {
+            "enum": [
+              "latest",
+              "any",
+              "unknown",
+              "unspecified"
+            ]
+          }
+        },
+        "rule_version": {
+          "type": "string",
+          "pattern": "^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$",
+          "not": {
+            "enum": [
+              "latest",
+              "any",
+              "unknown",
+              "unspecified"
+            ]
+          }
+        },
+        "content_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "relative_path": {
+      "description": "POSIX path relative to the preparation directory: no absolute path, drive letter, backslash, empty segment, '.' or '..'.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+    },
+    "acquisition_file_ref": {
+      "description": "A frozen acquisition file relative to the acquisition directory and the SHA-256 of its exact bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "description": "Path relative to the acquisition directory, POSIX separators.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "file_ref": {
+      "description": "A preparation output file relative to the preparation directory and the SHA-256 of its exact bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relative_path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "nullable_file_ref": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/file_ref"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reason_code": {
+      "enum": [
+        "altloc_mismatch",
+        "atom_count_mismatch",
+        "chain_map_not_bijective",
+        "excluded_source_atom_present",
+        "hydrogen_owner_unresolved",
+        "index_not_closed",
+        "output_bytes_unreadable",
+        "residue_identity_mismatch",
+        "source_heavy_atom_unmapped",
+        "template_identity_mismatch",
+        "mapping_failed"
+      ]
+    }
+  }
+}

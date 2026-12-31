@@ -909,7 +909,7 @@ def test_contract3_format_pdb_atom_line_valid_boundaries_roundtrip():
     assert boundary[30:38].strip() == "-999.999"
     assert boundary[38:46].strip() == "999.999"
     assert boundary[76:78].strip() == "Zn"
-    parsed = parse_pdb_atoms(line + "\n")
+    parsed = parse_pdb_atoms(line + "\nEND\n")
     assert parsed == [
         PdbAtom(1, "CA", "ALA", "A", 1, "", 0.0, 0.0, 0.0, "C")
     ]
@@ -925,7 +925,7 @@ def test_contract3_format_pdb_atom_line_valid_boundaries_roundtrip():
         z=0.0,
         element="N",
     )
-    assert parse_pdb_atoms(negative + "\n") == [
+    assert parse_pdb_atoms(negative + "\nEND\n") == [
         PdbAtom(1, "N", "GLY", "B", -999, "", -100.0, 0.0, 0.0, "N")
     ]
 
@@ -981,9 +981,11 @@ def test_contract3_format_pdb_atom_line_rejects_invalid_fields(name, overrides):
 
 
 def test_contract3_parse_pdb_atoms_partial_batch_roundtrip():
+    # The prepared-receptor contract is ATOM rows plus one final END; TER records and
+    # a missing END are refused (see test_receptor_io_pdb_strict.py).
     first = format_pdb_atom_line(**VALID_LINE_KWARGS)
     second = format_pdb_atom_line(**{**VALID_LINE_KWARGS, "serial": 2, "resname": "GLY"})
-    text = f"{first}\nTER\n{second}\nEND\n"
+    text = f"{first}\n{second}\nEND\n"
     parsed = parse_pdb_atoms(text)
     assert [row.serial for row in parsed] == [1, 2]
     assert [row.resname for row in parsed] == ["ALA", "GLY"]
@@ -1011,6 +1013,10 @@ def test_contract3_parse_pdb_atoms_rejects_malformed():
         "truncated-line": line[:40] + "\n",
         "text-after-end": line + "\nEND\n" + second + "\n",
         "unknown-line": line + "\nREMARK hi\n",
+        "missing-end": line + "\n",
+        "ter-between-atoms": line + "\nTER\n" + second + "\nEND\n",
+        "ter-garbage": line + "\nTER NOT A REAL RECORD\n" + second + "\nEND\n",
+        "ter-instead-of-end": line + "\nTER\n",
     }
     for text in cases.values():
         with pytest.raises(ValueError):

@@ -1110,7 +1110,8 @@
         "score_abs",
         "pose_heavy_atom_rmsd_angstrom",
         "prepared_coordinate_angstrom",
-        "pose_coordinate_angstrom"
+        "pose_coordinate_angstrom",
+        "receptor_output_coordinate_angstrom"
       ],
       "properties": {
         "score_abs": {
@@ -1123,6 +1124,10 @@
           "$ref": "#/$defs/positive_number"
         },
         "pose_coordinate_angstrom": {
+          "$ref": "#/$defs/positive_number"
+        },
+        "receptor_output_coordinate_angstrom": {
+          "description": "Euclidean distance in angstrom between the independently re-read coordinates of the same atom in the receptor PDB and PDBQT outputs. Must be strictly less than 0.001 so a one-tick (0.001 angstrom) difference in the three-decimal coordinate files can never pass. This is a format property of the fixed outputs, not a G11 scientific value.",
           "$ref": "#/$defs/positive_number"
         }
       }

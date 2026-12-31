@@ -1,0 +1,2240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_receptor_cross_check.schema.json",
+  "title": "Dock receptor cross-check record",
+  "description": "Item-by-item cross-check of one receptor atom mapping record against independent reads of the receptor PDB and PDBQT outputs. Eight named checks and a separate coordinate comparison each retain their own verdict, reason codes, differences and evidence. A check is passed only when every evaluated comparison agrees, failed when any evaluated comparison disagrees, and not_evaluable when required evidence cannot be evaluated and nothing evaluated disagrees. Overall status is passed only when all eight checks and the coordinate comparison pass, failed when any of them fails, and otherwise not_evaluable. This report records structural and coordinate comparisons for synthetic development; it is not binding evidence, does not establish biological validation, and does not replace runtime replay against the bound mapping and output bytes. Reason-code sorting and derivation of the top-level union are runtime checks.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "receptor_id",
+    "assembly_id",
+    "protocol_id",
+    "status",
+    "reason_codes",
+    "source",
+    "receptor_template_rule",
+    "outputs",
+    "mapping_sha256",
+    "tolerances",
+    "coordinates",
+    "checks",
+    "notes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "receptor_id": {
+      "description": "Existing receptor contract: REC- plus 12 lower-case hex digits, shared with receptor records and preparation task rows.",
+      "type": "string",
+      "pattern": "^REC-[0-9a-f]{12}$"
+    },
+    "assembly_id": {
+      "description": "Assembly identifier selected by G10; non-empty single-line text.",
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "protocol_id": {
+      "description": "Content-derived identifier of the locked G11 preparation protocol: PROT- plus the full 64 lower-case hex digits of its SHA-256.",
+      "type": "string",
+      "pattern": "^PROT-[0-9a-f]{64}$"
+    },
+    "status": {
+      "enum": [
+        "passed",
+        "failed",
+        "not_evaluable"
+      ]
+    },
+    "reason_codes": {
+      "description": "Sorted union over the eight checks and the coordinate comparison, in the enum order of reason_code. Deriving this union, sorting it, and checking that it equals the union are runtime checks.",
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 0,
+      "items": {
+        "$ref": "#/$defs/reason_code"
+      }
+    },
+    "source": {
+      "description": "The frozen acquisition record and mmCIF file from which the receptor coordinates were read.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "acquisition_id",
+        "acquisition_record_sha256",
+        "structure_file",
+        "model_count",
+        "requires_symmetry_expansion"
+      ],
+      "properties": {
+        "acquisition_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "acquisition_record_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "structure_file": {
+          "$ref": "#/$defs/acquisition_file_ref"
+        },
+        "model_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "requires_symmetry_expansion": {
+          "type": "boolean"
+        }
+      }
+    },
+    "receptor_template_rule": {
+      "$ref": "#/$defs/rule_reference"
+    },
+    "outputs": {
+      "description": "Cross-checked outputs relative to the preparation directory with SHA-256 values of their exact bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "receptor_pdbqt",
+        "receptor_pdb"
+      ],
+      "properties": {
+        "receptor_pdbqt": {
+          "$ref": "#/$defs/nullable_file_ref"
+        },
+        "receptor_pdb": {
+          "$ref": "#/$defs/nullable_file_ref"
+        }
+      }
+    },
+    "mapping_sha256": {
+      "description": "The paired receptor atom mapping record's mapping_sha256: SHA-256 of the canonical JSON of {chain_map, mappings, source_to_pdb, source_to_pdbqt, pdb_to_source, pdbqt_to_source, pdb_to_pdbqt, hydrogen_accounting}.",
+      "$ref": "#/$defs/sha256"
+    },
+    "tolerances": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_coordinate_angstrom",
+        "output_coordinate_angstrom"
+      ],
+      "properties": {
+        "source_coordinate_angstrom": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "output_coordinate_angstrom": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 0.001
+        }
+      }
+    },
+    "coordinates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verdict",
+        "reason_codes",
+        "differences",
+        "compared_atoms",
+        "max_source_to_pdb_angstrom",
+        "max_source_to_pdbqt_angstrom",
+        "max_pdb_to_pdbqt_angstrom",
+        "declared_source_tolerance_angstrom",
+        "declared_output_tolerance_angstrom"
+      ],
+      "properties": {
+        "verdict": {
+          "enum": [
+            "passed",
+            "failed",
+            "not_evaluable"
+          ]
+        },
+        "reason_codes": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/reason_code"
+          }
+        },
+        "differences": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 50,
+          "items": {
+            "type": "string"
+          }
+        },
+        "compared_atoms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_source_to_pdb_angstrom": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_source_to_pdbqt_angstrom": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_pdb_to_pdbqt_angstrom": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "declared_source_tolerance_angstrom": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "declared_output_tolerance_angstrom": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "passed"
+              }
+            },
+            "required": [
+              "verdict"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason_codes": {
+                "maxItems": 0
+              },
+              "differences": {
+                "maxItems": 0
+              },
+              "compared_atoms": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "max_source_to_pdb_angstrom": {
+                "type": "number"
+              },
+              "max_source_to_pdbqt_angstrom": {
+                "type": "number"
+              },
+              "max_pdb_to_pdbqt_angstrom": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "failed"
+              }
+            },
+            "required": [
+              "verdict"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason_codes": {
+                "minItems": 1
+              },
+              "differences": {
+                "minItems": 1
+              }
+            },
+            "anyOf": [
+              {
+                "properties": {
+                  "max_source_to_pdb_angstrom": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "max_source_to_pdb_angstrom"
+                ]
+              },
+              {
+                "properties": {
+                  "max_source_to_pdbqt_angstrom": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "max_source_to_pdbqt_angstrom"
+                ]
+              },
+              {
+                "properties": {
+                  "max_pdb_to_pdbqt_angstrom": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "max_pdb_to_pdbqt_angstrom"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "not_evaluable"
+              }
+            },
+            "required": [
+              "verdict"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason_codes": {
+                "minItems": 1
+              },
+              "differences": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_heavy_atom_bijection",
+        "index_closure",
+        "residue_component_identity",
+        "altloc_consistency",
+        "hydrogen_owners_and_merge_counts",
+        "template_identity",
+        "atom_counts",
+        "coordinate_comparison"
+      ],
+      "properties": {
+        "source_heavy_atom_bijection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "reason_codes",
+            "differences",
+            "difference_count",
+            "evidence"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "passed",
+                "failed",
+                "not_evaluable"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/reason_code"
+              }
+            },
+            "differences": {
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 50,
+              "items": {
+                "type": "string"
+              }
+            },
+            "difference_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source_heavy_atoms",
+                "mapped_source_heavy_atoms",
+                "pdb_rows",
+                "pdbqt_rows",
+                "excluded_source_atoms"
+              ],
+              "properties": {
+                "source_heavy_atoms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "mapped_source_heavy_atoms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "pdb_rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "pdbqt_rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "excluded_source_atoms": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "maxItems": 0
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "minItems": 1
+                  },
+                  "difference_count": {
+                    "minimum": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "index_closure": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "reason_codes",
+            "differences",
+            "difference_count",
+            "evidence"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "passed",
+                "failed",
+                "not_evaluable"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/reason_code"
+              }
+            },
+            "differences": {
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 50,
+              "items": {
+                "type": "string"
+              }
+            },
+            "difference_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "forward_index_entries",
+                "reverse_index_entries",
+                "pdb_rows",
+                "pdbqt_rows"
+              ],
+              "properties": {
+                "forward_index_entries": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "reverse_index_entries": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "pdb_rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "pdbqt_rows": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "maxItems": 0
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "minItems": 1
+                  },
+                  "difference_count": {
+                    "minimum": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "residue_component_identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "reason_codes",
+            "differences",
+            "difference_count",
+            "evidence"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "passed",
+                "failed",
+                "not_evaluable"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/reason_code"
+              }
+            },
+            "differences": {
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 50,
+              "items": {
+                "type": "string"
+              }
+            },
+            "difference_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "chain_map_entries",
+                "compared_rows",
+                "mismatches_sampled"
+              ],
+              "properties": {
+                "chain_map_entries": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "compared_rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "mismatches_sampled": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "maxItems": 0
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "minItems": 1
+                  },
+                  "difference_count": {
+                    "minimum": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "altloc_consistency": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "reason_codes",
+            "differences",
+            "difference_count",
+            "evidence"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "passed",
+                "failed",
+                "not_evaluable"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/reason_code"
+              }
+            },
+            "differences": {
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 50,
+              "items": {
+                "type": "string"
+              }
+            },
+            "difference_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "compared_rows",
+                "nonblank_output_altlocs"
+              ],
+              "properties": {
+                "compared_rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "nonblank_output_altlocs": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "maxItems": 0
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "minItems": 1
+                  },
+                  "difference_count": {
+                    "minimum": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "hydrogen_owners_and_merge_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "reason_codes",
+            "differences",
+            "difference_count",
+            "evidence"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "passed",
+                "failed",
+                "not_evaluable"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/reason_code"
+              }
+            },
+            "differences": {
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 50,
+              "items": {
+                "type": "string"
+              }
+            },
+            "difference_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "template_added_hydrogens_in_output",
+                "merged_hydrogens_not_in_output",
+                "owners_resolved"
+              ],
+              "properties": {
+                "template_added_hydrogens_in_output": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "merged_hydrogens_not_in_output": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "owners_resolved": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "maxItems": 0
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "minItems": 1
+                  },
+                  "difference_count": {
+                    "minimum": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "template_identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "reason_codes",
+            "differences",
+            "difference_count",
+            "evidence"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "passed",
+                "failed",
+                "not_evaluable"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/reason_code"
+              }
+            },
+            "differences": {
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 50,
+              "items": {
+                "type": "string"
+              }
+            },
+            "difference_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "compared_residues",
+                "residues_with_template"
+              ],
+              "properties": {
+                "compared_residues": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "residues_with_template": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "maxItems": 0
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "minItems": 1
+                  },
+                  "difference_count": {
+                    "minimum": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "atom_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "reason_codes",
+            "differences",
+            "difference_count",
+            "evidence"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "passed",
+                "failed",
+                "not_evaluable"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/reason_code"
+              }
+            },
+            "differences": {
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 50,
+              "items": {
+                "type": "string"
+              }
+            },
+            "difference_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source_heavy_atoms",
+                "pdb_rows",
+                "pdbqt_rows",
+                "template_added_hydrogens_in_output"
+              ],
+              "properties": {
+                "source_heavy_atoms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "pdb_rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "pdbqt_rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "template_added_hydrogens_in_output": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "maxItems": 0
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "minItems": 1
+                  },
+                  "difference_count": {
+                    "minimum": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "coordinate_comparison": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "reason_codes",
+            "differences",
+            "difference_count",
+            "evidence"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "passed",
+                "failed",
+                "not_evaluable"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/reason_code"
+              }
+            },
+            "differences": {
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 50,
+              "items": {
+                "type": "string"
+              }
+            },
+            "difference_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "compared_source_to_pdb",
+                "compared_source_to_pdbqt",
+                "compared_pdb_to_pdbqt",
+                "max_source_to_pdb_angstrom",
+                "max_source_to_pdbqt_angstrom",
+                "max_pdb_to_pdbqt_angstrom"
+              ],
+              "properties": {
+                "compared_source_to_pdb": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "compared_source_to_pdbqt": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "compared_pdb_to_pdbqt": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "max_source_to_pdb_angstrom": {
+                  "oneOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "max_source_to_pdbqt_angstrom": {
+                  "oneOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "max_pdb_to_pdbqt_angstrom": {
+                  "oneOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "maxItems": 0
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "minItems": 1
+                  },
+                  "difference_count": {
+                    "minimum": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason_codes": {
+                    "minItems": 1
+                  },
+                  "differences": {
+                    "maxItems": 0
+                  },
+                  "difference_count": {
+                    "const": 0
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 0,
+      "maxItems": 50,
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "passed"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "maxItems": 0
+          },
+          "checks": {
+            "properties": {
+              "source_heavy_atom_bijection": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "index_closure": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "residue_component_identity": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "altloc_consistency": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "hydrogen_owners_and_merge_counts": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "template_identity": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "atom_counts": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "coordinate_comparison": {
+                "properties": {
+                  "verdict": {
+                    "const": "passed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              }
+            }
+          },
+          "coordinates": {
+            "properties": {
+              "verdict": {
+                "const": "passed"
+              }
+            },
+            "required": [
+              "verdict"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "failed"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "minItems": 1
+          }
+        },
+        "anyOf": [
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "source_heavy_atom_bijection": {
+                    "properties": {
+                      "verdict": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "index_closure": {
+                    "properties": {
+                      "verdict": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "residue_component_identity": {
+                    "properties": {
+                      "verdict": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "altloc_consistency": {
+                    "properties": {
+                      "verdict": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "hydrogen_owners_and_merge_counts": {
+                    "properties": {
+                      "verdict": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "template_identity": {
+                    "properties": {
+                      "verdict": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "atom_counts": {
+                    "properties": {
+                      "verdict": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "coordinate_comparison": {
+                    "properties": {
+                      "verdict": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "coordinates": {
+                "properties": {
+                  "verdict": {
+                    "const": "failed"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              }
+            },
+            "required": [
+              "coordinates"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "not_evaluable"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "minItems": 1
+          },
+          "checks": {
+            "properties": {
+              "source_heavy_atom_bijection": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "passed",
+                      "not_evaluable"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "index_closure": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "passed",
+                      "not_evaluable"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "residue_component_identity": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "passed",
+                      "not_evaluable"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "altloc_consistency": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "passed",
+                      "not_evaluable"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "hydrogen_owners_and_merge_counts": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "passed",
+                      "not_evaluable"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "template_identity": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "passed",
+                      "not_evaluable"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "atom_counts": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "passed",
+                      "not_evaluable"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              },
+              "coordinate_comparison": {
+                "properties": {
+                  "verdict": {
+                    "enum": [
+                      "passed",
+                      "not_evaluable"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              }
+            }
+          },
+          "coordinates": {
+            "properties": {
+              "verdict": {
+                "enum": [
+                  "passed",
+                  "not_evaluable"
+                ]
+              }
+            },
+            "required": [
+              "verdict"
+            ]
+          }
+        },
+        "anyOf": [
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "source_heavy_atom_bijection": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_evaluable"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "index_closure": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_evaluable"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "residue_component_identity": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_evaluable"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "altloc_consistency": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_evaluable"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "hydrogen_owners_and_merge_counts": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_evaluable"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "template_identity": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_evaluable"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "atom_counts": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_evaluable"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "checks": {
+                "properties": {
+                  "coordinate_comparison": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_evaluable"
+                      }
+                    },
+                    "required": [
+                      "verdict"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "coordinates": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_evaluable"
+                  }
+                },
+                "required": [
+                  "verdict"
+                ]
+              }
+            },
+            "required": [
+              "coordinates"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "rule_reference": {
+      "description": "Identity of an external record that a delegating policy depends on. content_sha256 is the SHA-256 of the exact bytes of that record.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "rule_version",
+        "content_sha256"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "pattern": "^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$",
+          "not": {
+            "enum": [
+              "latest",
+              "any",
+              "unknown",
+              "unspecified"
+            ]
+          }
+        },
+        "rule_version": {
+          "type": "string",
+          "pattern": "^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$",
+          "not": {
+            "enum": [
+              "latest",
+              "any",
+              "unknown",
+              "unspecified"
+            ]
+          }
+        },
+        "content_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "relative_path": {
+      "description": "POSIX path relative to the preparation directory: no absolute path, drive letter, backslash, empty segment, '.' or '..'.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+    },
+    "acquisition_file_ref": {
+      "description": "A frozen acquisition file relative to the acquisition directory and the SHA-256 of its exact bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "description": "Path relative to the acquisition directory, POSIX separators.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "file_ref": {
+      "description": "A preparation output file relative to the preparation directory and the SHA-256 of its exact bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relative_path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "nullable_file_ref": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/file_ref"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reason_code": {
+      "description": "Closed reason-code enum in the canonical order used by the top-level sorted union.",
+      "enum": [
+        "altloc_mismatch",
+        "atom_count_mismatch",
+        "chain_map_not_bijective",
+        "coordinate_mismatch_pdb_to_pdbqt",
+        "coordinate_mismatch_source_to_pdb",
+        "coordinate_mismatch_source_to_pdbqt",
+        "excluded_source_atom_present",
+        "hydrogen_owner_unresolved",
+        "index_not_closed",
+        "mapping_record_invalid",
+        "output_bytes_unreadable",
+        "residue_identity_mismatch",
+        "source_heavy_atom_unmapped",
+        "template_identity_mismatch",
+        "mapping_failed",
+        "tolerance_invalid"
+      ]
+    }
+  }
+}
