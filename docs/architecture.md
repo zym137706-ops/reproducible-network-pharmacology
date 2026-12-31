@@ -398,6 +398,14 @@ Current release gates and boundaries:
   the bound protonation bundle's template catalog without mixing conformers.
   Its four residue arrays mirror `dock_receptor_preparation` verbatim for M3.4.7;
   `decided` is not `prepared` and no PDB/PDBQT output is produced (M3.4.5).
+  M3.4.4.1 hardening keeps any matched-but-unusable protonation template on a
+  non-required residue blocking (`protonation_template_unavailable` instead of a
+  silent missing assignment row), raises `InputError` with file and 1-based
+  `atom_site[i]` index on malformed non-protein atom rows instead of skipping
+  them, rejects non-path `directory` arguments and non-canonical UniProt
+  `accession` or non-UTF-8-encodable `assembly_id` strings with `InputError`, and
+  escapes lone surrogate keys via `rnp.errors.safe_text` in numeric/schema error
+  paths so `as_json_error` output always encodes as strict UTF-8.
   Neither M3.4.2, M3.4.3 nor M3.4.4 links its record through `check_links` yet (M3.4.7).
   No docking,
   redocking or pose-QC commands are implemented. The optional

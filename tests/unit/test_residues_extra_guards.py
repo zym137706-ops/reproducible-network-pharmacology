@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 from pathlib import Path
 
 import dock_residue_support as fx
@@ -16,7 +17,8 @@ from rnp.docking import (
     replay_residue_decisions,
     residue_decision_problems,
 )
-from rnp.errors import InputError
+from rnp.docking.residues import _collect_nonprotein_heavy
+from rnp.errors import InputError, as_json_error
 
 VALIDATOR = Draft202012Validator(load_schema("dock_residue_decisions"))
 
@@ -193,3 +195,339 @@ def test_semantic_guards_reject_schema_valid_inconsistent_records(tmp_path, case
         assert any(expected_fragment in detail for detail in problems)
     with pytest.raises(InputError):
         replay_residue_decisions(directory, **kw, candidate=record)
+
+
+def _kw_with(directory, protocol=None, rules=None):
+    kw = fx.default_inputs(directory)
+    if protocol is not None:
+        kw["protocol"] = protocol
+    if rules is not None:
+        kw["rule_bytes"] = rules
+    comp_kw = {
+        name: kw[name]
+        for name in (
+            "pdb_id",
+            "accession",
+            "assembly_id",
+            "receptor_id",
+            "protocol",
+            "rule_bytes",
+            "component_classes",
+            "control_comp_id",
+            "control_label_asym_id",
+        )
+    }
+    kw["component_candidate"] = decide_components(directory, **comp_kw).record
+    return kw
+
+
+def _assert_utf8_safe_input_error(excinfo):
+    error = excinfo.value
+    assert isinstance(error, InputError)
+    json.dumps(as_json_error(error), ensure_ascii=False).encode("utf-8")
+    error.render().encode("utf-8")
+
+
+# --- M3.4.4.1 B1: explicit protonation rule hits must never be silently dropped ------------------
+
+
+@pytest.mark.parametrize(("label", "seq", "comp"), [("A", 2, "TYR"), ("B", 2, "VAL")])
+@pytest.mark.parametrize("mode", ["missing_catalog", "comp_id_mismatch", "locked_map_fallback"])
+def test_nonrequired_explicit_protonation_bad_template_blocks(
+    tmp_path, label, seq, comp, mode
+):
+    directory = fx.frozen_directory(tmp_path)
+    policy = "locked_template_map" if mode == "locked_map_fallback" else "explicit_per_residue"
+    protocol = fx.residue_protocol(protonation_policy=policy)
+    pdoc = fx.residue_rule_documents()["protonation"]
+    template_name = "NO_SUCH_TPL"
+    if mode == "comp_id_mismatch":
+        template_name = "ALA-ONLY-T"
+        pdoc["templates"].append(
+            {
+                "template_id": template_name,
+                "comp_id": "ALA",
+                "heavy_atoms": ["N", "CA", "C", "O", "CB"],
+            }
+        )
+    if mode == "locked_map_fallback":
+        pdoc["comp_id_rules"] = [
+            row for row in pdoc["comp_id_rules"] if row["comp_id"] != comp
+        ]
+        pdoc["comp_id_rules"].append({"comp_id": comp, "template": template_name})
+    else:
+        pdoc["instance_rules"].append(
+            {
+                "label_asym_id": label,
+                "entity_seq_id": seq,
+                "comp_id": comp,
+                "template": template_name,
+            }
+        )
+    protocol, rules = fx.with_bound_rule(
+        protocol, fx.rule_bytes(), "protonation", fx.canonical_json_bytes(pdoc)
+    )
+    kw = _kw_with(directory, protocol, rules)
+    result = decide_residues(directory, **kw)
+    assert result.status == "blocked"
+    assert "protonation_template_unavailable" in result.record["reason_codes"]
+    assert result.record["missing_atom_residues"] == []
+    assert all(
+        not (row["label_asym_id"] == label and row["entity_seq_id"] == seq)
+        for row in result.record["protonation_assignments"]
+    )
+    assert any(template_name in problem for problem in result.problems)
+    replayed = replay_residue_decisions(directory, **kw, candidate=result)
+    assert replayed.record == result.record
+    assert replayed.problems == result.problems
+
+
+@pytest.mark.parametrize("use_comp_rule", [False, True])
+def test_nonrequired_valid_rule_hit_assigns_and_no_rule_hit_still_decides(
+    tmp_path, use_comp_rule
+):
+    directory = fx.frozen_directory(tmp_path)
+    policy = "locked_template_map" if use_comp_rule else "explicit_per_residue"
+    protocol = fx.residue_protocol(protonation_policy=policy)
+    pdoc = fx.residue_rule_documents()["protonation"]
+    val_heavy = sorted(
+        {
+            parts[2]
+            for line in fx.mmcif_text().splitlines()
+            for parts in [line.split()]
+            if len(parts) > 5
+            and parts[0] == "ATOM"
+            and parts[5] == "VAL"
+            and parts[3].upper() not in ("H", "D")
+        }
+    )
+    assert len(val_heavy) == 7
+    pdoc["templates"].append(
+        {"template_id": "VAL-VALID-T", "comp_id": "VAL", "heavy_atoms": val_heavy}
+    )
+    pdoc["comp_id_rules"] = [
+        row for row in pdoc["comp_id_rules"] if row["comp_id"] != "VAL"
+    ]
+    pdoc["comp_id_rules"].append({"comp_id": "VAL", "template": "VAL-VALID-T"})
+    pdoc["instance_rules"].append(
+        {
+            "label_asym_id": "B",
+            "entity_seq_id": 2,
+            "comp_id": "VAL",
+            "template": "VAL-VALID-T",
+        }
+    )
+    protocol, rules = fx.with_bound_rule(
+        protocol, fx.rule_bytes(), "protonation", fx.canonical_json_bytes(pdoc)
+    )
+    kw = _kw_with(directory, protocol, rules)
+    result = decide_residues(directory, **kw)
+    assert result.status == "decided", result.problems
+    assigned = {
+        (row["label_asym_id"], row["entity_seq_id"]): row["template"]
+        for row in result.record["protonation_assignments"]
+    }
+    assert assigned[("B", 2)] == "VAL-VALID-T"
+    assert ("A", 5) not in assigned  # non-required SER has no rule hit
+    assert replay_residue_decisions(directory, **kw, candidate=result).record == result.record
+
+
+# --- M3.4.4.1 B2: non-protein atom rows must fail explicitly on malformed fields ----------------
+
+_COF_TOKEN_INDEX = {
+    "label_atom_id": 2,
+    "type_symbol": 3,
+    "label_alt_id": 4,
+    "auth_seq_id": 10,
+    "pdbx_PDB_ins_code": 11,
+}
+
+
+@pytest.mark.parametrize(
+    ("field", "bad_value", "extra_row"),
+    [
+        ("type_symbol", "??", True),
+        ("type_symbol", ".", True),
+        ("type_symbol", "??", False),
+        ("label_atom_id", "TOOLONGATOMNAME", True),
+        ("label_atom_id", "?", True),
+        ("label_alt_id", "AB", True),
+        ("label_alt_id", "AB", False),
+    ],
+)
+def test_malformed_nonprotein_atom_rows_raise_input_error(
+    tmp_path, field, bad_value, extra_row
+):
+    directory = fx.frozen_directory(tmp_path)
+    lines = fx.mmcif_text().splitlines()
+    src_idx = next(
+        i
+        for i, line in enumerate(lines)
+        if line.startswith("HETATM")
+        and len(line.split()) > 6
+        and line.split()[5] == "COF"
+        and line.split()[6] == "K"
+        and line.split()[2] == "O1"
+    )
+    col = _COF_TOKEN_INDEX[field]
+    if extra_row:
+        clone = lines[src_idx].split()
+        clone[1] = str(int(clone[1]) + 500)
+        clone[2] = "X9" if field != "label_atom_id" else clone[2]
+        clone[col] = bad_value
+        lines.insert(src_idx + 1, " ".join(clone))
+    else:
+        edited = lines[src_idx].split()
+        edited[col] = bad_value
+        lines[src_idx] = " ".join(edited)
+    raw = ("\n".join(lines) + "\n").encode("utf-8")
+    fx.sync_structure_bytes(directory, raw)
+    kw = _kw_with(directory)
+    source_file = kw["component_candidate"]["source"]["structure_file"]["file"]
+
+    with pytest.raises(InputError) as caught_decide:
+        decide_residues(directory, **kw)
+    _assert_utf8_safe_input_error(caught_decide)
+    assert f"{source_file}: atom_site[" in caught_decide.value.message
+    assert f".{field}:" in caught_decide.value.message
+
+    with pytest.raises(InputError) as caught_replay:
+        replay_residue_decisions(directory, **kw, candidate={})
+    _assert_utf8_safe_input_error(caught_replay)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "field"),
+    [
+        ({"label_atom_id": "TOOLONGATOMNAME"}, "label_atom_id"),
+        ({"type_symbol": "??"}, "type_symbol"),
+        ({"label_alt_id": "AB"}, "label_alt_id"),
+        ({"auth_seq_id": "abc"}, "auth_seq_id"),
+        ({"pdbx_pdb_ins_code": "12"}, "pdbx_PDB_ins_code"),
+        ({"auth_asym_id": None}, "auth_asym_id"),
+    ],
+)
+def test_collect_nonprotein_heavy_rejects_invalid_fields_without_mutating(
+    overrides, field
+):
+    base = {
+        "auth_asym_id": "K",
+        "auth_seq_id": "301",
+        "label_alt_id": ".",
+        "pdbx_pdb_ins_code": "?",
+        "label_atom_id": "C1",
+        "type_symbol": "C",
+    }
+    base.update(overrides)
+    info: dict = {}
+    with pytest.raises(InputError) as caught:
+        _collect_nonprotein_heavy(base, "K", info, "structure.cif", 42)
+    _assert_utf8_safe_input_error(caught)
+    assert f"structure.cif: atom_site[42].{field}:" in caught.value.message
+    assert info == {}
+
+
+def test_collect_nonprotein_heavy_rejects_non_string_label_asym_id():
+    info: dict = {}
+    with pytest.raises(InputError) as caught:
+        _collect_nonprotein_heavy({}, None, info, "structure.cif", 7)
+    _assert_utf8_safe_input_error(caught)
+    assert "atom_site[7].label_asym_id" in caught.value.message
+    assert info == {}
+
+
+# --- M3.4.4.1 R1-R3: boundary inputs and surrogate diagnostics ----------------------------------
+
+
+@pytest.mark.parametrize("bad_directory", [None, 123, ["x"], {"a": 1}, 4.5])
+def test_non_path_directory_is_input_error_on_decide_and_replay(tmp_path, bad_directory):
+    directory = fx.frozen_directory(tmp_path)
+    kw = fx.default_inputs(directory)
+    with pytest.raises(InputError) as caught_decide:
+        decide_residues(bad_directory, **kw)
+    _assert_utf8_safe_input_error(caught_decide)
+    with pytest.raises(InputError) as caught_replay:
+        replay_residue_decisions(bad_directory, **kw, candidate={})
+    _assert_utf8_safe_input_error(caught_replay)
+
+
+def test_bad_fspath_directory_is_input_error():
+    class BadPathLike:
+        def __fspath__(self):
+            return 123
+
+    with pytest.raises(InputError) as caught:
+        from rnp.receptors.frozen import open_acquisition
+
+        open_acquisition(BadPathLike())
+    _assert_utf8_safe_input_error(caught)
+
+
+def test_surrogate_directory_and_accession_are_utf8_safe_input_errors(tmp_path):
+    from rnp.receptors.frozen import open_acquisition
+
+    directory = fx.frozen_directory(tmp_path)
+    kw = fx.default_inputs(directory)
+    with pytest.raises(InputError) as caught_dir:
+        decide_residues("\ud800", **kw)
+    _assert_utf8_safe_input_error(caught_dir)
+    with pytest.raises(InputError) as caught_open:
+        open_acquisition("\ud800")
+    _assert_utf8_safe_input_error(caught_open)
+
+    for kwargs in ({"accession": "\ud800"}, {"accession": "P00918\udc80"}):
+        with pytest.raises(InputError) as caught_acc:
+            decide_residues(directory, **{**kw, **kwargs})
+        _assert_utf8_safe_input_error(caught_acc)
+
+    with pytest.raises(InputError) as caught_item:
+        open_acquisition(directory).item(fx.PDB_ID, "\ud800")
+    _assert_utf8_safe_input_error(caught_item)
+
+
+@pytest.mark.parametrize("field", ["assembly_id", "pdb_id"])
+def test_surrogate_identity_strings_are_utf8_safe_input_errors(tmp_path, field):
+    directory = fx.frozen_directory(tmp_path)
+    kw = fx.default_inputs(directory)
+    with pytest.raises(InputError) as caught:
+        decide_residues(directory, **{**kw, field: "1\ud800"})
+    _assert_utf8_safe_input_error(caught)
+
+
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), 10**400])
+@pytest.mark.parametrize("where", ["top", "nested"])
+def test_replay_surrogate_key_numeric_problems_are_utf8_safe(
+    tmp_path, bad_value, where
+):
+    directory = fx.frozen_directory(tmp_path)
+    kw = fx.default_inputs(directory)
+    result = decide_residues(directory, **kw)
+    cand = copy.deepcopy(result.record)
+    if where == "top":
+        cand["\ud800"] = bad_value
+    else:
+        cand["protonation_assignments"][0]["\udfff"] = bad_value
+    with pytest.raises(InputError) as caught:
+        replay_residue_decisions(directory, **kw, candidate=cand)
+    _assert_utf8_safe_input_error(caught)
+
+
+def test_protocol_surrogate_numeric_details_are_utf8_safe(tmp_path):
+    directory = fx.frozen_directory(tmp_path)
+    kw = fx.default_inputs(directory)
+    p_bad = copy.deepcopy(kw["protocol"])
+    p_bad["\ud800"] = float("nan")
+    with pytest.raises(InputError) as caught_protocol:
+        decide_residues(directory, **{**kw, "protocol": p_bad})
+    _assert_utf8_safe_input_error(caught_protocol)
+
+
+def test_candidate_surrogate_pattern_value_error_is_utf8_safe(tmp_path):
+    directory = fx.frozen_directory(tmp_path)
+    kw = fx.default_inputs(directory)
+    result = decide_residues(directory, **kw)
+    cand = copy.deepcopy(result.record)
+    cand["pdb_id"] = "\ud800"
+    with pytest.raises(InputError) as caught_schema:
+        replay_residue_decisions(directory, **kw, candidate=cand)
+    _assert_utf8_safe_input_error(caught_schema)

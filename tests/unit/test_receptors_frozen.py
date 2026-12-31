@@ -202,3 +202,26 @@ def test_an_item_lookup_with_unprintable_identifiers_is_refused(tmp_path):
         acquisition.item("9ZZZ", 10**5000)
     assert "does not contain 9ZZZ:<int outside printable range>" in caught.value.message
     assert caught.value.details == ["9ZZZ:P00918"]
+
+
+@pytest.mark.parametrize("bad_directory", [None, 123, ["x"], b"bytes-dir", 2.5])
+def test_open_acquisition_rejects_non_path_directories_as_input_errors(bad_directory):
+    from rnp.errors import as_json_error
+
+    with pytest.raises(InputError) as caught:
+        open_acquisition(bad_directory)
+    json.dumps(as_json_error(caught.value), ensure_ascii=False).encode("utf-8")
+
+
+def test_open_acquisition_and_item_reject_lone_surrogates_with_utf8_errors(tmp_path):
+    from rnp.errors import as_json_error
+
+    out = freeze(tmp_path, BASE)
+    for call in (
+        lambda: open_acquisition("\ud800"),
+        lambda: open_acquisition(out).item("9ZZZ", "\ud800"),
+        lambda: open_acquisition(out).item("\ud800", "P00918"),
+    ):
+        with pytest.raises(InputError) as caught:
+            call()
+        json.dumps(as_json_error(caught.value), ensure_ascii=False).encode("utf-8")

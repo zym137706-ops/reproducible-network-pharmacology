@@ -10,13 +10,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from ..acquire.endpoints import ROLE_ENTRY, ROLE_GRAPHQL, ROLE_MMCIF, ROLE_UNIPROT
 from ..acquire.freeze import RECORD_FILENAME, verify_acquisition
-from ..errors import InputError, describe
+from ..errors import InputError, describe, safe_text
 from .mmcif import Block, MmcifError, read_mmcf
 
 #: The mmCIF categories and tags the receptor check reads (lower case, without the underscore);
@@ -118,8 +119,8 @@ class FrozenFiles:
 
 
 def _identifier(value: object) -> str:
-    """Keep the plain spelling of a string identifier; describe anything else safely."""
-    return value if isinstance(value, str) else describe(value)
+    """Keep the plain spelling of a UTF-8 string identifier; describe anything else safely."""
+    return safe_text(value) if isinstance(value, str) else describe(value)
 
 
 class Acquisition:
@@ -213,7 +214,23 @@ class Acquisition:
 
 def open_acquisition(directory) -> Acquisition:
     """Verify a frozen directory against its record and refuse anything but a complete run."""
-    root = Path(directory)
+    if not isinstance(directory, (str, os.PathLike)):
+        raise InputError(
+            "directory: expected a filesystem path string or os.PathLike object, "
+            f"got {describe(directory)}"
+        )
+    try:
+        root = Path(directory)
+    except (TypeError, ValueError, OSError) as error:
+        raise InputError(
+            "directory: cannot be interpreted as a filesystem path",
+            details=[safe_text(str(error))],
+        ) from error
+    if safe_text(str(root)) != str(root):
+        raise InputError(
+            "directory: path contains lone surrogates that cannot be encoded as UTF-8",
+            details=[safe_text(str(root))],
+        )
     problems = verify_acquisition(root)
     if problems:
         raise InputError(
