@@ -336,6 +336,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   and 564 M3.4.4 tests across six files; no PDB/PDBQT output, no Meeko/RDKit
   import, no disk write, no `check_links` integration (M3.4.7), no command,
   no dependency, no Vina, no G11 freeze, no real-system preparation.
+- Harden M3.4.4 (M3.4.4.1, unreleased) without changing schemas, reason-code
+  vocabularies or supported policies. A non-required standard residue whose
+  matched protonation rule points to a missing-catalog or `comp_id`-mismatched
+  template (or a template lacking heavy atoms) now blocks with
+  `protonation_template_unavailable` instead of silently emitting a `decided`
+  record with no assignment row for that residue (only non-required residues
+  with no rule match omit protonation without reporting that reason). Non-protein
+  `atom_site` rows with malformed `label_atom_id`, `type_symbol`, `label_alt_id`,
+  `auth_seq_id` or `pdbx_PDB_ins_code` now raise `InputError` naming the structure
+  file and 1-based `atom_site[i].<field>` instead of being silently skipped.
+  `open_acquisition` refuses non-path `directory` values and lone-surrogate paths
+  with `InputError` (never a bare `TypeError` or non-UTF-8 error message), and
+  `enumerate_assembly` checks canonical UniProt `accession` format and
+  UTF-8-encodable `assembly_id` before I/O. `rnp.errors` adds `safe_text` for
+  numeric- and schema-error path rendering so surrogate object keys in untrusted
+  candidates or protocols still yield UTF-8-encodable `InputError`/`ConfigError`
+  JSON details. Adds 62 regression tests; no new dependency or command.
 - Add the M3.4.3 per-instance component decision and replay library
   (`rnp.docking.components`, with semantic guards in
   `rnp.docking._component_decisions`, all exported from `rnp.docking`:

@@ -13,7 +13,7 @@ import jsonschema
 import yaml
 from jsonschema.exceptions import ValidationError
 
-from .errors import ConfigError, describe
+from .errors import ConfigError, describe, safe_text
 from .strict_json import number_problems, oversized_numbers
 
 #: Schemas live at the repository root during development and are force-included
@@ -143,7 +143,7 @@ def validate_document(document: Any, schema_name: str, what: str) -> None:
         details = []
         for err in errors:
             location = ".".join(
-                part if isinstance(part, str) else describe(part)
+                safe_text(part) if isinstance(part, str) else describe(part)
                 for part in err.absolute_path
             ) or "<root>"
             details.append(f"{what}: {location}: {err.message}")

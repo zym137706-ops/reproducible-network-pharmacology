@@ -121,3 +121,17 @@ def test_config_file_with_an_unprintable_integer_is_reported_at_its_path(tmp_pat
     # the schema runs; rnp reports it as a config error instead of a bare ValueError.
     assert "cannot parse config run.yaml" in caught.value.message
     assert "integer string conversion" in caught.value.message
+
+
+def test_validate_document_escapes_lone_surrogate_keys_in_error_locations(monkeypatch):
+    schema = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "additionalProperties": {"type": "integer"},
+    }
+    monkeypatch.setattr("rnp.config.load_schema", lambda name: schema)
+    with pytest.raises(ConfigError) as caught:
+        validate_document({"\ud800": "not-an-integer"}, "synthetic_map", "candidate")
+    details = "\n".join(caught.value.details)
+    details.encode("utf-8")
+    assert "candidate: \\ud800:" in details

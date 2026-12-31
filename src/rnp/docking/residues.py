@@ -274,27 +274,54 @@ def _collect_nonprotein_heavy(
     row: Mapping[str, Any],
     label_asym_id: Any,
     nonprotein_info: dict[tuple[str, str, int, str], dict[str, Any]],
+    source_file: str,
+    index: int,
 ) -> None:
     if not isinstance(label_asym_id, str):
-        return
+        raise InputError(
+            f"{source_file}: atom_site[{index}].label_asym_id: "
+            f"{describe(label_asym_id)} must be a string"
+        )
     auth_asym_id = row.get("auth_asym_id")
     if not isinstance(auth_asym_id, str):
-        return
+        raise InputError(
+            f"{source_file}: atom_site[{index}].auth_asym_id: "
+            f"{describe(auth_asym_id)} must be a string"
+        )
     seq_token = row.get("auth_seq_id")
     if not isinstance(seq_token, str) or _AUTH_SEQ_ID.fullmatch(seq_token) is None:
-        return
-    alt_id = _clean_alt(row.get("label_alt_id"))
+        raise InputError(
+            f"{source_file}: atom_site[{index}].auth_seq_id: "
+            f"{describe(seq_token)} is not an integer token matching ^-?[0-9]{{1,9}}$"
+        )
+    alt_raw = row.get("label_alt_id")
+    alt_id = _clean_alt(alt_raw)
     if alt_id is None:
-        return
-    ins_code = _clean_ins(row.get("pdbx_pdb_ins_code"))
+        raise InputError(
+            f"{source_file}: atom_site[{index}].label_alt_id: "
+            f"{describe(alt_raw)} is not ?, . or a single [A-Za-z0-9] character"
+        )
+    ins_raw = row.get("pdbx_pdb_ins_code")
+    ins_code = _clean_ins(ins_raw)
     if ins_code is None:
-        return
+        raise InputError(
+            f"{source_file}: atom_site[{index}].pdbx_PDB_ins_code: "
+            f"{describe(ins_raw)} is not ?, . or a single ASCII letter"
+        )
     atom_name = row.get("label_atom_id")
     if not isinstance(atom_name, str) or _ATOM_NAME.fullmatch(atom_name) is None:
-        return
+        raise InputError(
+            f"{source_file}: atom_site[{index}].label_atom_id: "
+            f"{describe(atom_name)} is not a valid atom name matching "
+            "^[A-Za-z0-9][A-Za-z0-9_+'*-]{0,3}$"
+        )
     type_symbol = row.get("type_symbol")
     if not isinstance(type_symbol, str) or _TYPE_SYMBOL.fullmatch(type_symbol) is None:
-        return
+        raise InputError(
+            f"{source_file}: atom_site[{index}].type_symbol: "
+            f"{describe(type_symbol)} is not an element token matching "
+            "^[A-Za-z]{1,2}$"
+        )
     key = (label_asym_id, auth_asym_id, int(seq_token), ins_code)
     info = nonprotein_info.setdefault(key, {"heavy": set(), "altloc_ids": set()})
     if alt_id:
@@ -312,7 +339,9 @@ def _scan_atom_site(
     for index, row in enumerate(block.rows("atom_site"), 1):
         label_asym_id = row.get("label_asym_id")
         if label_asym_id not in retained_labels:
-            _collect_nonprotein_heavy(row, label_asym_id, nonprotein_info)
+            _collect_nonprotein_heavy(
+                row, label_asym_id, nonprotein_info, source_file, index
+            )
             continue
 
         atom_name = row.get("label_atom_id")
@@ -731,7 +760,7 @@ def _decide_protonation(
     prot_comp_index: Mapping[str, Mapping[str, Any]],
     prot_templates: Mapping[str, Mapping[str, Any]],
 ) -> tuple[dict[str, Any] | None, set[str], str | None]:
-    """Return (assignment_row, extra_missing, unavailable_reason_if_required)."""
+    """Return (assignment_row, extra_missing, unavailable_reason_to_report)."""
     entry: Mapping[str, Any] | None = None
     if prot_doc is not None:
         entry = _matching_instance(prot_inst_index, locator, comp_id)
@@ -768,7 +797,7 @@ def _decide_protonation(
     else:
         miss_reason = f"no {protonation_policy} offline rule covers this residue"
 
-    if is_req and miss_reason is not None:
+    if miss_reason is not None and (is_req or entry is not None):
         return None, extra_missing, miss_reason
     return None, extra_missing, None
 
@@ -1049,7 +1078,7 @@ def decide_residues(
         missing_set |= prot_missing
         if prot_row is not None:
             protonation_rows.append(prot_row)
-        elif prot_miss_reason is not None and is_req_prot:
+        elif prot_miss_reason is not None:
             problem_codes.add("protonation_template_unavailable")
             problems.append(
                 f"{res_label}: protonation template unavailable ({prot_miss_reason})"

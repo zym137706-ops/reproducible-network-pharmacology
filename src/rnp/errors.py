@@ -27,6 +27,15 @@ def describe(value: Any) -> str:
         return f"<{type(value).__name__} outside printable range>"
 
 
+def safe_text(value: str) -> str:
+    """Escape lone surrogates so an error path or message always encodes as UTF-8.
+
+    Well-formed strings are returned unchanged; unpaired surrogates become literal
+    ``\\uXXXX`` text instead of raising ``UnicodeEncodeError`` when printed or encoded.
+    """
+    return value.encode("utf-8", errors="backslashreplace").decode("utf-8")
+
+
 class RnpError(Exception):
     """Base class for expected, user-facing errors."""
 

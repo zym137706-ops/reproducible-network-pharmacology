@@ -20,7 +20,7 @@ from decimal import MAX_EMAX, MIN_EMIN, Decimal, InvalidOperation, localcontext
 from numbers import Number
 from typing import Any
 
-from .errors import InputError, describe
+from .errors import InputError, describe, safe_text
 
 DECIMAL_DIGITS = 17
 
@@ -60,7 +60,7 @@ def _invalid_constant(token: str) -> Any:
 
 
 def _location(path: tuple[Any, ...]) -> str:
-    parts = [part if isinstance(part, str) else describe(part) for part in path]
+    parts = [safe_text(part) if isinstance(part, str) else describe(part) for part in path]
     return ".".join(parts) or "<root>"
 
 
@@ -177,7 +177,7 @@ def oversized_numbers(value: Any, path: str) -> list[str]:
         return [
             issue
             for key, item in value.items()
-            for issue in oversized_numbers(item, f"{path}.{key}")
+            for issue in oversized_numbers(item, f"{path}.{safe_text(key)}")
         ]
     if isinstance(value, (list, tuple)):
         return [

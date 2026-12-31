@@ -16,7 +16,7 @@ from test_docking_protocol import synthetic_protocol as fresh_synthetic_protocol
 from rnp.config import load_schema, validate_document
 from rnp.docking import validate_protocol
 from rnp.docking.assembly import enumerate_assembly
-from rnp.errors import ConfigError, InputError
+from rnp.errors import ConfigError, InputError, as_json_error
 
 DECLARED_A = {"entity_id": "1", "label_asym_id": "A", "auth_asym_id": "A"}
 DECLARED_B = dict(DECLARED_A, label_asym_id="B", auth_asym_id="B")
@@ -903,3 +903,55 @@ def test_unprintable_identifiers_and_chain_fields_are_input_errors(tmp_path, kwa
     text = caught.value.render()
     assert fragment in text
     text.encode("utf-8")
+
+
+@pytest.mark.parametrize(
+    "bad_accession",
+    [None, 123, "\ud800", "\udc80", "p00918", "P1", "P00918-2", " P00918"],
+)
+def test_accession_must_be_canonical_uniprot_before_io(tmp_path, bad_accession):
+    call = dict(
+        pdb_id="9ZZZ",
+        accession=bad_accession,
+        assembly_id="1",
+        protocol=full_assembly_protocol(),
+    )
+    missing_dir = tmp_path / "never-touched"
+    with pytest.raises(InputError) as caught:
+        enumerate_assembly(missing_dir, **call)
+    assert "must be a canonical UniProt accession" in caught.value.message
+    assert "not a directory" not in caught.value.message
+    json.dumps(as_json_error(caught.value), ensure_ascii=False).encode("utf-8")
+
+
+@pytest.mark.parametrize("bad_assembly_id", ["\ud800", "1\udfff", 123, ""])
+def test_assembly_id_must_be_utf8_encodable_text_before_io(tmp_path, bad_assembly_id):
+    call = dict(
+        pdb_id="9ZZZ",
+        accession="P00918",
+        assembly_id=bad_assembly_id,
+        protocol=full_assembly_protocol(),
+    )
+    missing_dir = tmp_path / "never-touched"
+    with pytest.raises(InputError) as caught:
+        enumerate_assembly(missing_dir, **call)
+    assert "must be non-empty single-line UTF-8 text" in caught.value.message
+    assert "not a directory" not in caught.value.message
+    json.dumps(as_json_error(caught.value), ensure_ascii=False).encode("utf-8")
+
+
+@pytest.mark.parametrize("accession", ["P00918", "P07751", "A0A123B456"])
+def test_canonical_accession_formats_pass_input_gate(accession, tmp_path):
+    directory = frozen_directory(tmp_path)
+    call = dict(
+        pdb_id="9ZZZ",
+        accession=accession,
+        assembly_id="1",
+        protocol=full_assembly_protocol(),
+    )
+    if accession == "P00918":
+        assert enumerate_assembly(directory, **call).record["accession"] == accession
+    else:
+        with pytest.raises(InputError) as caught:
+            enumerate_assembly(directory, **call)
+        assert "does not contain" in caught.value.message

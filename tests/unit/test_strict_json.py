@@ -209,3 +209,14 @@ def test_oversized_numbers_is_shared_with_the_docking_readers_and_names_paths():
 
 def test_number_problems_renders_the_parent_path_of_an_unprintable_key():
     assert number_problems({"a": {10**5000: 1}}) == ["a: JSON object keys must be strings"]
+
+
+def test_numeric_guards_escape_lone_surrogate_keys_in_paths():
+    document = {"ok": {"\ud800": float("nan")}, "\udfff": 10**400}
+    numeric = number_problems(document)
+    oversized = oversized_numbers(document, "candidate")
+    assert len(numeric) == 1 and len(oversized) == 1
+    assert "candidate" not in numeric[0]
+    for text in (*numeric, *oversized):
+        text.encode("utf-8")
+        assert "\\u" in text

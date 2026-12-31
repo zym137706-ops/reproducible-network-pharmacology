@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..config import validate_document
-from ..errors import ConfigError, InputError, describe
+from ..errors import ConfigError, InputError, describe, safe_text
 from ..receptors.frozen import Acquisition, open_acquisition
 from ..receptors.mmcif import MmcifError, read_mmcf
 from .admission import G10Admission
@@ -81,6 +81,9 @@ ASSEMBLY_REASON_CODES: tuple[str, ...] = (
 )
 
 _PDB_ID = re.compile(r"^[0-9A-Za-z]{4}\Z")
+_ACCESSION = re.compile(
+    r"^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})\Z"
+)
 _ASSEMBLY_ID = re.compile(r"^[^\s](?:[^\t\r\n]*[^\s])?\Z")
 _DIGITS = re.compile(r"^[0-9]+\Z")
 _CHAIN_LABEL = re.compile(r"^[A-Za-z0-9]+\Z")
@@ -672,8 +675,19 @@ def enumerate_assembly(
     declared_rows = _declared_chain_rows(declared_chains)
     if not isinstance(pdb_id, str) or _PDB_ID.fullmatch(pdb_id) is None:
         raise InputError(f"pdb_id {describe(pdb_id)} must match ^[0-9A-Za-z]{{4}}$")
-    if not isinstance(assembly_id, str) or _ASSEMBLY_ID.fullmatch(assembly_id) is None:
-        raise InputError("assembly_id must be non-empty single-line text")
+    if not isinstance(accession, str) or _ACCESSION.fullmatch(accession) is None:
+        raise InputError(
+            f"accession {describe(accession)} must be a canonical UniProt accession "
+            f"matching {_ACCESSION.pattern}"
+        )
+    if (
+        not isinstance(assembly_id, str)
+        or _ASSEMBLY_ID.fullmatch(assembly_id) is None
+        or safe_text(assembly_id) != assembly_id
+    ):
+        raise InputError(
+            f"assembly_id {describe(assembly_id)} must be non-empty single-line UTF-8 text"
+        )
     identity = validate_protocol(protocol)
     policy = protocol["preparation"]["receptor"]["protein_chain_policy"]
     if policy == "declared_receptor_chain_only" and not declared_rows:
