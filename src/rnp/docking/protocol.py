@@ -55,6 +55,7 @@ _RULE_REFERENCE_PATHS = (
     ("preparation", "receptor", "missing_atom_rule"),
     ("preparation", "receptor", "protonation_rule"),
     ("preparation", "receptor", "modified_residue_rule"),
+    ("preparation", "receptor", "receptor_template_rule"),
     ("preparation", "ligand", "protonation_rule"),
     ("preparation", "ligand", "tautomer_rule"),
     ("preparation", "ligand", "fragment_selection_rule"),

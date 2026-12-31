@@ -89,7 +89,8 @@
             "protonation_rule",
             "modified_residue_policy",
             "modified_residue_rule",
-            "output_formats"
+            "output_formats",
+            "receptor_template_rule"
           ],
           "properties": {
             "input_format": {
@@ -198,6 +199,9 @@
                 }
               ],
               "items": false
+            },
+            "receptor_template_rule": {
+              "$ref": "#/$defs/nullable_rule_reference"
             }
           },
           "allOf": [
@@ -872,8 +876,12 @@
         "meeko": {
           "$ref": "#/$defs/tool_version",
           "properties": {
-            "version": {"const": "0.9.0"},
-            "source": {"const": "python_package"}
+            "version": {
+              "const": "0.9.0"
+            },
+            "source": {
+              "const": "python_package"
+            }
           }
         },
         "vina": {

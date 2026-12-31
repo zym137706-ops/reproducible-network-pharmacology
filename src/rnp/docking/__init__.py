@@ -94,6 +94,12 @@ from .rebuild import (
     rebuild_ligand_from_pdbqt,
 )
 from .receptor import validate_receptor_contract
+from .receptor_outputs import (
+    RECEPTOR_PREPARATION_REASON_CODES,
+    ReceptorPreparation,
+    prepare_receptor,
+    replay_receptor_preparation,
+)
 from .residues import (
     RESIDUE_REASON_CODES,
     RESIDUE_WANTED,
@@ -122,6 +128,7 @@ __all__ = [
     "PADDING_DEFINITIONS",
     "REBUILD_REASON_CODES",
     "REBUILD_STATUSES",
+    "RECEPTOR_PREPARATION_REASON_CODES",
     "RECORD_SCHEMAS",
     "RESIDUE_REASON_CODES",
     "RESIDUE_WANTED",
@@ -141,6 +148,7 @@ __all__ = [
     "LigandState",
     "NON_NATIVE_CATEGORIES",
     "PROTEIN_ENTITY_TYPES",
+    "ReceptorPreparation",
     "ResidueDecisions",
     "build_atom_mapping",
     "check_links",
@@ -160,10 +168,12 @@ __all__ = [
     "oversize_budget",
     "prepare_conformer",
     "prepare_ligand",
+    "prepare_receptor",
     "protocol_id",
     "rebuild_ligand_from_pdbqt",
     "replay_component_decisions",
     "replay_ligand_integration",
+    "replay_receptor_preparation",
     "replay_residue_decisions",
     "residue_decision_problems",
     "resolve_ligand_state",

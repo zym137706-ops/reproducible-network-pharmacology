@@ -134,6 +134,7 @@ def synthetic_protocol() -> dict:
                 "modified_residue_policy": "block",
                 "modified_residue_rule": None,
                 "output_formats": ["pdbqt", "pdb"],
+                "receptor_template_rule": None,
             },
             "ligand": {
                 "source_structure": "registered_structure",

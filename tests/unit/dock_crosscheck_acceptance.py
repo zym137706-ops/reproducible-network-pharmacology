@@ -35,8 +35,12 @@ from typing import Any
 
 from dock_mapping_acceptance import MERGE_SETTINGS as MERGE_SETTINGS
 
+# Refreshed on 2026-12-31 for M3.4.5: `synthetic_protocol()` gained the required nullable
+# `preparation.receptor.receptor_template_rule` slot (None here), which changes derived
+# `protocol_id` (and therefore records/reports containing it). External oracle verified
+# every non-`protocol_id` field and PDBQT/SDF hash is byte-identical to the 2026-12-28 literals.
 #: SHA-256 of the sorted list of the 28 report digests, as observed in the locked environment.
-OVERALL_SHA256 = "4ff6f829f1d5e995ec013419825656f0af2b4b704f563f84d43304b28a50681e"
+OVERALL_SHA256 = "f300f540afc6bcd667832919da16438bfd88adf5af99c001a9f4e72974cc8233"
 
 
 @dataclass(frozen=True)
@@ -142,7 +146,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='ethanol',
         merge=('H',),
-        report_sha256='94c17943b7c4f7175f69079fcfce45785811b36e3152647a1837e3b8466fa7b4',
+        report_sha256='477c1269fe616e4098a0ff6f2a698b7d8fb8b8e19bd18aa743542710d95b54f8',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -206,7 +210,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='ethanol',
         merge=('H', 'HD'),
-        report_sha256='e1fd716e8492af818380700d66781e5c296cfb19b2d08f5fbf5280db21d3e5dd',
+        report_sha256='847b08d37b99b065606adb1f788918ac5e40acc27622d4557ba6c91d69d05eb9',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -270,7 +274,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='ethanol',
         merge=(),
-        report_sha256='2c265fd9c096cddcff9c82139dbf4727d9e4c97b288c6588748026e7eb68d861',
+        report_sha256='b45cb508272e66349045991a273c5f20bc4d8f51a830586f2f170a7c62ae9471',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -334,7 +338,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='ethanol',
         merge=('HD',),
-        report_sha256='5311e15c2a445a2c55cbf2562a5e27fb62818bad98871c6405b1278b4ac1f038',
+        report_sha256='f3d0c37cd0f281423739a97dcb14494fc3ffdd0565f3dfda061728d83a730463',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -398,7 +402,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='fluoroethanol',
         merge=('H',),
-        report_sha256='9bdb1fcad3247d520f02620bab2e456fd48194c9b2d2676eed936f75c3f746c3',
+        report_sha256='5e0c6905aac7c1d958594eb88cd065a1f314190f778e5d3977452942b401bfda',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -462,7 +466,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='fluoroethanol',
         merge=('H', 'HD'),
-        report_sha256='22fe105d8e87f9984620ab4c85511ed6aee710ab63dbbdc07e491d35ef06c695',
+        report_sha256='49691574b01629ea48b02335995f4ce4729b80e4706b4e0da4c4913bdfb365d8',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -526,7 +530,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='fluoroethanol',
         merge=(),
-        report_sha256='af7c6ad957c5259b899c69e6516d50b6b0b6fedd349c919d8ffb3de13d178aaf',
+        report_sha256='67e7f03994707ed678a572e61f8344741cfef61e6fea21e5def3ee173d4701d1',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -590,7 +594,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='fluoroethanol',
         merge=('HD',),
-        report_sha256='83f44e499fe6e5fd97e5ee2a71e342ef39adf6c5701b3ec502b0ec7dc3dcc965',
+        report_sha256='cee0987ca604b2771de09a3de43d20cc70d7144d651a919b36819484dcc3903f',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -654,7 +658,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='phenol',
         merge=('H',),
-        report_sha256='aecb20c6c865819b01c80bd2ee87d1ee710f4850462c85c3ee777b0f7a945ec1',
+        report_sha256='58e55b73ecd79ed19190edea08c2b5a4cdbf27eb537d17c0e22af65c154bf094',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -718,7 +722,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='phenol',
         merge=('H', 'HD'),
-        report_sha256='5acbd41a586e0ebb980ba59e986cf3d1638ed63210f31713c67c55d887b57576',
+        report_sha256='0d9b28219b33cd8ab416bab303cd31ea427512b92c868216b019ce316e752824',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -782,7 +786,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='phenol',
         merge=(),
-        report_sha256='6d0148a51380ba1ab5ee92e0dc63a07d96ce5c225296c6b1d184350aecb74d01',
+        report_sha256='2a0acbcc04305a22a0d9372f3e86424feaabf8712e7be9189298d78a1d4a44d8',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -846,7 +850,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='phenol',
         merge=('HD',),
-        report_sha256='a84c11fc1ec5caa81ff1030a895e5d2f21e6f5d98b79d7690b220438b3101222',
+        report_sha256='48465ed93fbff919ce51c5c890142028ea7b3dfea6d57295a76d0b911ab5414c',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -910,7 +914,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='butene',
         merge=('H',),
-        report_sha256='e8f023c3751d66a43bea21709fe5826e205b310d3a20dd97ebdbcca2da24b0b3',
+        report_sha256='eaf89413d9efb3996b377612c142393605e2503706e860ea4ed82f897e0b0fe5',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -974,7 +978,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='butene',
         merge=('H', 'HD'),
-        report_sha256='2dfe5195b14cdafe82d2d713ec6e8b93adf233894efd1d4b688915fc0c0d5ea9',
+        report_sha256='4462dffcbf4c1a5ef80b09e1e744314fd389484151232a82f45086738f18602c',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -1038,7 +1042,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='butene',
         merge=(),
-        report_sha256='a5bb2b5961ea556c6da35d8f19bd1e34de009e60f7bb70cf960832390bb22406',
+        report_sha256='8263d7bfbe8d108532f5e9eb87a6349cc80c83187ab56733ca0a87f7eee87dd0',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -1102,7 +1106,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='butene',
         merge=('HD',),
-        report_sha256='aec9c27cd4f9602de777c07bf325cbbba2ff40dbff583b4444728fab396bb2ac',
+        report_sha256='5a636f890c3a392b2a6cdc42231a3db94ea114a5c4e6da92a5d0fa56af85fc17',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -1166,7 +1170,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='long chain',
         merge=('H',),
-        report_sha256='6dd918a4d95b94f74ba699f24cae55e1f384788e11f568d037836b5c6d0cebdb',
+        report_sha256='0d2b73cbd067398bad53f3fde3795d52841c27338dc560a526fc617ac5dde9f3',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -1230,7 +1234,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='long chain',
         merge=('H', 'HD'),
-        report_sha256='06302b7235154166ada44f5f2536c8dfa89a543e6f1899385a8ef6293038679e',
+        report_sha256='7f73b58cec730bb93c90dd88aa50217934758d6af2240b73cc4244619aeba001',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -1294,7 +1298,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='long chain',
         merge=(),
-        report_sha256='a2f9bcb107ea2447fa9186dc6bc09dc88bd07d9860f631e1cdd3c8a6ecbf4674',
+        report_sha256='a12455b33057ea601220fc569977e92429b110f240f3c4959f86f98e8cb19f9f',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -1358,7 +1362,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='long chain',
         merge=('HD',),
-        report_sha256='c9e3cb0474689f0285e2620fdeb6a5ecb31627a83b973adad9bfc95b9997531e',
+        report_sha256='46fd815a85e905c75debb16db19afce4f7cdb35dc90c5da6830265c589e99a95',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -1422,7 +1426,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='rigid macrocycle',
         merge=('H',),
-        report_sha256='ebb4d89b013265c73caadeebe046a55855c556a8deaf733142d4b7e3453beb44',
+        report_sha256='31fe07745e78c26e9e4c6f45bf469aba950c8494b82ab919242e7115ca216e3d',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -1486,7 +1490,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='rigid macrocycle',
         merge=('H', 'HD'),
-        report_sha256='a613f919ccf103509bfa4cc30667f099972cdd1e45e27eada895abd19727fe6c',
+        report_sha256='691de6392975fe635febda38f267c4dc6ed80491edf7dec56655f40923f7d5e8',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -1550,7 +1554,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='rigid macrocycle',
         merge=(),
-        report_sha256='962565b1319c7eef0bf2e40fba5a35a0e1c930e188a8201b36f591dcabd400cb',
+        report_sha256='03d64a4b01c227ca66f879b61a045703940827db94f21ea92d93c21713d12fc2',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -1614,7 +1618,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='rigid macrocycle',
         merge=('HD',),
-        report_sha256='ef15e8e6b084031079b071937dffe8852de1c4043bcd056a214e48adf724cae1',
+        report_sha256='1a9ac19fbf91729ced2018fa43ce7d11e837abd0be8078648881d6938f92592b',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -1678,7 +1682,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='control lactate',
         merge=('H',),
-        report_sha256='c2966decc033e58b03c804280495b342087d26068991e991310eb16cadc39065',
+        report_sha256='86da2f8e66be3e4299077323d13497599d742856f4765dee95691cbf1d0e2fb2',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -1742,7 +1746,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='control lactate',
         merge=('H', 'HD'),
-        report_sha256='2646820291a389eb321c4330d564fe2eaeda2246ff5f19e4fb58059a6ec3099c',
+        report_sha256='b3f6ee71253845dd2180c9c028fdab78acb0b6e3e89493b5433f892b25d5f91f',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -1806,7 +1810,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='control lactate',
         merge=(),
-        report_sha256='8dc3121c0903a150c11b7df08811f9aa09876ddf5228f37014ca7cacb3c84ad5',
+        report_sha256='7c14e7436f7772979bd346f87e912c935a80ab201623d16be728ff4ff122a996',
         status='passed',
         reason_codes=(),
         notes=(),
@@ -1870,7 +1874,7 @@ EXPECTATIONS: tuple[CrossCheckCell, ...] = (
     CrossCheckCell(
         sample_label='control lactate',
         merge=('HD',),
-        report_sha256='e9454972c888106a0b4ee666c0d304aa10af5b61aef80ccde7a59d8d4c56fcda',
+        report_sha256='9a35039c331f027ee5ec870fc03bc092572847ce32b8413223024150591eb764',
         status='passed',
         reason_codes=(),
         notes=(),

@@ -353,6 +353,33 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   numeric- and schema-error path rendering so surrogate object keys in untrusted
   candidates or protocols still yield UTF-8-encodable `InputError`/`ConfigError`
   JSON details. Adds 62 regression tests; no new dependency or command.
+- Add the M3.4.5 receptor dual-output library (`rnp.docking.receptor_outputs`, exported
+  from `rnp.docking`: `RECEPTOR_PREPARATION_REASON_CODES`, `ReceptorPreparation`,
+  `prepare_receptor`, `replay_receptor_preparation`) with pure-stdlib fixed-width
+  PDB/PDBQT formatting and verification in `rnp.docking._receptor_io`, plus the
+  independent closed `dock_receptor_template` schema for hash-bound offline Meeko
+  template bundles (template_id/comp_id mappings, `residue_templates`, `padders` and
+  explicit `mk_prep` settings). `docking_protocol` `preparation.receptor` gains the
+  19th required field `receptor_template_rule` (`nullable_rule_reference`; explicit
+  `null` required for protocols that do not bind a template bundle, since protocol
+  schema objects stay closed with no defaults). Preparation replays upstream component
+  and residue candidates, binds Meeko templates offline through a closed
+  `ResidueChemTemplates` (`ambiguous={}`) and a `set_template` entry for every residue
+  so CCD network fetches cannot trigger, runs with `allow_bad_res=False` and no residue
+  deletion options, and generates the PDB from the same non-ignored molecule-setup atom
+  table as Meeko's PDBQT writer, then independently re-parses both byte outputs for
+  row-by-row equality and verifies a 1:1 source heavy-atom bijection with explicit
+  template-added hydrogen roles. Failures block with `preparation_failed` and null
+  outputs rather than emitting partial bytes; `replay_receptor_preparation` recomputes
+  from frozen bytes. Meeko/RDKit are imported lazily and version-checked against
+  `tool_versions`. No new dependency, command, Vina, G11 default or `check_links`
+  kind integration. The library writes nothing to disk.
+- Fix four M3.4.5 gaps in the unreleased synthetic receptor library. Require a common
+  resolved key for explicit modification and protonation assignments. Reject duplicate
+  template atom names and source element drift. Verify fixed columns, atom types and
+  three-decimal charges against the writer input. Check template identity and retained
+  hydrogen membership independently of output agreement. The five M3.4.5 test files
+  now cover 361 cases (+362 including schema metadata).
 - Add the M3.4.3 per-instance component decision and replay library
   (`rnp.docking.components`, with semantic guards in
   `rnp.docking._component_decisions`, all exported from `rnp.docking`:
