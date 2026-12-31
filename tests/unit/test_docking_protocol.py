@@ -248,6 +248,7 @@ def synthetic_protocol() -> dict:
             "pose_heavy_atom_rmsd_angstrom": 0.05,
             "prepared_coordinate_angstrom": 0.0025,
             "pose_coordinate_angstrom": 0.02,
+            "receptor_output_coordinate_angstrom": 0.0005,
         },
         "qc": {
             "required_checks": [
@@ -626,12 +627,60 @@ def test_closed_vocabularies_and_ranges_are_refused_at_their_path(path, value, f
         "pose_heavy_atom_rmsd_angstrom",
         "prepared_coordinate_angstrom",
         "pose_coordinate_angstrom",
+        "receptor_output_coordinate_angstrom",
     ],
 )
 @pytest.mark.parametrize("value", [0, -0.01])
 def test_non_positive_tolerances_are_refused_at_their_path(field, value):
     message = details(at(synthetic_protocol(), ("tolerances", field), value))
     assert f"tolerances.{field}" in message
+
+
+def test_receptor_output_coordinate_tolerance_validates_and_derives_a_stable_id():
+    first = synthetic_protocol()
+    second = synthetic_protocol()
+    assert first["tolerances"]["receptor_output_coordinate_angstrom"] == 0.0005
+    assert Draft202012Validator(load_schema(SCHEMA_NAME)).is_valid(first)
+    derived = validate_protocol(first)
+    assert re.fullmatch(PROTOCOL_ID_PATTERN, derived)
+    assert validate_protocol(second) == derived
+    assert protocol_id(second) == derived
+
+
+def test_missing_receptor_output_coordinate_tolerance_is_refused_at_its_path():
+    message = details(
+        without(
+            synthetic_protocol(),
+            ("tolerances", "receptor_output_coordinate_angstrom"),
+        )
+    )
+    assert "tolerances.receptor_output_coordinate_angstrom: is required" in message
+
+
+@pytest.mark.parametrize(
+    "value",
+    [0.001, 0.002, 0, -1, True, math.nan, math.inf, "0.0005"],
+)
+def test_receptor_output_coordinate_tolerance_is_refused_at_its_path(value):
+    message = details(
+        at(
+            synthetic_protocol(),
+            ("tolerances", "receptor_output_coordinate_angstrom"),
+            value,
+        )
+    )
+    assert "tolerances.receptor_output_coordinate_angstrom" in message
+
+
+def test_receptor_output_coordinate_tolerance_accepts_strictly_below_one_tick():
+    protocol = at(
+        synthetic_protocol(),
+        ("tolerances", "receptor_output_coordinate_angstrom"),
+        0.0009,
+    )
+    derived = validate_protocol(protocol)
+    assert re.fullmatch(PROTOCOL_ID_PATTERN, derived)
+    assert derived != validate_protocol(synthetic_protocol())
 
 
 def test_criteria_ranking_must_have_consecutive_unique_ranks_and_all_criteria():

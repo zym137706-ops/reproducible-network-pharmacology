@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Context, Decimal, localcontext
 
 #: Fixed width of one prepared PDB ``ATOM`` line written by :func:`format_pdb_atom_line`.
 PDB_LINE_WIDTH = 79
@@ -39,6 +41,21 @@ _NON_RIGID_KEYWORDS = (
     "HETATM",
     "TER",
 )
+
+
+def coordinate_distance(left: Sequence[float], right: Sequence[float]) -> float:
+    """Measure a decimal coordinate displacement before rounding to a JSON number.
+
+    The files contain decimal coordinates. Subtracting their binary approximations
+    first can put one 0.001 step on either side of the same protocol limit.
+    Use the shortest round-trip decimals and isolate arithmetic from caller settings.
+    """
+    with localcontext(Context(prec=50)):
+        squared = sum(
+            (Decimal(str(a)) - Decimal(str(b))) ** 2
+            for a, b in zip(left, right, strict=True)
+        )
+        return float(squared.sqrt())
 
 
 def _render(value: object) -> str:
@@ -292,12 +309,13 @@ def _parse_atom_line(line: str, number: int, expected_serial: int) -> PdbAtom:
 
 
 def parse_pdb_atoms(text: str) -> list[PdbAtom]:
-    """Parse a prepared PDB ``ATOM`` stream strictly into :class:`PdbAtom` rows.
+    """Parse a prepared-receptor PDB ``ATOM`` stream strictly into :class:`PdbAtom` rows.
 
-    Every line must be a fixed-width ASCII ``ATOM  `` row, a ``TER`` record (at most one
-    trailing ``END`` line is allowed) or a single final ``END``.  Blank interior lines,
-    alternate location labels, non-sequential serial numbers and malformed fields raise
-    ``ValueError`` naming the 1-based line number.
+    The stream must contain fixed-width ASCII ``ATOM  `` rows followed by exactly one final
+    ``END`` line.  ``TER`` records are not part of this contract.  Blank or unsupported
+    records, a missing or misplaced ``END``, alternate location labels, non-sequential
+    serial numbers and malformed fields raise ``ValueError`` naming the 1-based line number
+    where applicable.
     """
     lines = _ascii_lines(text, "PDB text")
     atoms: list[PdbAtom] = []
@@ -306,6 +324,11 @@ def parse_pdb_atoms(text: str) -> list[PdbAtom]:
         if line == "":
             raise ValueError(
                 f"line {number}: blank line is not allowed in a prepared PDB"
+            )
+        if line[:3] == "TER":
+            raise ValueError(
+                f"line {number}: TER records are not part of the prepared-receptor "
+                "PDB contract"
             )
         if line.startswith("ATOM  "):
             if end_seen:
@@ -317,14 +340,12 @@ def parse_pdb_atoms(text: str) -> list[PdbAtom]:
                 raise ValueError(f"line {number}: END must be the final line")
             end_seen = True
             continue
-        if line.startswith("TER"):
-            if len(line) > 80:
-                raise ValueError(
-                    f"line {number}: TER record is wider than 80 columns"
-                )
-            continue
         raise ValueError(
             f"line {number}: unsupported PDB record {_render(line[:6])}"
+        )
+    if not end_seen:
+        raise ValueError(
+            f"PDB text must end with a single END record; got {len(lines)} lines"
         )
     if not atoms:
         raise ValueError("PDB text contains no atom rows")

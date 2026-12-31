@@ -270,6 +270,18 @@ def _cross_field_problems(document: dict[str, Any]) -> list[str]:
                 "the two atom indices must be distinct"
             )
 
+    coordinate_tolerance = document["tolerances"]["receptor_output_coordinate_angstrom"]
+    if (
+        isinstance(coordinate_tolerance, bool)
+        or not isinstance(coordinate_tolerance, (int, float))
+        or not math.isfinite(coordinate_tolerance)
+        or not 0 < coordinate_tolerance < 0.001
+    ):
+        problems.append(
+            "tolerances.receptor_output_coordinate_angstrom: must be a finite non-boolean "
+            "number strictly between 0 and 0.001 angstrom"
+        )
+
     precedence = {
         entry["outcome"]: entry["rank"]
         for entry in document["status_summary"]["outcome_precedence"]

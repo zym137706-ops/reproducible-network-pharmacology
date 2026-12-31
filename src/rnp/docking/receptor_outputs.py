@@ -37,6 +37,7 @@ from ..strict_json import decode_object
 from ._numbers import oversized_numbers
 from ._receptor_decisions import receptor_decision_problems
 from ._receptor_io import (
+    coordinate_distance,
     dual_output_differences,
     format_pdb_atom_line,
     parse_pdb_atoms,
@@ -96,7 +97,12 @@ _READING_WANTED: Mapping[str, tuple[str, ...]] = {
 }
 _READING_WANTED = {
     **_READING_WANTED,
-    "atom_site": (*_READING_WANTED["atom_site"], *_COORD_TAGS),
+    "atom_site": (
+        *_READING_WANTED["atom_site"],
+        *_COORD_TAGS,
+        "id",
+        "label_entity_id",
+    ),
 }
 _CHAIN_POOL = string.ascii_uppercase + string.digits + string.ascii_lowercase
 
@@ -172,6 +178,22 @@ def _clip(value: Any) -> str:
     if len(text) > _CLIP_LIMIT:
         text = text[:_CLIP_LIMIT] + "..."
     return text
+
+
+def _finite_positive_number(value: object) -> float | None:
+    """Return ``value`` as a finite positive number, or ``None`` if it is not one."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return number if math.isfinite(number) and number > 0 else None
+
+
+def _euclidean_deviation(a: Sequence[float], b: Sequence[float]) -> float:
+    """Return Euclidean distance between two three-coordinate points."""
+    return coordinate_distance(a, b)
 
 
 def _check_toolchain(protocol: Mapping[str, Any]) -> None:
@@ -925,6 +947,8 @@ def _generate_outputs(
     plan: _InputPlan,
     template_document: Mapping[str, Any],
     chem_templates: Any,
+    *,
+    source_coordinate_tolerance_angstrom: float,
 ) -> tuple[bytes, bytes, list[dict[str, Any]]]:
     try:
         from meeko import MoleculePreparation, PDBQTWriterLegacy, Polymer
@@ -1116,14 +1140,15 @@ def _generate_outputs(
                             f"atom correspondence: source element mismatch for {res_id} "
                             f"atom {describe(source[0])}"
                         )
-                    deviation = max(
-                        abs(x - source[1]), abs(y - source[2]), abs(z - source[3])
-                    )
-                    if deviation > 0.0011:
+                    deviation = _euclidean_deviation((x, y, z), source[1:4])
+                    if deviation > source_coordinate_tolerance_angstrom:
                         raise _Blocked(
-                            "atom correspondence: source coordinate mismatch for residue "
+                            "atom correspondence: source coordinate mismatch "
+                            "(Euclidean) for residue "
                             f"{res_id} atom {describe(atom_name)} (source atom "
-                            f"{describe(source[0])}, deviation {deviation:.4f})"
+                            f"{describe(source[0])}, deviation {deviation:.4f}; "
+                            "limit tolerances.prepared_coordinate_angstrom "
+                            f"{source_coordinate_tolerance_angstrom:.6g})"
                         )
                     source_atom_name = source[0]
                     role = "source_atom"
@@ -1341,6 +1366,24 @@ def prepare_receptor(
     correspondence; nothing is written to disk and no binding or efficacy is implied.
     """
     identity = validate_protocol(protocol)
+    tolerances = protocol["tolerances"]
+    if not isinstance(tolerances, Mapping):
+        raise InputError(
+            "invalid tolerances",
+            details=[
+                f"tolerances: expected a mapping; got {type(tolerances).__name__}"
+            ],
+        )
+    tolerance_value = tolerances.get("prepared_coordinate_angstrom")
+    source_coordinate_tolerance = _finite_positive_number(tolerance_value)
+    if source_coordinate_tolerance is None:
+        raise InputError(
+            "invalid tolerances.prepared_coordinate_angstrom",
+            details=[
+                "tolerances.prepared_coordinate_angstrom: must be a finite number "
+                f"greater than 0; got {_clip(tolerance_value)}"
+            ],
+        )
     receptor_policy = protocol["preparation"]["receptor"]
     _check_supported_policies(receptor_policy)
     _validate_inputs(
@@ -1435,7 +1478,10 @@ def prepare_receptor(
             template_document=template_document,
         )
         pdb_bytes, pdbqt_bytes, correspondence = _generate_outputs(
-            plan, template_document, chem_templates
+            plan,
+            template_document,
+            chem_templates,
+            source_coordinate_tolerance_angstrom=source_coordinate_tolerance,
         )
     except _Blocked as blocked:
         record = base
