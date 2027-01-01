@@ -380,6 +380,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   three-decimal charges against the writer input. Check template identity and retained
   hydrogen membership independently of output agreement. The five M3.4.5 test files
   now cover 361 cases (+362 including schema metadata).
+- Reject rehashed M3.4.7 evidence with inconsistent assembly inventories,
+  mapped entity IDs, residue templates or upstream failure codes. Add replay
+  regressions for modified source coordinates and frozen files.
+- Add M3.4.7 synthetic receptor integration and full replay in `rnp.docking`.
+  `dock_receptor_integration` binds the six stages, declared chains, supplied rules,
+  template and usable outputs. Propagate failures to the final preparation, withhold
+  blocked bytes and check linked evidence while retaining legacy record sets.
+  Library only, with no new dependencies, CLI, G11 decision or real-system preparation.
 - M3.4.6.2 (unreleased) fixes decimal tolerance boundaries across synthetic receptor
   preparation, mapping and cross-checking. Mapping and cross-checking verify installed
   tool versions before reading frozen inputs. Cross-checking rejects floating-point

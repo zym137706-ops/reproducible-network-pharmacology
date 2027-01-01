@@ -391,6 +391,15 @@ def _derive_iff_codes(record: Mapping[str, Any]) -> set[str]:
     return codes
 
 
+def _upstream_failure_codes(base, residue):
+    """Project upstream blockers onto the closed preparation vocabulary."""
+    codes = _derive_iff_codes(base)
+    if (residue["status"] != "blocked" or not codes
+            or set(residue["reason_codes"]).difference(RECEPTOR_PREPARATION_REASON_CODES)):
+        codes.add("preparation_failed")
+    return codes
+
+
 def _load_template_bundle(
     template_bytes: Any,
     reference: Mapping[str, Any],
@@ -1443,18 +1452,7 @@ def prepare_receptor(
     location = f"receptor_preparation[{receptor_id}/{base['assembly_id']}]"
 
     if residue_result.status == "blocked" or component_result.status == "blocked":
-        codes = _derive_iff_codes(base)
-        upstream_codes = tuple(residue_result.record.get("reason_codes", ()))
-        if residue_result.status == "blocked" and (
-            any(
-                code not in RECEPTOR_PREPARATION_REASON_CODES
-                for code in upstream_codes
-            )
-            or not codes
-        ):
-            codes.add("preparation_failed")
-        if component_result.status == "blocked" and residue_result.status != "blocked":
-            codes.add("preparation_failed")
+        codes = _upstream_failure_codes(base, residue_result.record)
         record = base
         record["status"] = "blocked"
         record["reason_codes"] = sorted(codes)

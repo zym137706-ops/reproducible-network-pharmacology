@@ -256,8 +256,11 @@ def test_link_record_schemas_extend_the_five_record_schemas():
     from rnp.docking.links import LINK_RECORD_SCHEMAS
 
     assert tuple(LINK_RECORD_SCHEMAS[:5]) == tuple(RECORD_SCHEMAS)
-    assert tuple(LINK_RECORD_SCHEMAS[5:]) == (REBUILD, CROSS_CHECK)
-    assert len(LINK_RECORD_SCHEMAS) == 7
+    assert tuple(LINK_RECORD_SCHEMAS[5:7]) == (REBUILD, CROSS_CHECK)
+    assert LINK_RECORD_SCHEMAS[7:] == (
+        "dock_assembly_enumeration", "dock_component_decisions", "dock_residue_decisions",
+        "dock_receptor_atom_mapping", "dock_receptor_cross_check", "dock_receptor_integration",
+    )
     for name in LINK_RECORD_SCHEMAS:
         schema = load_schema(name)
         Draft202012Validator.check_schema(schema)
