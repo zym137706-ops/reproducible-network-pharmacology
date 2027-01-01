@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_box_evidence.schema.json",
+  "title": "Synthetic search box evidence",
+  "description": "Canonical digests of the box, integrated receptor summary and ordered prepared ligand records. A blocked result is diagnostic only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "protocol_id",
+    "receptor_id",
+    "pocket_id",
+    "assembly_id",
+    "box_sha256",
+    "receptor_sha256",
+    "ligands_sha256",
+    "status",
+    "reason_codes",
+    "control_inventory"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "protocol_id": {
+      "$ref": "#/$defs/protocol_id"
+    },
+    "receptor_id": {
+      "$ref": "#/$defs/receptor_id"
+    },
+    "pocket_id": {
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "assembly_id": {
+      "description": "Assembly identifier selected by G10; non-empty single-line text.",
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "box_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "receptor_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "ligands_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "status": {
+      "enum": [
+        "prepared",
+        "blocked"
+      ]
+    },
+    "reason_codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "box_exceeds_max_side",
+          "box_oversize_blocked",
+          "ligand_exceeds_box"
+        ]
+      }
+    },
+    "control_inventory": {
+      "description": "Sorted native heavy atom identities from the frozen selection, null for a mapped residue site.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "atom_id",
+              "element"
+            ],
+            "properties": {
+              "atom_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "element": {
+                "type": "string",
+                "pattern": "^[A-Z][a-z]?$",
+                "not": {
+                  "enum": [
+                    "H",
+                    "D",
+                    "T"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "protocol_id": {
+      "type": "string",
+      "pattern": "^PROT-[0-9a-f]{64}$"
+    },
+    "receptor_id": {
+      "type": "string",
+      "pattern": "^REC-[0-9a-f]{12}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "if": {
+    "properties": {
+      "status": {
+        "const": "prepared"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "reason_codes": {
+        "maxItems": 0
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "reason_codes": {
+        "minItems": 1
+      }
+    }
+  }
+}

@@ -480,7 +480,7 @@ Schema 的 `pattern` 按完整字符串匹配，标识符末尾的换行不再�
 传入 `RunConfig` 对象时会从其路径重新加载，并比较路径、原始字节和解析结果；内存中被修改过的对象被拒绝。
 
 **跨记录关联检查。** `rnp.docking.check_links(protocol, records)` 只读地比较一组准备记录：先校验协议和每条记录自身的 Schema，再核对它们声称描述同一对象时是否一致，全部问题汇总后按排序一次报出。
-`records` 以 Schema 名为键，可只给其中几种；缺省的类别视为空。`RECORD_SCHEMAS` 保持五种制备记录类别不变；M3.3.6 起 `check_links` 另接受可选的 `dock_pdbqt_rebuild` 与 `dock_cross_check` 两个证据报告类别（当时共 7 类，M3.4.7 已将 `LINK_RECORD_SCHEMAS` 扩至 13 类，受体整合规则见 §3.19）。只给原五种时行为与 M3.3.5.1 相同。检查的关系如下。
+`records` 以 Schema 名为键，可只给其中几种；缺省的类别视为空。`RECORD_SCHEMAS` 保持五种制备记录类别不变；M3.3.6 起 `check_links` 另接受可选的 `dock_pdbqt_rebuild` 与 `dock_cross_check` 两个证据报告类别（当时共 7 类，M3.4.7 扩至 13 类，M3.5 加入搜索盒证据后 `LINK_RECORD_SCHEMAS` 共 14 类，见 §3.19–3.20）。只给原五种时行为与 M3.3.5.1 相同。检查的关系如下。
 
 | 关系 | 检查内容 |
 |---|---|
@@ -1304,7 +1304,7 @@ INDEX MAP 必须对应全部未合并行，SMILES IDX 覆盖重原子，H PARENT
 
 ### 3.19 M3.4.7 受体记录整合与合成验收
 
-开发分支 `feat/m347-receptor-integration`，未发布。以下为当前整合契约，前文各切片的独立验收记录保留当时的接入状态。只接受 `confirmation_source.source_type=synthetic_fixture`。库在内存返回结果，不写文件，不生成任务或盒子。
+已通过 PR #6 合入 `main`（`7de81e0`），未发布。以下为当前整合契约，前文各切片的独立验收记录保留当时的接入状态。只接受 `confirmation_source.source_type=synthetic_fixture`。库在内存返回结果，不写文件，不生成任务或盒子。
 
 **入口与重放。** 从 `rnp.docking` 导入以下函数。`inputs` 沿用 §3.17 的协议、身份、组装体、链声明、组分分类、原位对照、规则原件和模板包参数。可以省去 `component_candidate`、`residue_candidate` 让库重新生成决定。提供候选时，必须先通过对应阶段的重放。
 
@@ -1340,6 +1340,43 @@ if verified.status == "blocked":
 仅从记录无法核实源坐标是否等于冻结结构中的坐标。修改源坐标后重算全部摘要可能通过链接检查，完整重放仍会拒绝。两个入口的区别已由回归测试覆盖。
 
 合成验收只覆盖工程一致性。它不确认化学模型、结合或疗效，不冻结 G11 或 Q10，不进入 M3.5、Vina 或真实体系准备。
+
+### 3.20 M3.5 合成搜索盒
+
+开发分支 `feat/m35-search-box`，未发布。仅接受 `synthetic_fixture`，在内存计算，不写盘、不生成任务、不调用 Vina。依赖沿用 M3.3 和 M3.4 的 `dock` 环境。所有协议数值均为合成测试值，G11 尚未冻结。
+
+**输入与调用。** `directory` 是冻结的合成获取目录。`receptor_inputs` 是 §3.19 使用的关键字参数（含协议），`receptor` 是相应整合结果。每个配体包传入 M3.3 的 `preparation` 和 `pdbqt` 对象，按需传入 `source_atoms`、`directory`、`pdbqt_path`。传入完整的待检查构象列表，按来源、状态和构象唯一标识排序。调用方显式提供合成口袋标识和位点证据类型，库不自行推断或审批 G10。
+
+```python
+from rnp.docking import build_search_box, check_links, replay_search_box
+
+inputs = dict(
+    receptor=receptor,
+    receptor_inputs=receptor_inputs,
+    pocket_id="P1",
+    site_evidence_type="native_ligand",
+    ligands=[dict(preparation=preparation, pdbqt=pdbqt)],
+)
+box = build_search_box(directory, **inputs)
+check_links(receptor_inputs["protocol"], box.link_records())
+verified = replay_search_box(directory, candidate=box, **inputs)
+if verified.status == "blocked":
+    print(verified.reason_codes)
+```
+
+**依据原子。** 先完整重放受体并要求 `prepared`。`native_ligand` 按唯一 `separated` 对照的组分、链实例、作者链、残基号和插入码回读冻结 mmCIF，以原位重原子为依据。拒绝重复原子名、未消解的对照替代构象或混入残基选择。`literature` 和 `pocket_detection` 要求非空 `residues`，如 `[dict(label_asym_id="A", auth_seq_num=1, ins_code="", residue="ALA")]`。逐一解析到保留蛋白链上选定的源重原子，拒绝重复、缺失、歧义或身份冲突。坐标取自重放后的源映射，排除模板新增氢。
+
+**依据完整性（独立复核）。** 若冻结文件的 `_chem_comp_atom` 含目标组分条目，要求该组分的原子名唯一，重原子名与元素逐一匹配分离对照的 `_atom_site` 观测，排除 H、D、T。缺失、多余、元素不符或重复均拒绝。若没有目标组分字典条目，沿用旧合成夹具的已观测重原子口径，无法推断未观测的化学原子。新增必填 `control_inventory` 在原位盒中按原子名保存名称和元素，残基盒中为 `null`。此开发版 Schema 仍为 `1.0`，初验版缺少该字段的整合证据需由原件重建。
+
+**几何与容纳。** 计算轴对齐包围盒，单位 Å。对原位重原子和位点映射所指的源行，先核对原始 mmCIF 十进制坐标与内存数值的十进制表示。若转换丢失精度则拒绝并报告源行和坐标列，即使舍入后的数值刚好落在允许边界。按十进制表示转为精确分数，再转换为可往返的 JSON 数值。不可无损表示的结果抛出 `InputError`。按协议选择算法和参数，三个轴分别计算。
+
+- 中心为 `(min + max) / 2`，边长为 `max - min + 2 × padding`。各面外扩 6 Å 时，合成对照的两点 (66, 132, 198)、(67, 134, 201) 得中心 (66.5, 133, 199.5)，尺寸 (13, 14, 15)。
+- 每个配体重新执行 M3.3 整合，按通过检查的 PDBQT 全部输出原子（含保留氢）计算当前构象各轴跨度。沿用既有合成样例的每侧余量口径，剩余量为 `(边长 - 跨度) / 2 - ligand_clearance_angstrom`。恰为零允许，小于零的轴按 x、y、z 排列，逐构象记 `exceeds_box`，整盒记 `ligand_exceeds_box`。该检查不保证任意旋转下均可容纳。
+- M3.5 只接受 `block_over_threshold`，不提高采样预算。候选策略下最大边长恰为 30 Å 允许，超过 30 至 40 Å（含）记 `box_oversize_blocked`，超过 40 Å 记 `box_exceeds_max_side`。硬上限理由优先，配体超限理由可以同时保留。
+
+**证据与失败处理。** `SearchBox.record` 沿用 `dock_box`。`evidence` 符合 [dock_box_evidence](../schemas/dock_box_evidence.schema.json)，绑定协议、受体、组装体、口袋和三份规范 JSON 摘要（算法同 §3.19），分别覆盖盒记录、受体整合摘要、有序配体准备记录列表。输入无效、上游阻断或构象重复时抛出 `InputError`。几何或容纳超限返回可复核的 `blocked` 记录，禁止作为已准备任务的输入。
+
+`link_records()` 给出独立副本。`check_links` 对搭配整合受体的盒要求配套证据，核对全部所给配体的覆盖、位点映射、几何、余量、摘要、状态和任务引用。每组输入应包含适用于该组盒的同一套配体。旧版单独的准备记录仍按历史规则检查。跨表检查按配体输出的 PDBQT SHA-256 关联 `dock_pdbqt_rebuild.structure.atoms`，从全部写出原子重新计算跨度，不直接采用容纳行的声明值。只改跨度、余量与盒摘要会被拒绝。原位原子清单与盒记录也须一致。若相互关联的证据被一起改写，仅靠记录不能验证来源，须调用完整重放。测试覆盖同步平移原位坐标及中心并重算摘要后，跨表一致但原件重放拒绝的情形。
 
 ## 4. 执行与复现
 
