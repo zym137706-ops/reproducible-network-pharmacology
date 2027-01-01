@@ -20,8 +20,9 @@ explicit caller component classes and bound offline rule bytes, separating the n
 and replaying candidates from the frozen inputs (M3.4.3, ``rnp.docking.components``), and
 computes in-memory per-residue missing-heavy-atom, alternate-conformer and bound offline
 template decisions with full replay from the verified frozen structure and exact rule bytes
-(M3.4.4, ``rnp.docking.residues``; ``decided`` is not ``prepared``). It performs no task
-generation, receptor or box preparation, docking execution or disk write, and makes no
+(M3.4.4, ``rnp.docking.residues``; ``decided`` is not ``prepared``). It prepares synthetic
+receptor bytes, maps atoms, cross-checks outputs and replays all evidence (M3.4.5–M3.4.7).
+It performs no task generation, box preparation, docking execution or disk write, and makes no
 scientific, efficacy or experimental confirmation claim.
 """
 
@@ -100,6 +101,11 @@ from .receptor_crosscheck import (
     ReceptorCrossCheck,
     cross_check_receptor_outputs,
 )
+from .receptor_integration import (
+    ReceptorIntegration,
+    integrate_receptor_preparation,
+    replay_receptor_integration,
+)
 from .receptor_mapping import (
     RECEPTOR_MAPPING_REASON_CODES,
     ReceptorAtomMapping,
@@ -166,6 +172,7 @@ __all__ = [
     "PROTEIN_ENTITY_TYPES",
     "ReceptorAtomMapping",
     "ReceptorCrossCheck",
+    "ReceptorIntegration",
     "ReceptorPreparation",
     "ResidueDecisions",
     "build_atom_mapping",
@@ -184,6 +191,7 @@ __all__ = [
     "enumerate_assembly",
     "inspect_g10",
     "integrate_ligand_preparation",
+    "integrate_receptor_preparation",
     "load_protocol",
     "mapping_snapshot_sha256",
     "oversize_budget",
@@ -194,6 +202,7 @@ __all__ = [
     "rebuild_ligand_from_pdbqt",
     "replay_component_decisions",
     "replay_ligand_integration",
+    "replay_receptor_integration",
     "replay_receptor_mapping",
     "replay_receptor_preparation",
     "replay_residue_decisions",

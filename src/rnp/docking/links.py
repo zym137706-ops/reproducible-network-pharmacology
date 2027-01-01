@@ -14,6 +14,7 @@ or experimental confirmation follows. Nothing is written, no task is generated a
 preparation or docking is performed; the original bytes are never read and no chemistry is
 re-derived -- replaying them is :mod:`rnp.docking.integration`'s job.
 
+Receptor integration binds assembly, decisions, mapping and report to a summary.
 Every problem is collected across all records and raised together in sorted order. A record
 that fails its own schema is refused before any link rule is evaluated.
 """
@@ -31,6 +32,7 @@ from . import _integration_evidence, _integration_mapping
 from ._atom_counts import atom_count_problems
 from ._numbers import oversized_numbers
 from ._receptor_decisions import receptor_decision_problems
+from ._receptor_links import RECEPTOR_EVIDENCE_SCHEMAS, receptor_evidence_problems
 from .ligand import conformer_identity_problems
 from .protocol import oversize_budget, validate_protocol
 
@@ -43,7 +45,9 @@ RECORD_SCHEMAS = (
 )
 
 #: The five preparation record kinds plus the optional rebuild and cross-check reports.
-LINK_RECORD_SCHEMAS = RECORD_SCHEMAS + ("dock_pdbqt_rebuild", "dock_cross_check")
+LINK_RECORD_SCHEMAS = (
+    RECORD_SCHEMAS + ("dock_pdbqt_rebuild", "dock_cross_check") + RECEPTOR_EVIDENCE_SCHEMAS
+)
 
 _MAPPING_COUNT_FIELDS = (
     "source_heavy_atoms",
@@ -98,6 +102,9 @@ def _record_key(record: Mapping[str, Any]) -> tuple[str, str, str]:
 
 
 def _location(kind: str, record: Mapping[str, Any]) -> str:
+    if kind in RECEPTOR_EVIDENCE_SCHEMAS:
+        key = record.get("receptor_id", record.get("pdb_id"))
+        return f"{kind}[{key}/{record['assembly_id']}]"
     if kind == "dock_receptor_preparation":
         return f"receptor[{record['receptor_id']}/{record['assembly_id']}]"
     if kind == "dock_ligand_preparation":
@@ -1152,7 +1159,8 @@ def check_links(
     The protocol is validated first and must not carry a supplied ``protocol_id``. The record
     mapping may contain any subset of :data:`LINK_RECORD_SCHEMAS`: the five preparation record
     kinds plus the optional ``dock_pdbqt_rebuild`` and ``dock_cross_check`` evidence reports
-    (seven kinds in total); a missing kind counts as empty. Records are validated against
+    and complete receptor evidence sets. Legacy preparation-only sets remain valid.
+    Records are validated against
     their own schemas before link rules run, and each supplied rebuild or cross-check report
     is additionally checked for internal consistency together with its links: protocol
     binding, file-reference agreement with the ligand outputs, rebuild and atom-mapping
@@ -1179,6 +1187,7 @@ def check_links(
     problems: list[str] = []
     problems.extend(_protocol_problems(identity, checked))
     problems.extend(_receptor_problems(receptors, protocol["preparation"]["receptor"]))
+    problems.extend(receptor_evidence_problems(protocol, checked))
     problems.extend(_ligand_problems(ligands, receptors, protocol))
     problems.extend(_box_problems(boxes, receptors, ligands, protocol))
     problems.extend(_task_problems(tasks, receptors, ligands, mappings, boxes, protocol))

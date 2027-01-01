@@ -1,7 +1,7 @@
 # 候选对选择与最小对接闭环（设计契约）
 
 截至 2026-12-25，M1–M2（候选对提名、评审与阶段审计，受体检查与 G10 受体评审）已随 v0.4.0-alpha.1 预发布，不含对接。
-M2 首切片（`rnp.receptors`：受体记录与残基映射 Schema、UniProt–PDB 映射及构建体一致性检查库，见 3.1）和 M2.2 离线命令 `rnp receptors check`（见 3.2）已实现；M2.3.2 接入 `rnp receptors review`。当前检查规则为 `v0.4.0-receptor-check.3`，包含保守尾段恢复和构建体风险记录；旧规则检查目录不在原位重放，须重跑到新目录。`g10-local-3` 的证据追溯、序列冲突评估与局部几何契约见 3.3。开发树已增加 M3.1 协议与准入复核库（见 3.4）与 M3.2 配体状态与构象库（见 3.5）；M3.3.1 已加固协议和原子映射契约（见 3.6），M3.3.2 配体 PDBQT 生成适配已在开发树实现（见 3.7），其一致性缺口由 M3.3.2.1 加固并已验收（见 3.8），M3.3.3 双索引与原子映射已在开发树实现（见 3.9），M3.3.4 独立重建已在开发树实现并通过验收（见 3.10，未发布），M3.3.5 七项互证已在开发树实现并通过验收（见 3.11，未发布），M3.3.6 配体准备记录整合已在开发树实现并通过验收（见 3.12，未发布），详见[总规划](project-plan.zh-CN.md#73-m3-受体与配体准备)。
+M2 首切片（`rnp.receptors`：受体记录与残基映射 Schema、UniProt–PDB 映射及构建体一致性检查库，见 3.1）和 M2.2 离线命令 `rnp receptors check`（见 3.2）已实现；M2.3.2 接入 `rnp receptors review`。当前检查规则为 `v0.4.0-receptor-check.3`，包含保守尾段恢复和构建体风险记录；旧规则检查目录不在原位重放，须重跑到新目录。`g10-local-3` 的证据追溯、序列冲突评估与局部几何契约见 3.3。开发树已增加 M3.1 协议与准入复核库（见 3.4）与 M3.2 配体状态与构象库（见 3.5）；M3.3.1 已加固协议和原子映射契约（见 3.6），M3.3.2 配体 PDBQT 生成适配已在开发树实现（见 3.7），其一致性缺口由 M3.3.2.1 加固并已验收（见 3.8），M3.3.3 双索引与原子映射已在开发树实现（见 3.9），M3.3.4 独立重建已在开发树实现并通过验收（见 3.10，未发布），M3.3.5 七项互证已在开发树实现并通过验收（见 3.11，未发布），M3.3.6 配体准备记录整合已在开发树实现并通过验收（见 3.12，未发布），M3.4.1–M3.4.7 合成受体库已在开发树实现（见 3.13–3.19，未发布），详见[总规划](project-plan.zh-CN.md#73-m3-受体与配体准备)。
 关联：[总规划](project-plan.zh-CN.md)、[上游身份](upstream.md)、[ADR-0004](adr/0004-staged-upstream-and-docking.md)、[ADR-0005](adr/0005-structure-acquisition-boundary.md)。
 
 ## 1. 首版支持与不适用状态
@@ -480,7 +480,7 @@ Schema 的 `pattern` 按完整字符串匹配，标识符末尾的换行不再�
 传入 `RunConfig` 对象时会从其路径重新加载，并比较路径、原始字节和解析结果；内存中被修改过的对象被拒绝。
 
 **跨记录关联检查。** `rnp.docking.check_links(protocol, records)` 只读地比较一组准备记录：先校验协议和每条记录自身的 Schema，再核对它们声称描述同一对象时是否一致，全部问题汇总后按排序一次报出。
-`records` 以 Schema 名为键，可只给其中几种；缺省的类别视为空。`RECORD_SCHEMAS` 保持五种制备记录类别不变；M3.3.6 起 `check_links` 另接受可选的 `dock_pdbqt_rebuild` 与 `dock_cross_check` 两个证据报告类别（合计键集见 `LINK_RECORD_SCHEMAS`，共 7 个）。只给原五种时行为与 M3.3.5.1 相同。检查的关系如下。
+`records` 以 Schema 名为键，可只给其中几种；缺省的类别视为空。`RECORD_SCHEMAS` 保持五种制备记录类别不变；M3.3.6 起 `check_links` 另接受可选的 `dock_pdbqt_rebuild` 与 `dock_cross_check` 两个证据报告类别（当时共 7 类，M3.4.7 已将 `LINK_RECORD_SCHEMAS` 扩至 13 类，受体整合规则见 §3.19）。只给原五种时行为与 M3.3.5.1 相同。检查的关系如下。
 
 | 关系 | 检查内容 |
 |---|---|
@@ -1084,7 +1084,7 @@ INDEX MAP 必须对应全部未合并行，SMILES IDX 覆盖重原子，H PARENT
 
 `model_count` 在无模型号列或 `_atom_site` 零行时为 1；有模型号列时，任何 atom 行出现非正整数记号都抛出 `InputError`，相异值大于 1 时阻断为 `multiple_models`。`assembly_instances`、`protein_chains`、`other_instances` 及其 `comp_ids` 均按确定性键排序。
 
-**链策略与声明核对。** `declared_chains` 若提供，必须是映射序列，每行恰含 `entity_id`、`label_asym_id` 与 `auth_asym_id` 三个合法字符串字段，且不得重复声明同一三元组；形状错误、重复或非序列输入抛出 `InputError`。在 `declared_receptor_chain_only` 与 `all_assembly_protein_chains` 两种策略下，每条声明都必须精确匹配某个蛋白实例的 `(entity_id, label_asym_id, auth_asym_id)`，否则记 `declared_chain_absent`。`declared_receptor_chain_only` 还要求声明列表非空（否则 `InputError`），其 `retained_protein_chains` 只取声明命中的蛋白实例；`all_assembly_protein_chains` 则保留全部蛋白实例。没有蛋白实例或最终没有保留链时记 `no_retained_protein_chain`。返回的保留链行只含 `entity_id`、`label_asym_id`、`auth_asym_id`，与 `dock_receptor_preparation` 的保留链行形状一致；本切片尚不把组装体记录接入 `check_links`，记录整合留待 M3.4.7。
+**链策略与声明核对。** `declared_chains` 若提供，必须是映射序列，每行恰含 `entity_id`、`label_asym_id` 与 `auth_asym_id` 三个合法字符串字段，且不得重复声明同一三元组；形状错误、重复或非序列输入抛出 `InputError`。在 `declared_receptor_chain_only` 与 `all_assembly_protein_chains` 两种策略下，每条声明都必须精确匹配某个蛋白实例的 `(entity_id, label_asym_id, auth_asym_id)`，否则记 `declared_chain_absent`。`declared_receptor_chain_only` 还要求声明列表非空（否则 `InputError`），其 `retained_protein_chains` 只取声明命中的蛋白实例；`all_assembly_protein_chains` 则保留全部蛋白实例。没有蛋白实例或最终没有保留链时记 `no_retained_protein_chain`。返回的保留链行只含 `entity_id`、`label_asym_id`、`auth_asym_id`，与 `dock_receptor_preparation` 的保留链行形状一致；组装体记录通过 M3.4.7 接入 `check_links`。
 
 **返回值、状态与 Schema。** `enumerate_assembly` 返回冻结数据类 `AssemblyEnumeration(record, problems)`，其 `.status` 读取记录状态，`.retained_chains` 按记录顺序返回保留链元组。`dock_assembly_enumeration` 1.0 是独立、闭合的新 Schema：18 个顶层字段全部必填，`additionalProperties: false`，未接入 `RECORD_SCHEMAS` 或 `LINK_RECORD_SCHEMAS`，因此不参与 `check_links`。无问题时状态为 `enumerated`、`problems == ()`、`reason_codes` 为空且至少保留一条蛋白链；有问题时状态为 `blocked`、`reason_codes` 为下列 8 个理由码的排序去重集合，`protein_chains`、`retained_protein_chains` 与 `other_instances` 三数组清空，但保留实际观察到的 `model_count`、`requires_symmetry_expansion`、`oper_expressions` 及只含实体已知实例的 `assembly_instances`。理由码完整集合为 `assembly_drift`、`assembly_instance_without_coordinates`、`declared_chain_absent`、`instance_identity_conflict`、`multiple_models`、`no_retained_protein_chain`、`symmetry_expansion_required`、`unknown_assembly_instance`。`problems` 排序去重，每项带 `assembly[{pdb_id}/{assembly_id}]: ` 前缀；返回前用 `validate_document` 自检 Schema。
 
@@ -1108,7 +1108,7 @@ INDEX MAP 必须对应全部未合并行，SMILES IDX 覆盖重原子，H PARENT
 
 2026-12-29，开发树已实现，未发布。A–G 授权边界与七切片顺序见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)。本切片对水、金属、辅因子、原位对照和其他配体逐实例记录取舍、依据与绑定的规则引用，原位对照记为 `separated` 单独保留，关键辅因子无法由离线规则表达时阻断；不准备受体、不生成 PDB/PDBQT、不落盘、不接入 `check_links`（整合属 M3.4.7）。实现位于 `rnp.docking.components`（语义守卫位于 `rnp.docking._component_decisions`），不导入 RDKit 或 Meeko，仅从 `rnp.docking` 与 `rnp.docking.components` 导出 `COMPONENT_CATEGORIES`、`NON_NATIVE_CATEGORIES`、`COMPONENT_REASON_CODES`、`COMPONENT_WANTED`、`ComponentDecisions`、`component_decision_problems`、`decide_components`、`decide_admitted_components` 和 `replay_component_decisions`（模块另导出 `SCHEMA_NAME` 与 `RULE_SCHEMA_NAME`）。
 
-**两份独立 Schema（Schema 先行）。** 新增 `dock_component_rule` 与 `dock_component_decisions` 两个 `1.0` 闭合 Schema（全部字段必填、`additionalProperties: false`），均未加入 `RECORD_SCHEMAS` 或 `LINK_RECORD_SCHEMAS`，`check_links` 关联留到 M3.4.7。共享 `$defs`（`sha256`、`acquisition_file_ref`、`version_label`、`rule_reference`、`nullable_rule_reference`、`blocked_component` 等）直接复制自 `dock_receptor_preparation` 与 `docking_protocol`，不手工重打。
+**两份独立 Schema（Schema 先行）。** 新增 `dock_component_rule` 与 `dock_component_decisions` 两个 `1.0` 闭合 Schema（全部字段必填、`additionalProperties: false`），其中决定记录自 M3.4.7 起加入 `LINK_RECORD_SCHEMAS`，规则原件单独传入。共享 `$defs`（`sha256`、`acquisition_file_ref`、`version_label`、`rule_reference`、`nullable_rule_reference`、`blocked_component` 等）直接复制自 `dock_receptor_preparation` 与 `docking_protocol`，不手工重打。
 
 - `dock_component_rule`：`explicit_per_component` 类别离线规则原件（`rule_bytes` 原始 bytes 的严格 JSON 内容）的格式，含 `rule_id`、`rule_version`、`category`（`water`/`metal`/`cofactor`/`other_ligand`，不含 `native_control`）以及 `comp_id_rules`（`comp_id` 级默认规则）与 `instance_rules`（精确实例覆盖规则）。非辅因子条目为闭合的 `{comp_id, decision, reason[, 定位字段]}`，`decision ∈ {kept, removed, blocked}`，`reason` 非空白且无首尾空白；辅因子条目还必须含 `critical`（布尔）与 `template`（非空白字符串或 `null`）。`instance_rule` 定位字段为 `label_asym_id`、`auth_asym_id`（均 `^[A-Za-z0-9]+$`）、`auth_seq_num`（整数）与 `ins_code`（`^[A-Za-z]?$`）。条目重复键与跨字段语义由运行时检查。
 - `dock_component_decisions`：M3.4.3 输出记录，12 个顶层字段：`schema_version`、`receptor_id`、`pdb_id`、`assembly_id`、`protocol_id`、`status`（`decided`/`blocked`）、`source`、`native_control_target`（`comp_id` + `label_asym_id`）、`retained_protein_chains`、`component_classes`、`component_decisions` 与 `reason_codes`。`source` 与 `retained_protein_chains` 的行形状与 `dock_receptor_preparation` 完全一致，便于 M3.4.5–M3.4.7 后续衔接；`status="decided"` 只表示组分决定已解析且未阻断，**不是** `dock_receptor_preparation.prepared`，也不代表已生成受体输出。每个类别行都含 `comp_id`、`label_asym_id`、`auth_asym_id`、`auth_seq_num`、`ins_code`、`decision`、`reason`、`policy` 与 `rule` 九个字段：`explicit_per_component` 行 Schema 强制 `rule` 为非空 `rule_reference`，自描述 `remove_all`/`retain_all` 行强制 `rule` 为 `null`；原位对照行 `policy` 恒为 `extract_separately`、`rule` 恒为 `null`、`decision ∈ {separated, blocked}`（绝不出现 `kept`/`removed`）。`status` 与 `reason_codes`、阻断行、`model_count`、`requires_symmetry_expansion`、空保留链之间的条件与 `dock_receptor_preparation` 对齐（开发自测中曾发现 `decided` 分支 `then` 漏写 `properties` 包装导致空 `reason_codes` 约束失效，已在交付前修复并以 Schema 反例固化）。
@@ -1147,7 +1147,7 @@ INDEX MAP 必须对应全部未合并行，SMILES IDX 覆盖重原子，H PARENT
 
 2026-12-30，开发树已实现，未发布（验收记录见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)）。本切片只按残基核对缺重原子、显式替代构象和离线模板表达，并支持完整重放；不生成受体 PDB/PDBQT、不调用 Meeko 或 RDKit、不写磁盘、不联网、不接 `check_links`（整合属 M3.4.7）。实现位于 `rnp.docking.residues`（语义守卫在 `rnp.docking._residue_decisions`），从 `rnp.docking.residues` 与包根导出 `RESIDUE_REASON_CODES`、`RESIDUE_WANTED`、`ResidueDecisions`、`residue_decision_problems`、`decide_residues`、`decide_admitted_residues` 和 `replay_residue_decisions`。 当前初验复核：六个 M3.4.4 测试文件 **564 项**在 Windows 与 WSL 全过（加两份新 Schema 元数据共净增 566 项测试）；WSL 锁定 `dev+dock` 全量 **8,266 通过、8 跳过、0 失败**，CI 等价 `dev+chem` 在 Python 3.10/3.11/3.12 各 **7,662 通过、62 跳过、0 失败**，Windows 3.12.5 全量 **7,678 通过、35 跳过、11 失败**（11 项全部为已知原生 R 4.6.2 `0xC0000005` 限制），三套环境 `ruff check . --no-cache` 均通过。M3.4.4 随后以提交 `4d6d9b2` 经 PR #2 合入 `main`（合并提交 `d3fedae`，`main` CI run `52760271859` 四任务含 `R enrichment bridge` 全部通过）；2026-12-31 复核后的 M3.4.4.1 加固见本节下文，最新专项/全量计数以 §7.3 为准。`status="decided"` 只表示残基层决定解析完成且无阻断，**不是** `dock_receptor_preparation.prepared`。
 
-**两份独立 Schema（Schema 先行）。** 新增 `dock_residue_rule` 与 `dock_residue_decisions` 两个 `1.0` 闭合 Schema（Draft 2020-12，全部字段必填、`additionalProperties: false`，`$id` 唯一并通过 `Draft202012Validator.check_schema`），均未加入 `RECORD_SCHEMAS` 或 `LINK_RECORD_SCHEMAS`。`dock_residue_decisions` 的 `source` 与 `component_decisions` 沿用 `dock_component_decisions` 形状，`retained_protein_chains` 与四个残基数组（`alternate_conformer_decisions`、`missing_atom_residues`、`nonstandard_residue_decisions`、`protonation_assignments`）的字段与 `dock_receptor_preparation` 逐字复制（共享 `$defs` 程序复制不手工重打），方便 M3.4.7 直接整合。`cofactor_templates` 记录 kept 辅因子实例的离线模板核对结果（含 M3.4.3 四元组定位、`decision`（`templated`/`blocked`）、`template` 与绑定的 `rule` 引用）。
+**两份独立 Schema（Schema 先行）。** 新增 `dock_residue_rule` 与 `dock_residue_decisions` 两个 `1.0` 闭合 Schema（Draft 2020-12，全部字段必填、`additionalProperties: false`，`$id` 唯一并通过 `Draft202012Validator.check_schema`），本切片实现时均未加入 `RECORD_SCHEMAS` 或 `LINK_RECORD_SCHEMAS`。`dock_residue_decisions` 的 `source` 与 `component_decisions` 沿用 `dock_component_decisions` 形状，`retained_protein_chains` 与四个残基数组（`alternate_conformer_decisions`、`missing_atom_residues`、`nonstandard_residue_decisions`、`protonation_assignments`）的字段与 `dock_receptor_preparation` 逐字复制（共享 `$defs` 程序复制不手工重打），方便 M3.4.7 直接整合。`cofactor_templates` 记录 kept 辅因子实例的离线模板核对结果（含 M3.4.3 四元组定位、`decision`（`templated`/`blocked`）、`template` 与绑定的 `rule` 引用）。
 
 **协议策略支持边界（不支持的在 I/O 前显式拒绝）。** `decide_residues` 先 `validate_protocol(protocol)`，随后检查受体策略：`missing_atom_policy` 只接受 `block`（Q7 禁止删除或补造重原子；`explicit_deletion_only` 抛 `InputError`），`alternate_location_policy` 只接受 `explicit_per_residue`（`highest_occupancy`、`first_altloc` 抛 `InputError`，不偷偷替研究者选构象），`protonation_policy` 支持 `explicit_per_residue` 与 `locked_template_map`（协议 `protonation_rule` 恒非空），`modified_residue_policy` 支持 `block` 与 `explicit_template_only`。不支持策略的错误消息形如 `preparation.receptor.<field>: policy <值> is not implemented in this version` 并给出 `InputError`。
 
@@ -1235,7 +1235,7 @@ INDEX MAP 必须对应全部未合并行，SMILES IDX 覆盖重原子，H PARENT
 
 ### 3.18 M3.4.6 受体原子映射与逐项互证
 
-2026-12-31，在开发分支 `feat/m346-mapping-crosscheck`（从合并了 M3.4.5 的 `main` 提交 `f22d6d3` 拉出）实现，未发布、未提交（验收记录见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)）。本切片先落实准入评估提出的四项 P0（PDB 回读解析收紧、源坐标容差绑定协议、Schema 先行新增映射与互证两份契约、协议新增双输出坐标容差并刷新验收字面量），再实现从冻结 mmCIF 选定实例到受体 PDB 与 PDBQT 原子的独立双向映射（`rnp.docking.receptor_mapping`）和独立回读逐项互证（`rnp.docking.receptor_crosscheck`）。记录整合与 `check_links` 接入属 M3.4.7，磁盘写出属 M3.6；`dock_receptor_preparation.status="prepared"`、映射 `status="mapped"`、互证 `status="passed"` 都只表示本切片合成契约通过，均不等于 G11 冻结后的真实体系准备批准。全程离线合成夹具、纯内存不写盘、不联网、不引入 Vina、不冻结 G11、不做真实体系准备。
+2026-12-31，在开发分支 `feat/m346-mapping-crosscheck`（从合并了 M3.4.5 的 `main` 提交 `f22d6d3` 拉出）实现，含 M3.4.6.2 修复，已随 PR #5 合入 `main`（`ea2509e`），未发布（验收记录见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)）。本切片先落实准入评估提出的四项 P0（PDB 回读解析收紧、源坐标容差绑定协议、Schema 先行新增映射与互证两份契约、协议新增双输出坐标容差并刷新验收字面量），再实现从冻结 mmCIF 选定实例到受体 PDB 与 PDBQT 原子的独立双向映射（`rnp.docking.receptor_mapping`）和独立回读逐项互证（`rnp.docking.receptor_crosscheck`）。记录整合与 `check_links` 接入属 M3.4.7，磁盘写出属 M3.6；`dock_receptor_preparation.status="prepared"`、映射 `status="mapped"`、互证 `status="passed"` 都只表示本切片合成契约通过，均不等于 G11 冻结后的真实体系准备批准。全程离线合成夹具、纯内存不写盘、不联网、不引入 Vina、不冻结 G11、不做真实体系准备。
 
 #### P0 契约收紧与协议容差变更
 
@@ -1246,7 +1246,7 @@ INDEX MAP 必须对应全部未合并行，SMILES IDX 覆盖重原子，H PARENT
 
 #### Schema 与导出边界
 
-- 新增两份独立闭合 Draft 2020-12 `1.0` Schema：`dock_receptor_atom_mapping`（20 个必填顶层字段，映射行 27 个必填字段，`$defs.reason_code` 11 码封闭词表）与 `dock_receptor_cross_check`（14 个必填顶层字段，`checks` 恰为八项封闭键，`$defs.reason_code` 16 码封闭词表）。两者均满足 `additionalProperties: false`、`required == list(properties)`、无默认值，通过 `Draft202012Validator.check_schema` 与 `test_schema_metadata.py`。与既有配体专用的 `dock_atom_mapping`、`dock_cross_check`（绑定 `ligand_source`/`conformer_id`/SDF/REMARK）分开，不混用；也**未加入** `links.py` 的 `RECORD_SCHEMAS`/`LINK_RECORD_SCHEMAS`，全套跨表整合与 `check_links` 关联留到 M3.4.7。记录中的 `reason_codes` 按 Schema 枚举顺序排序去重是运行时约束。
+- 新增两份独立闭合 Draft 2020-12 `1.0` Schema：`dock_receptor_atom_mapping`（20 个必填顶层字段，映射行 27 个必填字段，`$defs.reason_code` 11 码封闭词表）与 `dock_receptor_cross_check`（14 个必填顶层字段，`checks` 恰为八项封闭键，`$defs.reason_code` 16 码封闭词表）。两者均满足 `additionalProperties: false`、`required == list(properties)`、无默认值，通过 `Draft202012Validator.check_schema` 与 `test_schema_metadata.py`。与既有配体专用的 `dock_atom_mapping`、`dock_cross_check`（绑定 `ligand_source`/`conformer_id`/SDF/REMARK）分开，不混用；两者自 M3.4.7 起加入 `LINK_RECORD_SCHEMAS`，原 `RECORD_SCHEMAS` 不变。记录中的 `reason_codes` 按 Schema 枚举顺序排序去重是运行时约束。
 - 导出（均从 `rnp.docking` 根包导出）：
   - `rnp.docking.receptor_mapping`：`RECEPTOR_MAPPING_REASON_CODES`（11 码元组）、`ReceptorAtomMapping`（`record`、`problems`、`status` 属性）、`mapping_snapshot_sha256`、`build_receptor_mapping`、`replay_receptor_mapping`。
   - `rnp.docking.receptor_crosscheck`：`RECEPTOR_CROSS_CHECK_REASON_CODES`（16 码元组）、`CROSS_CHECK_NAMES`（8 项检查名有序元组）、`ReceptorCrossCheck`（`record`、`problems`、`status` 属性）、`cross_check_receptor_outputs`。
@@ -1300,7 +1300,46 @@ INDEX MAP 必须对应全部未合并行，SMILES IDX 覆盖重原子，H PARENT
 #### 已知边界与未声明能力
 
 - **部分电荷边界：** PDB 不含部分电荷，M3.4.6 不在 PDB 与 PDBQT 之间发明电荷比较，也不在互证中重跑 Gasteiger 模型。PDBQT 部分电荷的精确一致性由 M3.4.5 写出器前后核对与 `replay_receptor_preparation` 重算保证；在 M3.4.6 互证中，若只改 PDBQT 电荷而映射仍绑定原字节，输出 SHA-256 绑定会判 `mapping_record_invalid`；若调用方对改过的字节重新生成自洽映射且其余原子/模板事实不变，纯电荷改动不在八项检查的判定范围内（每个报告 `notes` 均明示此边界）。AD4 原子类型（含氢 `H`/`HD`）在 `template_identity` 中对照模板核验。
-- **不声称科学验证：** 映射与互证只证明给定输出字节在固定格式、原子身份、坐标与模板归属上与冻结输入及协议决定一致；不证明质子化/互变异构在生物学上正确，不构成结合、活性或实验机制验证。G11 候选科学参数与 Q10 重跑容差均未冻结，M3.4.7 才把受体映射/互证/准备记录整合进 `check_links` 全套跨表检查。
+- **不声称科学验证：** 映射与互证只证明给定输出字节在固定格式、原子身份、坐标与模板归属上与冻结输入及协议决定一致；不证明质子化/互变异构在生物学上正确，不构成结合、活性或实验机制验证。G11 候选科学参数与 Q10 重跑容差均未冻结，M3.4.7 已把受体映射/互证/准备记录整合进 `check_links` 全套跨表检查。
+
+### 3.19 M3.4.7 受体记录整合与合成验收
+
+开发分支 `feat/m347-receptor-integration`，未发布。以下为当前整合契约，前文各切片的独立验收记录保留当时的接入状态。只接受 `confirmation_source.source_type=synthetic_fixture`。库在内存返回结果，不写文件，不生成任务或盒子。
+
+**入口与重放。** 从 `rnp.docking` 导入以下函数。`inputs` 沿用 §3.17 的协议、身份、组装体、链声明、组分分类、原位对照、规则原件和模板包参数。可以省去 `component_candidate`、`residue_candidate` 让库重新生成决定。提供候选时，必须先通过对应阶段的重放。
+
+```python
+from rnp.docking import check_links, integrate_receptor_preparation, replay_receptor_integration
+
+result = integrate_receptor_preparation(directory, **inputs)
+check_links(inputs["protocol"], result.link_records())
+verified = replay_receptor_integration(directory, candidate=result, **inputs)
+if verified.status == "blocked":
+    print(verified.reason_codes, verified.problems)
+```
+
+**证据与摘要。** `ReceptorIntegration.stages` 按 Schema 名保存显式组装体、组分决定、残基决定、受体准备，以及有双输出时的原子映射和逐项互证。`record` 符合闭合的 [dock_receptor_integration 1.0](../schemas/dock_receptor_integration.schema.json)。`record_sha256` 逐份绑定最终阶段记录（UTF-8 JSON、键排序、紧凑分隔符、不转义非 ASCII、禁止非有限数）。`declared_chains_sha256` 同法绑定声明序列，省略按空列表处理。`rule_hashes` 按规则 ID 和版本排序，覆盖所传全部原件，包括当前策略未使用的规则。`template_sha256` 绑定模板包原始字节。二进制文件均按原字节计算 SHA-256。
+
+| 条件 | 最终准备记录与整合结果 | 可用输出 |
+|---|---|---|
+| 上游全部通过，规则和模板绑定一致，映射 `mapped`，八项检查和坐标均通过 | `prepared`，理由为空 | `outputs` 绑定路径和摘要，`pdb`、`pdbqt` 为精确字节 |
+| 上游阻断，未产生双输出 | `blocked`，映射与互证均省略，两份摘要均为 `null` | 汇总引用均为 `null`，字节均为 `None` |
+| 已生成双输出但后续阻断 | 准备记录改为 `blocked`，记 `preparation_failed`，保留诊断引用、映射与互证 | 汇总引用均为 `null`，字节均为 `None` |
+
+`reason_codes` 是各阶段理由及适用的 `rule_bytes_mismatch`、`template_bytes_mismatch` 的去重字典序并集。`problems` 保留诊断。非法输入、失效候选或不一致的链接抛出 `InputError`。合法的阻断记录可以重放成功，调用者仍须检查状态。
+
+**两种检查的边界。** `link_records()` 返回独立副本。`check_links` 维持原五类 `RECORD_SCHEMAS` 和原七类链接输入的兼容性，`LINK_RECORD_SCHEMAS` 扩至 13 类。仅有旧准备记录时沿用历史规则。提交整合证据时按 `(receptor_id, assembly_id)` 分组，按摘要关联可共享的组装体，拒绝缺件、重复、游离证据、协议或输出不一致、索引不闭合、计数或判定冲突。`prepared` 任务不得引用 `blocked` 受体。此检查不读取原件。要验证真实字节对应关系，必须以冻结获取目录和原始输入运行完整重放，逐一比较汇总、阶段记录、诊断及双输出字节。
+
+**独立复核后的跨表约束。** 即使重新计算映射、互证和整合摘要，以下矛盾仍须由 `check_links` 拒绝。
+
+- 已枚举的组装体实例须能分解为蛋白链与其他实例，保留链须符合链策略。按 `(label_asym_id, comp_id)` 对照组装体的非蛋白组分清单与组分决定。该清单没有残基出现次数，逐实例完整性仍由冻结原件重放验证。
+- 映射链的 `entity_id` 必须与对应的组装体实例一致，包含保留的辅因子链。
+- 同一残基的所有原子须共用模板 ID 与 Meeko 键。显式质子化、非标准残基及辅因子模板决定须在映射中有对应位置，模板 ID 必须符合该位置的显式选择。
+- 上游阻断且无双输出时，按准备记录的行级条件推导理由。若无可直接表示的理由或存在准备词表外的残基理由，补入 `preparation_failed`。禁止通过同步修改摘要和理由并集增删准备理由。
+
+仅从记录无法核实源坐标是否等于冻结结构中的坐标。修改源坐标后重算全部摘要可能通过链接检查，完整重放仍会拒绝。两个入口的区别已由回归测试覆盖。
+
+合成验收只覆盖工程一致性。它不确认化学模型、结合或疗效，不冻结 G11 或 Q10，不进入 M3.5、Vina 或真实体系准备。
 
 ## 4. 执行与复现
 

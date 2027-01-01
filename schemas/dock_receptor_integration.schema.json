@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_receptor_integration.schema.json",
+  "title": "Synthetic receptor integration",
+  "description": "Hashes of canonical records and exact inputs. A blocked integration exposes no usable output. Semantic agreement requires link validation and byte replay.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "receptor_id",
+    "assembly_id",
+    "protocol_id",
+    "status",
+    "reason_codes",
+    "record_sha256",
+    "rule_hashes",
+    "template_sha256",
+    "declared_chains_sha256",
+    "outputs"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "receptor_id": {
+      "description": "Existing receptor contract: REC- plus 12 lower-case hex digits, shared with receptor records and preparation task rows.",
+      "type": "string",
+      "pattern": "^REC-[0-9a-f]{12}$"
+    },
+    "assembly_id": {
+      "description": "Assembly identifier selected by G10; non-empty single-line text.",
+      "type": "string",
+      "pattern": "^[^\\s](?:[^\\t\\r\\n]*[^\\s])?$"
+    },
+    "protocol_id": {
+      "description": "Content-derived identifier of the locked G11 preparation protocol: PROT- plus the full 64 lower-case hex digits of its SHA-256.",
+      "type": "string",
+      "pattern": "^PROT-[0-9a-f]{64}$"
+    },
+    "status": {
+      "enum": [
+        "prepared",
+        "blocked"
+      ]
+    },
+    "reason_codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "altloc_mismatch",
+          "assembly_blocked",
+          "assembly_drift",
+          "assembly_instance_without_coordinates",
+          "atom_count_mismatch",
+          "chain_map_not_bijective",
+          "cofactor_template_unavailable",
+          "component_decision_blocked",
+          "component_rule_coverage_missing",
+          "component_rule_duplicate",
+          "component_rule_hash_mismatch",
+          "component_rule_invalid",
+          "component_rule_missing",
+          "coordinate_mismatch_pdb_to_pdbqt",
+          "coordinate_mismatch_source_to_pdb",
+          "coordinate_mismatch_source_to_pdbqt",
+          "critical_cofactor_unexpressed",
+          "declared_chain_absent",
+          "excluded_source_atom_present",
+          "hydrogen_owner_unresolved",
+          "index_not_closed",
+          "instance_identity_conflict",
+          "mapping_failed",
+          "mapping_record_invalid",
+          "missing_atom_residue_blocked",
+          "multiple_models",
+          "native_control_absent",
+          "no_retained_protein_chain",
+          "nonstandard_residue_blocked",
+          "output_bytes_unreadable",
+          "preparation_failed",
+          "protonation_template_unavailable",
+          "residue_identity_mismatch",
+          "residue_rule_duplicate",
+          "residue_rule_hash_mismatch",
+          "residue_rule_invalid",
+          "residue_rule_missing",
+          "rule_bytes_mismatch",
+          "source_heavy_atom_unmapped",
+          "symmetry_expansion_required",
+          "template_bytes_mismatch",
+          "template_identity_mismatch",
+          "tolerance_invalid",
+          "unknown_assembly_instance",
+          "unresolved_alternate_conformer"
+        ]
+      }
+    },
+    "record_sha256": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dock_assembly_enumeration",
+        "dock_component_decisions",
+        "dock_residue_decisions",
+        "dock_receptor_preparation",
+        "dock_receptor_atom_mapping",
+        "dock_receptor_cross_check"
+      ],
+      "properties": {
+        "dock_assembly_enumeration": {
+          "$ref": "#/$defs/sha256"
+        },
+        "dock_component_decisions": {
+          "$ref": "#/$defs/sha256"
+        },
+        "dock_residue_decisions": {
+          "$ref": "#/$defs/sha256"
+        },
+        "dock_receptor_preparation": {
+          "$ref": "#/$defs/sha256"
+        },
+        "dock_receptor_atom_mapping": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dock_receptor_cross_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "dock_receptor_atom_mapping": {
+              "type": "null"
+            },
+            "dock_receptor_cross_check": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "dock_receptor_atom_mapping": {
+              "type": "string"
+            },
+            "dock_receptor_cross_check": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "rule_hashes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule_id",
+          "rule_version",
+          "content_sha256"
+        ],
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "content_sha256": {
+            "$ref": "#/$defs/sha256"
+          }
+        }
+      }
+    },
+    "template_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "declared_chains_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "outputs": {
+      "description": "Output files relative to the preparation directory with SHA-256 of their exact bytes. A prepared summary requires both files. A blocked summary exposes neither.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "receptor_pdbqt",
+        "receptor_pdb"
+      ],
+      "properties": {
+        "receptor_pdbqt": {
+          "$ref": "#/$defs/nullable_file_ref"
+        },
+        "receptor_pdb": {
+          "$ref": "#/$defs/nullable_file_ref"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "relative_path": {
+      "description": "POSIX path relative to the preparation directory: no absolute path, drive letter, backslash, empty segment, '.' or '..'.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+    },
+    "file_ref": {
+      "description": "A preparation output file relative to the preparation directory and the SHA-256 of its exact bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relative_path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "nullable_file_ref": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/file_ref"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "prepared"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason_codes": {
+            "maxItems": 0
+          },
+          "record_sha256": {
+            "properties": {
+              "dock_receptor_atom_mapping": {
+                "$ref": "#/$defs/sha256"
+              },
+              "dock_receptor_cross_check": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          },
+          "outputs": {
+            "properties": {
+              "receptor_pdbqt": {
+                "type": "object"
+              },
+              "receptor_pdb": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason_codes": {
+            "minItems": 1
+          },
+          "outputs": {
+            "properties": {
+              "receptor_pdbqt": {
+                "type": "null"
+              },
+              "receptor_pdb": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
