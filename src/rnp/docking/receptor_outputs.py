@@ -241,7 +241,9 @@ def _check_toolchain(protocol: Mapping[str, Any]) -> None:
         )
 
 
-def _structure_block(directory, pdb_id: str, accession: str, source: Mapping[str, Any]):
+def _structure_block(
+    directory, pdb_id: str, accession: str, source: Mapping[str, Any], *, control_table=False
+):
     """Re-verify snapshot identity and parse frozen structure bytes with coordinates."""
     acquisition = open_acquisition(directory)
     frozen = acquisition.item(pdb_id, accession)
@@ -272,7 +274,10 @@ def _structure_block(directory, pdb_id: str, accession: str, source: Mapping[str
     except UnicodeDecodeError as error:
         raise InputError(f"{path}: not UTF-8: {error}") from error
     try:
-        block = read_mmcf(text, _READING_WANTED)
+        wanted = _READING_WANTED
+        if control_table:
+            wanted = {**wanted, "chem_comp_atom": ("comp_id", "atom_id", "type_symbol")}
+        block = read_mmcf(text, wanted)
     except MmcifError as error:
         raise InputError(f"{path}: not a readable mmCIF file: {error}") from error
     if block.name.upper() != pdb_id.upper():

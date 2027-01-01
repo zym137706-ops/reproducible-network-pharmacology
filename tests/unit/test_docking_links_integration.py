@@ -195,8 +195,8 @@ def build_not_evaluable_package():
 
 def test_link_record_schemas_extend_the_five_preparation_kinds():
     assert LINK_RECORD_SCHEMAS[:7] == RECORD_SCHEMAS + ("dock_pdbqt_rebuild", "dock_cross_check")
-    assert len(LINK_RECORD_SCHEMAS) == 13
-    assert len(set(LINK_RECORD_SCHEMAS)) == 13
+    assert len(LINK_RECORD_SCHEMAS) == 14
+    assert len(set(LINK_RECORD_SCHEMAS)) == 14
 
 
 def test_passed_seven_record_package_is_linked():

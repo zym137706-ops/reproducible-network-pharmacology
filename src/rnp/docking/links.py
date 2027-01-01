@@ -44,9 +44,10 @@ RECORD_SCHEMAS = (
     "dock_task",
 )
 
-#: The five preparation record kinds plus the optional rebuild and cross-check reports.
+#: Five preparation records, ligand reports, receptor evidence and search box evidence.
 LINK_RECORD_SCHEMAS = (
     RECORD_SCHEMAS + ("dock_pdbqt_rebuild", "dock_cross_check") + RECEPTOR_EVIDENCE_SCHEMAS
+    + ("dock_box_evidence",)
 )
 
 _MAPPING_COUNT_FIELDS = (
@@ -102,6 +103,8 @@ def _record_key(record: Mapping[str, Any]) -> tuple[str, str, str]:
 
 
 def _location(kind: str, record: Mapping[str, Any]) -> str:
+    if kind == "dock_box_evidence":
+        return f"box_evidence[{record['receptor_id']}/{record['pocket_id']}]"
     if kind in RECEPTOR_EVIDENCE_SCHEMAS:
         key = record.get("receptor_id", record.get("pdb_id"))
         return f"{kind}[{key}/{record['assembly_id']}]"
@@ -1159,7 +1162,8 @@ def check_links(
     The protocol is validated first and must not carry a supplied ``protocol_id``. The record
     mapping may contain any subset of :data:`LINK_RECORD_SCHEMAS`: the five preparation record
     kinds plus the optional ``dock_pdbqt_rebuild`` and ``dock_cross_check`` evidence reports
-    and complete receptor evidence sets. Legacy preparation-only sets remain valid.
+    and complete receptor and search box evidence sets. Boxes paired with integrated
+    receptors require box evidence. Legacy preparation-only sets remain valid.
     Records are validated against
     their own schemas before link rules run, and each supplied rebuild or cross-check report
     is additionally checked for internal consistency together with its links: protocol
@@ -1189,6 +1193,9 @@ def check_links(
     problems.extend(_receptor_problems(receptors, protocol["preparation"]["receptor"]))
     problems.extend(receptor_evidence_problems(protocol, checked))
     problems.extend(_ligand_problems(ligands, receptors, protocol))
+    from .search_box import box_evidence_problems
+
+    problems.extend(box_evidence_problems(protocol, checked))
     problems.extend(_box_problems(boxes, receptors, ligands, protocol))
     problems.extend(_task_problems(tasks, receptors, ligands, mappings, boxes, protocol))
     problems.extend(

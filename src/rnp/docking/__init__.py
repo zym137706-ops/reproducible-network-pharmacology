@@ -22,7 +22,8 @@ computes in-memory per-residue missing-heavy-atom, alternate-conformer and bound
 template decisions with full replay from the verified frozen structure and exact rule bytes
 (M3.4.4, ``rnp.docking.residues``; ``decided`` is not ``prepared``). It prepares synthetic
 receptor bytes, maps atoms, cross-checks outputs and replays all evidence (M3.4.5–M3.4.7).
-It performs no task generation, box preparation, docking execution or disk write, and makes no
+It builds and replays synthetic search boxes (M3.5). It performs no task generation,
+docking execution or disk write, and makes no
 scientific, efficacy or experimental confirmation claim.
 """
 
@@ -128,8 +129,12 @@ from .residues import (
     replay_residue_decisions,
     residue_decision_problems,
 )
+from .search_box import SearchBox, build_search_box, replay_search_box
 
 __all__ = [
+    "SearchBox",
+    "build_search_box",
+    "replay_search_box",
     "ASSEMBLY_REASON_CODES",
     "ASSEMBLY_WANTED",
     "CHECK_NAMES",

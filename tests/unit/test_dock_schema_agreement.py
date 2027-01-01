@@ -257,7 +257,8 @@ def test_link_record_schemas_extend_the_five_record_schemas():
 
     assert tuple(LINK_RECORD_SCHEMAS[:5]) == tuple(RECORD_SCHEMAS)
     assert tuple(LINK_RECORD_SCHEMAS[5:7]) == (REBUILD, CROSS_CHECK)
-    assert LINK_RECORD_SCHEMAS[7:] == (
+    assert LINK_RECORD_SCHEMAS[13:] == ("dock_box_evidence",)
+    assert LINK_RECORD_SCHEMAS[7:13] == (
         "dock_assembly_enumeration", "dock_component_decisions", "dock_residue_decisions",
         "dock_receptor_atom_mapping", "dock_receptor_cross_check", "dock_receptor_integration",
     )

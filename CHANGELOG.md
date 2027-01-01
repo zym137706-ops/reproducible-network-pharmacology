@@ -380,6 +380,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   three-decimal charges against the writer input. Check template identity and retained
   hydrogen membership independently of output agreement. The five M3.4.5 test files
   now cover 361 cases (+362 including schema metadata).
+- Harden unreleased M3.5 search boxes against incomplete native controls,
+  coordinate precision loss and rehashed fit changes. Require `control_inventory`
+  in `dock_box_evidence` and verify extents against PDBQT rebuild coordinates.
+  Regenerate earlier development evidence from the original synthetic inputs.
+- Add synthetic M3.5 search box construction and replay, including frozen
+  control or mapped residue heavy-atom bounds, per-conformer fit, strict
+  oversize handling and linked `dock_box_evidence`. No CLI or new dependency.
 - Reject rehashed M3.4.7 evidence with inconsistent assembly inventories,
   mapped entity IDs, residue templates or upstream failure codes. Add replay
   regressions for modified source coordinates and frozen files.
