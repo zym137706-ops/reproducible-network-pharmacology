@@ -2,6 +2,8 @@
 
 截至 2026-12-25，M1–M2（候选对提名、评审与阶段审计，受体检查与 G10 受体评审）已随 v0.4.0-alpha.1 预发布，不含对接。
 M2 首切片（`rnp.receptors`：受体记录与残基映射 Schema、UniProt–PDB 映射及构建体一致性检查库，见 3.1）和 M2.2 离线命令 `rnp receptors check`（见 3.2）已实现；M2.3.2 接入 `rnp receptors review`。当前检查规则为 `v0.4.0-receptor-check.3`，包含保守尾段恢复和构建体风险记录；旧规则检查目录不在原位重放，须重跑到新目录。`g10-local-3` 的证据追溯、序列冲突评估与局部几何契约见 3.3。开发树已增加 M3.1 协议与准入复核库（见 3.4）与 M3.2 配体状态与构象库（见 3.5）；M3.3.1 已加固协议和原子映射契约（见 3.6），M3.3.2 配体 PDBQT 生成适配已在开发树实现（见 3.7），其一致性缺口由 M3.3.2.1 加固并已验收（见 3.8），M3.3.3 双索引与原子映射已在开发树实现（见 3.9），M3.3.4 独立重建已在开发树实现并通过验收（见 3.10，未发布），M3.3.5 七项互证已在开发树实现并通过验收（见 3.11，未发布），M3.3.6 配体准备记录整合已在开发树实现并通过验收（见 3.12，未发布），M3.4.1–M3.4.7 合成受体库已在开发树实现（见 3.13–3.19，未发布），详见[总规划](project-plan.zh-CN.md#73-m3-受体与配体准备)。
+M3.5 合成搜索盒已通过 PR #7 合入主线。M3.6 合成准备命令见 [§3.21](#321-m36-合成准备命令)，仅在开发树实现。
+
 关联：[总规划](project-plan.zh-CN.md)、[上游身份](upstream.md)、[ADR-0004](adr/0004-staged-upstream-and-docking.md)、[ADR-0005](adr/0005-structure-acquisition-boundary.md)。
 
 ## 1. 首版支持与不适用状态
@@ -411,7 +413,7 @@ uv run rnp receptors review --config run.yaml --receptors results/run1/receptors
 ### 3.4 M3.1 协议与准入复核
 
 开发树提供两个独立的离线检查。G10 回答哪些组合获准进入准备评估，G11 由研究者决定如何准备、采样和判定结果。
-检查协议不修改 G10 决定，检查 G10 也不会生成协议。两项检查均不生成任务，没有 `rnp dock` 命令。
+检查协议不修改 G10 决定，检查 G10 也不会生成协议。两项库检查均不生成任务。合成命令见 [§3.21](#321-m36-合成准备命令)。
 2026-12-26 的独立一致性审查发现九处缺口后，开发树按 M3.1.1 加固了下列契约；问题清单、修复范围和验收记录见[项目规划 §7.3](project-plan.zh-CN.md#73-m3-受体与配体准备)。
 
 | Schema | 用途 |
@@ -1343,7 +1345,7 @@ if verified.status == "blocked":
 
 ### 3.20 M3.5 合成搜索盒
 
-开发分支 `feat/m35-search-box`，未发布。仅接受 `synthetic_fixture`，在内存计算，不写盘、不生成任务、不调用 Vina。依赖沿用 M3.3 和 M3.4 的 `dock` 环境。所有协议数值均为合成测试值，G11 尚未冻结。
+已随 PR #7 合入 `main`（`8ec42ad`），未发布。仅接受 `synthetic_fixture`，在内存计算，不写盘、不生成任务、不调用 Vina。依赖沿用 M3.3 和 M3.4 的 `dock` 环境。所有协议数值均为合成测试值，G11 尚未冻结。
 
 **输入与调用。** `directory` 是冻结的合成获取目录。`receptor_inputs` 是 §3.19 使用的关键字参数（含协议），`receptor` 是相应整合结果。每个配体包传入 M3.3 的 `preparation` 和 `pdbqt` 对象，按需传入 `source_atoms`、`directory`、`pdbqt_path`。传入完整的待检查构象列表，按来源、状态和构象唯一标识排序。调用方显式提供合成口袋标识和位点证据类型，库不自行推断或审批 G10。
 
@@ -1377,6 +1379,42 @@ if verified.status == "blocked":
 **证据与失败处理。** `SearchBox.record` 沿用 `dock_box`。`evidence` 符合 [dock_box_evidence](../schemas/dock_box_evidence.schema.json)，绑定协议、受体、组装体、口袋和三份规范 JSON 摘要（算法同 §3.19），分别覆盖盒记录、受体整合摘要、有序配体准备记录列表。输入无效、上游阻断或构象重复时抛出 `InputError`。几何或容纳超限返回可复核的 `blocked` 记录，禁止作为已准备任务的输入。
 
 `link_records()` 给出独立副本。`check_links` 对搭配整合受体的盒要求配套证据，核对全部所给配体的覆盖、位点映射、几何、余量、摘要、状态和任务引用。每组输入应包含适用于该组盒的同一套配体。旧版单独的准备记录仍按历史规则检查。跨表检查按配体输出的 PDBQT SHA-256 关联 `dock_pdbqt_rebuild.structure.atoms`，从全部写出原子重新计算跨度，不直接采用容纳行的声明值。只改跨度、余量与盒摘要会被拒绝。原位原子清单与盒记录也须一致。若相互关联的证据被一起改写，仅靠记录不能验证来源，须调用完整重放。测试覆盖同步平移原位坐标及中心并重算摘要后，跨表一致但原件重放拒绝的情形。
+
+### 3.21 M3.6 合成准备命令
+
+`feat/m36-dock-prepare` 从 `8ec42ad` 拉出。命令仅用于离线合成夹具，未发布。沿用 Linux/WSL2 x86_64 CPython 3.12 与锁定的 `dock` extra。下面的路径代表同一次合成审核的输入。可运行末尾的测试，在临时目录生成完整示例。
+
+```bash
+uv sync --frozen --extra dev --extra dock --python 3.12
+uv run --no-sync rnp dock prepare --config run.yaml --review results/demo/receptors_review \
+  --protocol protocol.json --plan plan.json --out results/demo/prepare-v1
+uv run --no-sync pytest -q tests/unit/test_dock_prepare_cli.py tests/unit/test_prepare_audit.py
+```
+
+**输入和准入**
+
+- [计划 Schema](../schemas/dock_prepare_plan.schema.json) 要求 `schema_version="1.0"` 和 `source_type="synthetic_fixture"`。协议的 `confirmation_source.source_type` 也必须是 `synthetic_fixture`，搜索盒策略限 `block_over_threshold`。声明仅表明输入用途，无法鉴定数据是否确属合成。禁止用真实体系替换夹具。
+- `review_manifest_sha256`、`acquisition_record_sha256` 和 `protocol_sha256` 分别锁定 G10 的 `run_manifest.json`、上游获取记录和协议文件原始字节。沿已审核的父清单找到获取目录，重放完整 G10，拒绝部分审核和冻结文件漂移。
+- `rules` 列出协议使用的受体规则和模板。每项给出 `rule_id`、`rule_version`、`path`、`sha256`。相对路径从计划所在目录解析，解析后不得越界。规则集合与内容摘要须和协议一致。
+- `combinations` 精确覆盖全部 `included` 的 `pair_id` 与 `receptor_id` 组合，每组一次。逐组明确 `component_classes` 和布尔值 `include_native_reference`。候选取自审核链已绑定的 `reviewed_pairs.tsv` 与 `compound_structures.tsv`，按成分和结构标识匹配唯一登记行，用 RDKit 复核 InChIKey、立体状态并计算电荷和片段数。这里使用该次审核的登记快照，不查询实时注册表。可选原位对照只从对应冻结结构读取。
+
+**任务与输出**
+
+每个来源按协议的嵌入种子展开。任务号取组合、组装体、口袋、协议、来源、配体状态和构象标识的规范 JSON 摘要前 12 位，前缀为 `TASK-`。每个任务独立检查受体、配体、映射与互证，通过后按本构象计算搜索盒和容纳性。一个构象阻断不会取消其他构象。尚无盒子的早期阻断保留已有阶段证据，分别校验任务 Schema 与已有记录的关联。已生成盒子的任务同时参加关联检查。所有阻断任务均保留原因码，`input_files` 为空。
+
+- 以 `tasks/<task_id>/` 为相对路径基准，保存各阶段 JSON 和可用文件。可运行输入引用受体 PDB/PDBQT、配体 SDF/PDBQT 和 `atom_map.json`，另以 `box_sha256` 绑定 `box.json`。
+- 根目录按任务号排序写出 14 类 `dock_*.jsonl`。共享证据按任务重复，缺失阶段无行，禁止按行号跨表拼接。以任务目录为关联检查单元。审计的受体和配体计数均按记录行统计。
+- `dock_prepare_audit.json` 记录父阶段、输入、协议身份、主表摘要、工具版本、可定位二进制哈希和分类统计。纯 Python 包的二进制字段可为空。`run_manifest.json` 的 `references` 以 `output:<相对路径>` 记录其余全部文件的 SHA-256，清单自身除外。时间、运行标识和路径单独核对。
+- 在目标所在文件系统临时写出，按计算记录独立核对暂存任务、文件与根目录各表，再复核清单和输入摘要，最后重命名发布。拒绝覆盖，不提供强制选项。全部准备返回 0（`complete`），任何任务阻断返回 3（`partial`，保留证据），输入、依赖、哈希或写入错误返回 2 且不发布。下游不得默认接纳 `partial`。
+
+**独立复核后的发布约束（2027-01-02）**
+
+1. 每个任务返回后，按请求的组合、来源、协议与嵌入种子复核身份，重算任务号，并与本组共用的完整受体记录逐项比对。拒绝重复任务号。
+2. 受体或配体已阻断时不建盒。对已有盒子的任务再合并盒子原因。任务状态、排序去重后的原因码与盒摘要必须和上游一致。受体互证失败时，底层准备记录中的文件摘要仅供诊断。核对实际文件时以受体整合记录为准，不发布失效的受体文件。
+3. 写出前保留清单内容，写出后独立核对全部字段。拒绝暂存树中的符号链接和多硬链接文件。重新解析命令路径和规则路径，拒绝执行中改指，即使替代文件内容相同。
+4. Linux 通过 `renameat2(RENAME_NOREPLACE)` 一次性发布。缺少该接口或文件系统不支持时拒绝发布。Windows 探索环境使用拒绝覆盖的目录重命名。这个保证针对目标目录名，不提供对整个输入文件系统的事务隔离。调用方须保持父目录稳定。
+
+本阶段未冻结 G11，未进入 M3.7，不引入或调用 Vina。`prepared` 仅表示合成任务具备契约要求的文件，不能推断结合或实验效果。
 
 ## 4. 执行与复现
 

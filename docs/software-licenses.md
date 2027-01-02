@@ -78,6 +78,7 @@ acceptance record. No Vina execution capability is added here.
 
 Q11-A to Q11-E were confirmed for the unreleased M3.3.1 dependency, licensing and schema-hardening
 slice. The stage also hardens protocol and mapping contracts. Synthetic compatibility
-checks are recorded in the project plan. There is no production PDBQT writer, `rnp dock *`
-command, docking execution or real-system preparation. Q1-Q10 and any other G11 items remain open. Third-party packages stay under
+checks are recorded in the project plan. M3.6 adds the synthetic-only
+`rnp dock prepare` command without changing dependencies or licenses. Docking execution
+and real-system preparation remain outside this scope. Q1-Q10 and any other G11 items remain open. Third-party packages stay under
 their own upstream terms and are not covered by RNP's MIT License.

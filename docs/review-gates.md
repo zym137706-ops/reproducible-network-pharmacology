@@ -138,7 +138,23 @@ coordinates. Recompute fit from rebuild atoms paired by PDBQT hash. Test deletio
 renaming, element substitution and coordinated edits of extent, clearance and
 digest. Require original replay even when the inventory and basis agree.
 
-These gates do not authorize G11, real preparation or M3.6.
+M3.5 merged via PR #7. Its scope ends at synthetic box evidence.
+
+**M3.6 synthetic CLI gates (development tree, unreleased).**
+
+- Replay completed G10 and its parent evidence. Require exact included-pair and
+  receptor coverage and locked acquisition, protocol, template and rule hashes.
+- Require synthetic declarations in both the plan and protocol. Check every
+  task independently. Preserve blockers even when no box can be built.
+- Reconcile each seed, source, shared receptor and propagated blocker.
+  Withhold receptor files after a failed cross-check while retaining diagnostics.
+- Reject changed path bindings, altered manifests and linked staged files.
+  Refuse overwrite even if an empty destination appears during publication.
+  Verify input and staged output hashes before publication.
+  Require exit 0 for complete, 3 for any blocked task, 2 for invalid inputs.
+- Repeat in fresh directories and compare deterministic bytes. Verify run paths,
+  timestamps and IDs separately. M3.7 and real preparation still require G11.
+  No Vina execution or binding inference is authorized.
 
 ## Reuse recorded decisions
 

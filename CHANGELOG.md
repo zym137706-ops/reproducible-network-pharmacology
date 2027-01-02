@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+- Harden synthetic preparation against task swaps, incorrect early blockers,
+  changed input paths and staged output substitution. Preserve late receptor
+  diagnostics and refuse concurrent destination creation on Linux.
+
+- Add offline `rnp dock prepare` for synthetic fixtures (M3.6). Verify G10 and
+  frozen inputs against a closed preparation plan, isolate each conformer,
+  preserve blocked tasks and publish hashed evidence to a fresh directory.
+  Uses the existing `dock` extra. G11 decisions and real preparation remain pending.
+
 - Add M3.1 protocol validation, content-derived protocol IDs and offline G10 review replay.
   Seven JSON Schemas cover the protocol and planned preparation artifacts. This library
   introduces no scientific defaults, preparation commands or docking runs.
