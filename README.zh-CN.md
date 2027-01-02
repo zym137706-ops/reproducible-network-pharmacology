@@ -52,7 +52,7 @@ uv run pytest -q
 标记（`uv sync --locked --extra dev --extra dock`）。其中固定 Meeko 0.9.0、沿用 `chem` 范围的
 RDKit、SciPy 1.18.1、Gemmi 0.7.5 与 tqdm 4.70.2。正式支持目标为 Linux/WSL2 x86_64 CPython
 3.12，Windows 仅作探索；`dock` extra 不包含 Vina（仅 M4 方向，原则上优先 Python 绑定），
-当前也没有 `rnp dock *` 命令。第三方包不随仓库分发并沿用各自许可，见
+开发树仅提供合成夹具专用的 `rnp dock prepare` 命令。第三方包不随仓库分发并沿用各自许可，见
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与
 [docs/software-licenses.md](docs/software-licenses.md)。
 
@@ -86,7 +86,8 @@ Windows 注意：确认 `python` 指向 Python 3。装了分子模拟工具的�
 | `rnp compounds annotate` | 🚧 后续，不在 v0.3.0 | 性质标注（Ro5、结构警示、可选 ADMET），与选择决定分开 |
 | `rnp hubs compute` | 🚧 后续独立扩展 | 中心性/秩聚合排序；不替代 MCODE |
 | `rnp acquire` | ✅ v0.2.0（[ADR-0005](docs/adr/0005-structure-acquisition-boundary.md)） | 把所选 `PDB_ID:UNIPROT_ACCESSION`（PDB 编号只接受 4 位）的 RCSB/UniProt 记录冻结到新目录，并写出 `acquisition_record.json`（获取时间、HTTP 状态、大小、SHA-256、版本响应头）；`--verify DIR` 离线复核冻结目录；与 `rnp structures resolve` 是仅有的两个在 Python 代码中联网的命令（`rnp enrich` 的可选 KEGG 富集由 R 联网，不在此列） |
-| `rnp dock prepare/run/qc` | 🚧 v0.4 设计（M3–M6，不在 alpha.1 内） | 合适共晶体系、普通非共价小分子、对照与姿势质控 |
+| `rnp dock prepare` | M3.6 开发树，未发布 | [合成夹具离线准备](docs/docking.md#321-m36-合成准备命令) `--config FILE --review DIR --protocol FILE --plan FILE --out NEW_DIR`。需要 `dock` extra。0 全部准备，3 部分或全部阻断，2 输入错误且不发布 |
+| `rnp dock run/qc` | 设计中 | 执行与姿势质控尚未实现 |
 | `scripts/prepare_rcy3_manifest.py` + `skills/rcy3-network-drafts/` | ✅ 可选扩展层（v0.3.0） | 独立于默认 CLI/wheel/CI 的可选 RCy3/Cytoscape 表达层（`renv.rcy3.lock` 独立于主 `renv.lock`）：适配器生成的 `manifest.tsv` 是唯一事实来源，渲染图（`.cys`/PNG/SVG）**不可字节复现**，缺 Cytoscape 时干净拒绝，只消费 `rnp network` 输出表不重写拓扑算法（[docs/network-figures.md](docs/network-figures.md)） |
 
 使用 `rnp receptors review` 时，将决定表和 `evidence_file` 指向的 JSON 放在同一决定目录下；`evidence_file` 相对该目录解析。历史规则检查目录会在重放前被拒绝且保持原样，应先用 `v0.4.0-receptor-check.3` 把 `rnp receptors check` 重跑到新 `--out` 目录，再评审该新目录。纳入核验只检查可追溯性，不证明引用内容、序列冲突评估或科学结论为真。详见 [docs/docking.md](docs/docking.md#33-m23-g10-受体评审命令)。
@@ -139,7 +140,7 @@ v0.2.0 的上游切片另外做到：结构歧义只记录、不改写；STP 导
 
 ## 边界
 
-核心处理**预测的**成分—靶点关联与富集，不宣称机制或疗效。最小对接是 v0.4 的后续模块（设计中；`v0.4.0-alpha.1` 预发布版只发布其前的评审阶段，尚无 `rnp dock *` 命令），限定合适共晶体系和普通非共价小分子；分别报告回对接恢复、姿势合理性和筛选能力，不以分数换算实验亲和力。
+核心处理**预测的**成分—靶点关联与富集，不宣称机制或疗效。最小对接是 v0.4 的后续模块（设计中；`v0.4.0-alpha.1` 预发布版只发布其前的评审阶段，开发树另含合成专用的 `rnp dock prepare`），限定合适共晶体系和普通非共价小分子；分别报告回对接恢复、姿势合理性和筛选能力，不以分数换算实验亲和力。
 
 GeneCards、OMIM、KEGG 等受限数据库**不再分发**，只提供下载说明与适配器，用户按自身许可获取。详见 [docs/data-licenses.md](docs/data-licenses.md)。
 
@@ -152,7 +153,7 @@ GeneCards、OMIM、KEGG 等受限数据库**不再分发**，只提供下载说�
 | **v0.2.0** | 上游第一个切片（入口 A）：已确认化合物清单 → 结构登记 → STP 提交记录绑定 → 显式选择 → 案例入口独立复核；受体侧 `rnp acquire` | [2026-11-18 已发布](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.2.0) |
 | **v0.3.0** | 入口 B 完整切片：代谢组注释导入 → 名称→结构解析（ADR-0006）→ 化合物注册表桥接；可选 RCy3 网络图表达层（`renv.rcy3.lock` 独立，不进默认 CLI/CI） | [2026-12-02 已发布](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.3.0) |
 | **v0.4.0-alpha.1** | M1–M2：候选对提名与评审、受体构建体检查与 G10 受体评审（预发布版，不含对接） | [2026-12-25 预发布](https://github.com/zym137706-ops/reproducible-network-pharmacology/releases/tag/v0.4.0-alpha.1) |
-| **v0.4.0** | 最小对接（自 v0.3 顺延）：准备（M3）、Vina 执行（M4）、回对接与 pose QC（M5）、报告与公开案例（M6） | 开发树已有 [M3.1 协议与准入复核库](docs/docking.md#34-m31-协议与准入复核)、[M3.2 配体状态与构象库](docs/docking.md#35-m32-配体状态与构象库)、[M3.3.2 配体 PDBQT 生成适配](docs/docking.md#37-m332-配体-pdbqt-生成适配库)、[M3.3.3 双索引与原子映射库](docs/docking.md#39-m333-双索引与原子映射)、[M3.3.4 独立重建库](docs/docking.md#310-m334-独立重建库)、[M3.3.5 七项互证库](docs/docking.md#311-m335-七项互证库)、[M3.3.6 配体准备记录整合库](docs/docking.md#312-m336-配体准备记录整合库) 和受体合成库（M3.4.1–M3.4.7，涵盖契约、显式组装体枚举、组分与残基决定及重放、[内存受体 PDB/PDBQT 双输出](docs/docking.md#317-m345-受体-pdbpdbqt-双输出与离线模板包)、[受体原子映射和逐项互证](docs/docking.md#318-m346-受体原子映射与逐项互证)与[记录整合及完整重放](docs/docking.md#319-m347-受体记录整合与合成验收)）及 [M3.5 合成搜索盒](docs/docking.md#320-m35-合成搜索盒)，均未发布，尚无 `rnp dock` 命令。后续切片见[项目规划](docs/project-plan.zh-CN.md#73-m3-受体与配体准备) |
+| **v0.4.0** | 最小对接（自 v0.3 顺延）：准备（M3）、Vina 执行（M4）、回对接与 pose QC（M5）、报告与公开案例（M6） | 开发树已有 [M3.1 协议与准入复核库](docs/docking.md#34-m31-协议与准入复核)、[M3.2 配体状态与构象库](docs/docking.md#35-m32-配体状态与构象库)、[M3.3.2 配体 PDBQT 生成适配](docs/docking.md#37-m332-配体-pdbqt-生成适配库)、[M3.3.3 双索引与原子映射库](docs/docking.md#39-m333-双索引与原子映射)、[M3.3.4 独立重建库](docs/docking.md#310-m334-独立重建库)、[M3.3.5 七项互证库](docs/docking.md#311-m335-七项互证库)、[M3.3.6 配体准备记录整合库](docs/docking.md#312-m336-配体准备记录整合库) 和受体合成库（M3.4.1–M3.4.7，涵盖契约、显式组装体枚举、组分与残基决定及重放、[内存受体 PDB/PDBQT 双输出](docs/docking.md#317-m345-受体-pdbpdbqt-双输出与离线模板包)、[受体原子映射和逐项互证](docs/docking.md#318-m346-受体原子映射与逐项互证)与[记录整合及完整重放](docs/docking.md#319-m347-受体记录整合与合成验收)）及 [M3.5 合成搜索盒](docs/docking.md#320-m35-合成搜索盒)，以及 [M3.6 合成准备命令](docs/docking.md#321-m36-合成准备命令)，均未发布。后续切片见[项目规划](docs/project-plan.zh-CN.md#73-m3-受体与配体准备) |
 | 后续 | 性质标注（`rnp compounds annotate`）、PPI 拓扑/RRA（`rnp hubs compute`）、MCODE（`rnp mcode`）、预测结构和历史批量迁移 | 独立验收 |
 | v1.0 | 稳定契约、兼容性与复现案例 | 按实际证据验收 |
 

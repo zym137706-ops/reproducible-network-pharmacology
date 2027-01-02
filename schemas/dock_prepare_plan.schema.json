@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zym137706-ops/reproducible-network-pharmacology/schemas/dock_prepare_plan.schema.json",
+  "title": "Synthetic preparation plan",
+  "description": "Exact G10 inclusion set and protocol-bound rule files relative to this plan. Always prepares each admitted candidate. Native reference is explicit.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source_type",
+    "review_manifest_sha256",
+    "acquisition_record_sha256",
+    "protocol_sha256",
+    "rules",
+    "combinations"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "source_type": {
+      "const": "synthetic_fixture"
+    },
+    "review_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "acquisition_record_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "protocol_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "rules": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule_id",
+          "rule_version",
+          "path",
+          "sha256"
+        ],
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "combinations": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pair_id",
+          "receptor_id",
+          "include_native_reference",
+          "component_classes"
+        ],
+        "properties": {
+          "pair_id": {
+            "type": "string",
+            "pattern": "^PAIR-[0-9a-f]{12}$"
+          },
+          "receptor_id": {
+            "type": "string",
+            "pattern": "^REC-[0-9a-f]{12}$"
+          },
+          "include_native_reference": {
+            "type": "boolean"
+          },
+          "component_classes": {
+            "type": "object",
+            "additionalProperties": {
+              "enum": [
+                "water",
+                "metal",
+                "cofactor",
+                "other_ligand"
+              ]
+            }
+          }
+        }
+      },
+      "minItems": 1
+    }
+  }
+}

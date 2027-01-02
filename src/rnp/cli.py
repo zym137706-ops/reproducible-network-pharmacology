@@ -454,6 +454,16 @@ def cmd_acquire(args: argparse.Namespace) -> int:
     return 0 if result.status == "complete" else 3
 
 
+def cmd_dock_prepare(args: argparse.Namespace) -> int:
+    from .docking.prepare import run_prepare
+
+    result = run_prepare(
+        config=args.config, review=args.review, protocol=args.protocol, plan=args.plan, out=args.out
+    )
+    _emit(result)
+    return 0 if result["stage_status"] == "complete" else 3
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="rnp",
@@ -722,10 +732,23 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="DIR",
         help="check a stage directory against its audit; offline, writes nothing",
     )
+    dock = sub.add_parser("dock", help="Offline synthetic docking records")
+    prepare = dock.add_subparsers(dest="dock_command", required=True).add_parser(
+        "prepare", help="Prepare synthetic tasks from a completed G10 review"
+    )
+    for flag, description in (
+        ("config", "Project configuration"),
+        ("review", "Completed receptors review directory"),
+        ("protocol", "Locked synthetic protocol JSON"),
+        ("plan", "Synthetic preparation plan JSON"),
+        ("out", "New output directory"),
+    ):
+        prepare.add_argument("--" + flag, required=True, type=Path, help=description)
     return parser
 
 
 _DISPATCH = {
+    ("dock", "prepare"): cmd_dock_prepare,
     ("validate", None): cmd_validate,
     ("ingest", "stp"): cmd_ingest_stp,
     ("ingest", "compounds"): cmd_ingest_compounds,
@@ -752,6 +775,7 @@ def main(argv: list[str] | None = None) -> int:
         args.command,
         getattr(args, "ingest_command", None)
         or getattr(args, "pairs_command", None)
+        or getattr(args, "dock_command", None)
         or getattr(args, "receptors_command", None)
         or getattr(args, "compounds_command", None)
         or getattr(args, "metabolites_command", None)
